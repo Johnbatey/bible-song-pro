@@ -172,7 +172,7 @@
       '<select id="bsp-ai-autostop">',
       '<option value="0">Off</option>',
       '<option value="120">2 min</option>',
-      '<option value="180">3 min</option>',
+      '<option value="180" selected>3 min</option>',
       '<option value="300">5 min</option>',
       '</select></label>',
       '<label class="bsp-ai-pop-row"><span title="Longest a single cloud session may run">Limit</span>',
