@@ -202,11 +202,15 @@
       engineSelect.addEventListener('change', function () {
         const engine = normalizeEngine(engineSelect.value);
         sendAction('setEngine', engine);
-        // The model list belongs to the engine, so it changes with it.
+        // The model list belongs to the engine, so it changes with it. The guard
+        // only applies to the cloud engine, so it has to re-render here too —
+        // otherwise the rows stay stale until the popup is reopened.
         renderModelOptions(engine);
         renderEngine();
         renderModel();
+        renderGuard();
         renderCost();
+        renderInstallHint();
       });
     }
 
