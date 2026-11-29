@@ -1433,6 +1433,15 @@
         }
         return;
       }
+      if (d.type === 'ai:helper-state') {
+        const helperState = d.state && typeof d.state === 'object' ? d.state : null;
+        if (!helperState) return;
+        updateAiRelayDebugState({ action: 'helper state (' + String(helperState.engine || 'none') + ')' });
+        if (typeof window.bspApplyAiHelperState === 'function') {
+          try { window.bspApplyAiHelperState(helperState); } catch (_) {}
+        }
+        return;
+      }
       if (d.type === 'ai:scripture') {
         if (getAiHudSettings().aiMode === 'song') {
           updateAiLiveScriptureHud({ mode: 'song', transcript: String(d.text || '') });

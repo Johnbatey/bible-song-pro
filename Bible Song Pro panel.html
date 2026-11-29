@@ -161,8 +161,9 @@
       if (pop) pop.classList.add('open');
     }
 
-    async function bspSendAiRelayMessage(type) {
+    async function bspSendAiRelayMessage(type, extra) {
       const payload = { type, ts: Date.now(), sender: 'panel' };
+      if (extra && typeof extra === 'object') Object.assign(payload, extra);
       if (bspIsDesktopMode()) {
         try {
           await window.BSPDesktop?.sendVmixOutputMessage?.(payload);
@@ -389,12 +390,16 @@
           </div>
         </div>
         <script src="js/panel/annotate-tools.js"></script>
+        <script src="js/panel/ai-helper-control.js"></script>
         <button class="btn toolbar-icon-btn ai-stopped" id="btn-ai-summon" onclick="bspSummonAi()" title="AI Helper stopped (click to start)" aria-label="Start AI Helper">
           <span class="ai-helper-indicator" aria-hidden="true"></span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="M5.6 5.6l2.1 2.1"/><path d="M16.3 16.3l2.1 2.1"/><path d="M5.6 18.4l2.1-2.1"/><path d="M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         <button class="btn toolbar-icon-btn" id="btn-ai-panel" title="Live Scripture HUD" onclick="bspToggleLiveScriptureHud()">
           <span class="ai-toolbar-label" aria-hidden="true">AI</span>
+        </button>
+        <button class="btn toolbar-icon-btn" id="btn-ai-control" title="Live Scripture settings (engine, model, mic)" aria-label="Live Scripture settings" onclick="bspToggleAiControlPanel(event)">
+          <span class="ai-toolbar-caret" aria-hidden="true">⌄</span>
         </button>
         <div class="workspace-font-size-control" id="workspace-font-size-control" title="Verse font size" aria-label="Verse font size">
           <button class="workspace-font-size-step" type="button" onclick="stepWorkspaceFontSize(-1)" aria-label="Decrease verse font size">-</button>

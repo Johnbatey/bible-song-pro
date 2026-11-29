@@ -16,3 +16,110 @@
             background: #22c55e;
             box-shadow: 0 0 0 1px rgba(255,255,255,0.2), 0 0 10px rgba(34, 197, 94, 0.5);
           }
+
+
+          #btn-ai-control .ai-toolbar-caret {
+            font-size: 11px;
+            line-height: 1;
+            display: block;
+          }
+          #btn-ai-summon.ai-engine-deepgram .ai-helper-indicator {
+            background: #f59e0b;
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.2), 0 0 10px rgba(245, 158, 11, 0.5);
+          }
+          .bsp-ai-pop {
+            position: fixed;
+            right: 12px;
+            bottom: 64px;
+            z-index: 9999;
+            width: 258px;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: #12151d;
+            color: #e6ebf5;
+            box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+            font: 500 11px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          }
+          .bsp-ai-pop.open { display: flex; }
+          .bsp-ai-pop-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+          }
+          .bsp-ai-pop-title { font-size: 11px; font-weight: 700; letter-spacing: 0.2px; }
+          .bsp-ai-pop-close {
+            border: 0;
+            background: transparent;
+            color: #93a0b8;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1;
+            padding: 2px 4px;
+          }
+          .bsp-ai-pop-conn { font-size: 10px; color: #93a0b8; }
+          .bsp-ai-pop-conn.is-running { color: #86efac; }
+          .bsp-ai-pop-conn.is-idle { color: #fbbf24; }
+          .bsp-ai-pop-conn.is-offline { color: #f8a1aa; }
+          .bsp-ai-pop-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            color: #a7b2c6;
+          }
+          .bsp-ai-pop-row > span { flex: 0 0 44px; }
+          .bsp-ai-pop-row select {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 4px 6px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: #0b0d12;
+            color: #e6ebf5;
+            font-size: 10px;
+          }
+          .bsp-ai-pop-mini {
+            flex: 0 0 auto;
+            padding: 3px 6px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: transparent;
+            color: #cbd5e6;
+            cursor: pointer;
+            font-size: 10px;
+          }
+          .bsp-ai-pop-note { font-size: 9px; color: #93a0b8; }
+          .bsp-ai-pop-status { font-size: 10px; color: #93a0b8; }
+          .bsp-ai-pop-status.is-ready { color: #86efac; }
+          .bsp-ai-pop-status.is-error { color: #f8a1aa; }
+          .bsp-ai-pop-bar {
+            display: none;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.12);
+            overflow: hidden;
+          }
+          .bsp-ai-pop-fill {
+            width: 0;
+            height: 100%;
+            background: #4f8cff;
+            transition: width 0.2s ease;
+          }
+          .bsp-ai-pop-actions { display: flex; gap: 6px; }
+          .bsp-ai-pop-btn {
+            flex: 1 1 0;
+            padding: 5px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.05);
+            color: #dbe3f2;
+            cursor: pointer;
+            font-size: 10px;
+          }
+          .bsp-ai-pop-btn:disabled { opacity: 0.6; cursor: default; }
+          .bsp-ai-pop-cost { font-size: 10px; color: #fbbf24; }

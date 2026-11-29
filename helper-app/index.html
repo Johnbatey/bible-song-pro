@@ -726,6 +726,13 @@
     let lastMicInputs = [];
     let inputMode = REMOTE_CONTROL_MODE ? 'remote' : 'desktop';
     let aiDetectionMode = 'bible';
+    let engineStartedAt = 0;
+    let lastTranscriptAt = 0;
+    let localModelState = 'idle';
+    let localModelProgress = 0;
+    let savedMicId = '';
+    let settingsReady = false;
+    let modelStatePublishedAt = 0;
     const remoteClientId = (() => {
       const fallback = `helper-${Math.random().toString(36).slice(2, 10)}`;
       try {
@@ -1333,6 +1340,11 @@
 
     function setRunningUi(value) {
       running = !!value;
+      if (running) {
+        if (!engineStartedAt) engineStartedAt = Date.now();
+      } else {
+        engineStartedAt = 0;
+      }
       els.startBtn.disabled = running;
       els.stopBtn.disabled = !running;
       els.engineLabel.textContent = running ? `running (${engine?.name || '?'})` : 'idle';
@@ -1340,6 +1352,7 @@
         els.liveChip.textContent = running ? 'LIVE' : 'OFFLINE';
         els.liveChip.classList.toggle('on', running);
       }
+      if (settingsReady) publishHelperState(running ? 'running' : 'stopped');
     }
 
     function sendRemoteControl(type) {
@@ -1371,6 +1384,9 @@
 
     function publishHelperState(reason = '') {
       if (usesDesktopControlMode()) return;
+      // Never put the Deepgram key on the relay: the relay listens on the LAN
+      // with no authentication, so anything on the network could read it. Send
+      // only whether a key exists; the key itself stays in this window.
       relay.send({
         type: 'ai:helper-state',
         ts: Date.now(),
@@ -1381,10 +1397,15 @@
           engine: String(els.engineSelect.value || ''),
           theme: themeMode,
           relayUrl: RELAY_URL,
-          apiKey: String(els.apiKey.value || ''),
+          hasApiKey: !!String(els.apiKey.value || '').trim(),
           micId: String(els.micSelect.value || ''),
           mics: lastMicInputs.slice(0, 64),
-          micMode: REMOTE_CONTROL_MODE ? 'remote' : 'desktop'
+          micMode: REMOTE_CONTROL_MODE ? 'remote' : 'desktop',
+          localModelId: String(els.localModelSelect.value || ''),
+          modelState: localModelState,
+          modelProgress: localModelProgress,
+          engineStartedAt: engineStartedAt,
+          lastTranscriptAt: lastTranscriptAt
         }
       });
     }
@@ -1423,9 +1444,8 @@
         } else if (allowInputFieldSync && typeof state.micId === 'string') {
           els.micSelect.value = state.micId;
         }
-        if (allowInputFieldSync && typeof state.apiKey === 'string' && els.apiKey.value !== state.apiKey) {
-          els.apiKey.value = state.apiKey;
-        }
+        // The key never travels over the relay, so there is nothing to copy
+        // from an incoming snapshot; each window keeps its own copy.
         if (typeof state.running === 'boolean') {
           setRunningUi(state.running);
           const activeEngine = String(state.engine || els.engineSelect.value || '?');
@@ -1451,9 +1471,10 @@
         if (!opt || opt.disabled) return;
         if (els.engineSelect.value !== value) {
           els.engineSelect.value = value;
-          try { localStorage.setItem(STORAGE.engine, value); } catch (_) {}
+          persistSetting({ engine: value });
           refreshEngineRows();
           logEntry(`remote: engine -> ${value}`, 'info');
+          restartEngineIfRunning();
         }
         publishHelperState('setEngine');
         return;
@@ -1476,8 +1497,38 @@
       if (action === 'setMicId') {
         const value = String(msg && msg.value || '');
         els.micSelect.value = value;
-        try { localStorage.setItem(STORAGE.micId, value); } catch (_) {}
+        savedMicId = value;
+        persistSetting({ micId: value });
+        logEntry(value ? `remote: mic -> ${value.slice(0, 12)}` : 'remote: mic -> default', 'info');
+        restartEngineIfRunning();
         publishHelperState('setMicId');
+        return;
+      }
+      if (action === 'prefetchModel') {
+        const requested = String(msg && msg.value || '').trim();
+        if (requested && els.localModelSelect.querySelector(`option[value="${requested}"]`)) {
+          els.localModelSelect.value = requested;
+          persistSetting({ localModelId: requested });
+        }
+        const modelId = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
+        const onState = ({ state, progress, message }) => updateLocalModelUi(state, progress, message);
+        updateLocalModelUi('downloading', 0, 'Starting model download…');
+        logEntry(`model download: ${modelId}`, 'info');
+        window.bspHelperDownloadLocalModel(modelId, onState).catch((error) => {
+          const message = error && error.message ? error.message : 'Download failed';
+          updateLocalModelUi('error', 0, message);
+          logEntry(`model download failed: ${message}`, 'error');
+        });
+        return;
+      }
+      if (action === 'setLocalModel') {
+        const value = String(msg && msg.value || '').trim();
+        const opt = els.localModelSelect.querySelector(`option[value="${value}"]`);
+        if (!opt) return;
+        els.localModelSelect.value = value;
+        persistSetting({ localModelId: value });
+        updateLocalModelUi('idle', 0, '');
+        publishHelperState('setLocalModel');
         return;
       }
       if (action === 'refreshMics') {
@@ -1492,25 +1543,94 @@
     }
 
     // ---- Settings persistence ----------------------------------
-    try {
-      const savedEngine = localStorage.getItem(STORAGE.engine);
-      if (savedEngine) {
-        const opt = els.engineSelect.querySelector(`option[value="${savedEngine}"]`);
-        if (opt && !opt.disabled) els.engineSelect.value = savedEngine;
+    // The helper owns the remembered choice (engine / model / mic). It lives in
+    // helper-settings.json through the main process, so it survives restarts and
+    // is not tied to this window's origin. localStorage is only the fallback for
+    // browser/remote clients with no HelperBridge, and is the one-time migration
+    // source for users coming from the previous build.
+    function readLegacySettings() {
+      const legacy = {};
+      try {
+        const engine = localStorage.getItem(STORAGE.engine) || '';
+        if (engine) legacy.engine = engine;
+        const model = localStorage.getItem(STORAGE.localModelId) || '';
+        if (model) legacy.localModelId = model;
+        const mic = localStorage.getItem(STORAGE.micId) || '';
+        if (mic) legacy.micId = mic;
+        const savedTheme = localStorage.getItem(STORAGE.theme) || '';
+        if (savedTheme === 'light' || savedTheme === 'dark') legacy.theme = savedTheme;
+        const mode = localStorage.getItem(STORAGE.inputMode) || '';
+        if (mode === 'remote' || mode === 'desktop') legacy.inputMode = mode;
+      } catch (_) {}
+      return legacy;
+    }
+
+    function persistSetting(patch) {
+      if (!patch || typeof patch !== 'object') return;
+      if (window.HelperBridge?.saveSettings) {
+        try { window.HelperBridge.saveSettings(patch); } catch (_) {}
+        return;
       }
-      const savedKey = localStorage.getItem(STORAGE.apiKey);
-      if (savedKey) els.apiKey.value = savedKey;
-      const savedTheme = localStorage.getItem(STORAGE.theme);
-      if (savedTheme) themeMode = savedTheme;
-      const savedModel = localStorage.getItem(STORAGE.localModelId);
-      if (savedModel && els.localModelSelect.querySelector(`option[value="${savedModel}"]`)) {
-        els.localModelSelect.value = savedModel;
+      try {
+        if (typeof patch.engine === 'string') localStorage.setItem(STORAGE.engine, patch.engine);
+        if (typeof patch.localModelId === 'string') localStorage.setItem(STORAGE.localModelId, patch.localModelId);
+        if (typeof patch.micId === 'string') localStorage.setItem(STORAGE.micId, patch.micId);
+        if (typeof patch.theme === 'string') localStorage.setItem(STORAGE.theme, patch.theme);
+        if (typeof patch.inputMode === 'string') localStorage.setItem(STORAGE.inputMode, patch.inputMode);
+      } catch (_) {}
+    }
+
+    function applyPersistedSettings(stored) {
+      if (!stored || typeof stored !== 'object') return;
+      const engineId = String(stored.engine || '').trim();
+      if (engineId) {
+        const opt = els.engineSelect.querySelector(`option[value="${engineId}"]`);
+        if (opt && !opt.disabled) els.engineSelect.value = engineId;
       }
+      const modelId = String(stored.localModelId || '').trim();
+      if (modelId && els.localModelSelect.querySelector(`option[value="${modelId}"]`)) {
+        els.localModelSelect.value = modelId;
+      }
+      savedMicId = String(stored.micId || '');
+      if (stored.theme === 'light' || stored.theme === 'dark') themeMode = stored.theme;
       if (REMOTE_CONTROL_MODE) {
-        const savedInputMode = localStorage.getItem(STORAGE.inputMode);
-        if (savedInputMode === 'desktop' || savedInputMode === 'remote') inputMode = savedInputMode;
+        const mode = String(stored.inputMode || '');
+        if (mode === 'remote' || mode === 'desktop') inputMode = mode;
       }
-    } catch (_) {}
+    }
+
+    async function loadPersistedSettings() {
+      try {
+        const savedKey = localStorage.getItem(STORAGE.apiKey);
+        if (savedKey && !els.apiKey.value) els.apiKey.value = savedKey;
+      } catch (_) {}
+
+      const legacy = readLegacySettings();
+      if (window.HelperBridge?.getSettings) {
+        try {
+          const stored = await window.HelperBridge.getSettings();
+          if (stored && typeof stored === 'object') {
+            applyPersistedSettings(stored);
+            if (!stored.exists && Object.keys(legacy).length) {
+              // First launch on this build: carry the old localStorage choice
+              // over once, so nobody loses their engine, model or mic.
+              persistSetting(legacy);
+            }
+            return;
+          }
+        } catch (_) {}
+      }
+      applyPersistedSettings(legacy);
+    }
+
+    loadPersistedSettings().then(() => {
+      settingsReady = true;
+      refreshEngineRows();
+      updateInputModeUi();
+      applyTheme(themeMode);
+      refreshMics();
+      publishHelperState('settings-loaded');
+    });
     updateInputModeUi();
     applyTheme(themeMode);
     els.themeToggle.addEventListener('click', () => {
@@ -1555,6 +1675,8 @@
     }
 
     function updateLocalModelUi(state, progress, message) {
+      localModelState = String(state || 'idle');
+      localModelProgress = Math.max(0, Math.min(100, Math.round(progress || 0)));
       const stateLabels = {
         idle:        'No local model loaded yet.',
         downloading: 'Downloading… ' + Math.max(0, Math.min(100, Math.round(progress || 0))) + '%',
@@ -1587,17 +1709,26 @@
         els.localModelDownload.textContent = 'Download Model';
         els.localModelDownload.disabled    = false;
       }
+      // Progress arrives per file chunk: publish every transition at once, and
+      // percentage updates no more than four times a second so the relay stays
+      // quiet instead of forwarding hundreds of messages.
+      const now = Date.now();
+      if (localModelState !== 'downloading' || (now - modelStatePublishedAt) >= 250) {
+        modelStatePublishedAt = now;
+        publishHelperState('model-' + localModelState);
+      }
     }
     els.engineSelect.addEventListener('change', () => {
       if (usesDesktopControlMode() && !suppressRemoteDispatch) {
         sendRemoteHelperControl('setEngine', { value: els.engineSelect.value });
       }
-      try { localStorage.setItem(STORAGE.engine, els.engineSelect.value); } catch (_) {}
+      persistSetting({ engine: els.engineSelect.value });
       refreshEngineRows();
       if (!usesDesktopControlMode()) publishHelperState('engineChange');
+      restartEngineIfRunning();
     });
         els.localModelSelect.addEventListener('change', () => {
-          try { localStorage.setItem(STORAGE.localModelId, els.localModelSelect.value); } catch (_) {}
+          persistSetting({ localModelId: els.localModelSelect.value });
           // If model changes, reset status since the new model may not be loaded
           const st = window.bspHelperLocalModelState ? window.bspHelperLocalModelState() : { state: 'idle', loadedModelId: '' };
           if (st.loadedModelId && st.loadedModelId !== els.localModelSelect.value) {
@@ -1605,6 +1736,8 @@
           } else {
             updateLocalModelUi(st.state, 0, '');
           }
+          publishHelperState('modelChange');
+          restartEngineIfRunning();
         });
 
         els.localModelDownload.addEventListener('click', async () => {
@@ -1613,6 +1746,7 @@
             return;
           }
           const modelId = els.localModelSelect.value;
+          persistSetting({ localModelId: modelId });
           const onState = ({ state, progress, message }) => updateLocalModelUi(state, progress, message);
           updateLocalModelUi('downloading', 0, 'Starting model download…');
           try {
@@ -1633,8 +1767,10 @@
       if (usesDesktopControlMode() && !suppressRemoteDispatch) {
         sendRemoteHelperControl('setMicId', { value: els.micSelect.value });
       }
-      try { localStorage.setItem(STORAGE.micId, els.micSelect.value); } catch (_) {}
+      savedMicId = els.micSelect.value || '';
+      persistSetting({ micId: savedMicId });
       if (!usesDesktopControlMode()) publishHelperState('micChange');
+      restartEngineIfRunning();
     });
     if (els.inputModeRemote) els.inputModeRemote.addEventListener('click', () => setInputMode('remote'));
     if (els.inputModeDesktop) els.inputModeDesktop.addEventListener('click', () => setInputMode('desktop'));
@@ -1657,7 +1793,7 @@
           id: String(d.deviceId || ''),
           label: String(d.label || `Mic ${String(d.deviceId || '').slice(0, 6)}`)
         })).filter((d) => d.id);
-        const saved = (() => { try { return localStorage.getItem(STORAGE.micId) || ''; } catch (_) { return ''; } })();
+        const saved = savedMicId || (() => { try { return localStorage.getItem(STORAGE.micId) || ''; } catch (_) { return ''; } })();
         renderMicOptions(lastMicInputs, saved);
         if (saved && inputs.some(d => d.deviceId === saved)) els.micSelect.value = saved;
         publishHelperState('micsRefreshed');
@@ -1672,6 +1808,7 @@
     function buildEngine(kind) {
       const onTranscript = ({ text, isFinal }) => {
         if (shouldSuppressTranscriptEcho(text, isFinal)) return;
+        if (isFinal) lastTranscriptAt = Date.now();
         logEntry(text);
         relay.send({ type: 'ai:transcript', text, isFinal: !!isFinal, engine: kind });
         if (isFinal) maybeEmitScripture(text, kind);
@@ -1698,6 +1835,17 @@
         return new LocalEngine({ modelId, deviceId, onTranscript, onStatus, onModelState });
       }
       throw new Error(`Unknown engine: ${kind}`);
+    }
+
+    // A mic or engine change cannot be applied to a running engine — it owns the
+    // microphone stream — so restart it around the new selection.
+    function restartEngineIfRunning() {
+      if (!running) return;
+      logEntry('restarting with the new selection…', 'info');
+      stopEngine();
+      setTimeout(() => {
+        if (!running) startEngine();
+      }, 300);
     }
 
     async function startEngine() {
