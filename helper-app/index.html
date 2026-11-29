@@ -1615,6 +1615,7 @@
               // First launch on this build: carry the old localStorage choice
               // over once, so nobody loses their engine, model or mic.
               persistSetting(legacy);
+              applyPersistedSettings(legacy);
             }
             return;
           }
@@ -1625,11 +1626,13 @@
 
     loadPersistedSettings().then(() => {
       settingsReady = true;
-      refreshEngineRows();
-      updateInputModeUi();
-      applyTheme(themeMode);
-      refreshMics();
-      publishHelperState('settings-loaded');
+      try {
+        refreshEngineRows();
+        updateInputModeUi();
+        applyTheme(themeMode);
+        refreshMics();
+        publishHelperState('settings-loaded');
+      } catch (_) {}
     });
     updateInputModeUi();
     applyTheme(themeMode);
