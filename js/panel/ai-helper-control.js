@@ -59,8 +59,12 @@
   }
 
   function modelOptionsHtml() {
+    const bundledId = defaultBundledModelId();
     return MODEL_OPTIONS.map(function (item) {
-      return '<option value="' + item.id + '">' + item.label + ' · ' + item.size + '</option>';
+      // The bundled model is the default, so a first open already shows what
+      // works offline instead of the one that needs a download.
+      const selected = item.id === bundledId ? ' selected' : '';
+      return '<option value="' + item.id + '"' + selected + '>' + item.label + ' · ' + item.size + '</option>';
     }).join('');
   }
 
@@ -175,19 +179,24 @@
 
   function renderEngine() {
     const select = byId('bsp-ai-engine');
-    if (!select || !helperState) return;
-    const engine = String(helperState.engine || '');
-    if (engine && select.value !== engine) select.value = engine;
-    const note = byId('bsp-ai-key-note');
-    if (note) {
-      if (select.value === 'deepgram' && !helperState.hasApiKey) {
-        note.textContent = 'No Deepgram key yet — open the helper once to add it.';
-      } else if (select.value === 'deepgram') {
-        note.textContent = 'Sends audio to Deepgram and uses your credits.';
-      } else {
-        note.textContent = 'Runs on this computer, nothing leaves the machine.';
-      }
+    if (!select) return;
+    // Follow the helper once it answers, but never blank the row before that:
+    // an empty note band reads as a broken popup.
+    if (helperState) {
+      const engine = String(helperState.engine || '');
+      if (engine && select.value !== engine) select.value = engine;
     }
+    const note = byId('bsp-ai-key-note');
+    if (!note) return;
+    if (select.value !== 'deepgram') {
+      note.textContent = 'Runs on this computer, nothing leaves the machine.';
+      return;
+    }
+    if (helperState && helperState.hasApiKey === false) {
+      note.textContent = 'No Deepgram key yet — open the helper once to add it.';
+      return;
+    }
+    note.textContent = 'Sends audio to Deepgram and uses your credits.';
   }
 
   function renderModel(stateOverride, progressOverride, messageOverride) {

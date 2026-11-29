@@ -18,19 +18,18 @@
           }
 
 
-          #btn-ai-control .ai-toolbar-caret {
-            font-size: 11px;
-            line-height: 1;
-            display: block;
-          }
           #btn-ai-summon.ai-engine-deepgram .ai-helper-indicator {
             background: #f59e0b;
             box-shadow: 0 0 0 1px rgba(255,255,255,0.2), 0 0 10px rgba(245, 158, 11, 0.5);
           }
           .bsp-ai-pop {
             position: fixed;
-            right: 12px;
-            bottom: 64px;
+            right: 10px;
+            /* Under the toolbar, so the bottom strip (Project Live, search,
+               Lines / Mode / Background) stays usable while it is open. */
+            top: 160px;
+            max-height: calc(100vh - 220px);
+            overflow-y: auto;
             z-index: 9999;
             width: 258px;
             display: none;
