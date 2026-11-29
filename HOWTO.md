@@ -95,15 +95,16 @@ small background app, the **BSP AI Helper**.
    microphone.
 5. Press `AI` to start listening, and again to stop.
 
-Two engines are available:
+Two engines are available, and each has its own models:
 
-- **Local AI** runs on your computer and costs nothing. The recommended model
-  (Moonshine Base) ships inside the helper, so it works with no internet at all.
-  Other models can be downloaded from the same popup if you want them.
-- **Deepgram** is a cloud service. It is more accurate on hard book names, but it sends
-  the audio to Deepgram and uses your credits while it runs. It needs your own API key,
-  pasted once in the helper window (`Open Helper` in the popup). The clock in the popup
-  shows how long it has been running.
+- **Local** runs on your computer and costs nothing. Its models are **Moonshine Base**
+  (bundled with the helper, so it works with no internet at all) and **Moonshine Tiny**
+  (a 50MB download if you want a smaller one).
+- **Cloud** uses Deepgram. It is more accurate on hard book names, but it sends the
+  audio to Deepgram and uses your credits while it runs. Its models are **Nova 2**
+  (recommended) and **Nova 3**. It needs your own API key, pasted once in the helper
+  window (`Open Helper` in the popup). The clock in the popup shows how long it has
+  been running.
 
 The helper remembers the engine, model and microphone you chose, so they are already
 selected the next time OBS starts — it does not begin listening until you press `AI`.

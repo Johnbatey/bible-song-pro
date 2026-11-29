@@ -20,6 +20,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'BSP AI Helper'));
 const SETTINGS_DEFAULTS = {
   engine: 'local',
   localModelId: 'onnx-community/moonshine-base-ONNX',
+  deepgramModel: 'nova-2',
   micId: '',
   theme: 'dark',
   inputMode: 'remote',

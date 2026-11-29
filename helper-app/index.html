@@ -521,9 +521,9 @@
   <div class="row">
     <label>Engine</label>
     <select id="engine-select">
+      <option value="local">Local · on this computer</option>
+      <option value="deepgram">Cloud · Deepgram</option>
       <option value="stub">Stub (demo)</option>
-      <option value="deepgram">Deepgram</option>
-      <option value="local">Local AI (Moonshine)</option>
     </select>
   </div>
 
@@ -554,6 +554,14 @@
       <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
     </select>
     <button id="local-model-download" type="button" class="ghost" style="white-space:nowrap;flex-shrink:0">Download</button>
+  </div>
+
+  <div class="row hidden" id="cloud-model-row">
+    <label>Model</label>
+    <select id="cloud-model-select">
+      <option value="nova-2" selected>Nova 2 · recommended</option>
+      <option value="nova-3">Nova 3</option>
+    </select>
   </div>
 
   <div class="row hidden" id="local-status-row" style="display:none;flex-direction:column;align-items:stretch;gap:6px">
@@ -633,6 +641,7 @@
       micId:        'bsp-helper-mic-id',
       theme:        'bsp-helper-theme',
       localModelId: 'bsp-helper-local-model-id',
+      cloudModelId: 'bsp-helper-cloud-model-id',
       inputMode:    'bsp-helper-input-mode'
     };
 
@@ -660,6 +669,8 @@
       log: document.getElementById('log'),
       engineLabel: document.getElementById('engine-label'),
       localModelRow:      document.getElementById('local-model-row'),
+      cloudModelRow:      document.getElementById('cloud-model-row'),
+      cloudModelSelect:   document.getElementById('cloud-model-select'),
       localStatusRow:     document.getElementById('local-status-row'),
       localModelSelect:   document.getElementById('local-model-select'),
       localModelDownload: document.getElementById('local-model-download'),
@@ -1402,6 +1413,7 @@
           mics: lastMicInputs.slice(0, 64),
           micMode: REMOTE_CONTROL_MODE ? 'remote' : 'desktop',
           localModelId: String(els.localModelSelect.value || ''),
+          deepgramModel: String(els.cloudModelSelect.value || ''),
           bundledModelId: String(window.BSP_LOCAL_BUNDLED_MODEL || ''),
           modelState: localModelState,
           modelProgress: localModelProgress,
@@ -1532,6 +1544,16 @@
         publishHelperState('setLocalModel');
         return;
       }
+      if (action === 'setCloudModel') {
+        const value = String(msg && msg.value || '').trim();
+        const opt = els.cloudModelSelect.querySelector(`option[value="${value}"]`);
+        if (!opt) return;
+        els.cloudModelSelect.value = value;
+        persistSetting({ cloudModelId: value });
+        publishHelperState('setCloudModel');
+        restartEngineIfRunning();
+        return;
+      }
       if (action === 'refreshMics') {
         await refreshMics();
         publishHelperState('refreshMics');
@@ -1556,6 +1578,8 @@
         if (engine) legacy.engine = engine;
         const model = localStorage.getItem(STORAGE.localModelId) || '';
         if (model) legacy.localModelId = model;
+        const cloudModel = localStorage.getItem(STORAGE.cloudModelId) || '';
+        if (cloudModel) legacy.cloudModelId = cloudModel;
         const mic = localStorage.getItem(STORAGE.micId) || '';
         if (mic) legacy.micId = mic;
         const savedTheme = localStorage.getItem(STORAGE.theme) || '';
@@ -1575,6 +1599,7 @@
       try {
         if (typeof patch.engine === 'string') localStorage.setItem(STORAGE.engine, patch.engine);
         if (typeof patch.localModelId === 'string') localStorage.setItem(STORAGE.localModelId, patch.localModelId);
+        if (typeof patch.cloudModelId === 'string') localStorage.setItem(STORAGE.cloudModelId, patch.cloudModelId);
         if (typeof patch.micId === 'string') localStorage.setItem(STORAGE.micId, patch.micId);
         if (typeof patch.theme === 'string') localStorage.setItem(STORAGE.theme, patch.theme);
         if (typeof patch.inputMode === 'string') localStorage.setItem(STORAGE.inputMode, patch.inputMode);
@@ -1591,6 +1616,10 @@
       const modelId = String(stored.localModelId || '').trim();
       if (modelId && els.localModelSelect.querySelector(`option[value="${modelId}"]`)) {
         els.localModelSelect.value = modelId;
+      }
+      const cloudModelId = String(stored.cloudModelId || '').trim();
+      if (cloudModelId && els.cloudModelSelect.querySelector(`option[value="${cloudModelId}"]`)) {
+        els.cloudModelSelect.value = cloudModelId;
       }
       savedMicId = String(stored.micId || '');
       if (stored.theme === 'light' || stored.theme === 'dark') themeMode = stored.theme;
@@ -1677,10 +1706,12 @@
       const showMic = kind === 'deepgram' || kind === 'local';
       const showKey = kind === 'deepgram' || (REMOTE_CONTROL_MODE && !usesDesktopControlMode());
       const isLocal = kind === 'local';
+      const isCloud = kind === 'deepgram';
       const desktopProxy = usesDesktopControlMode();
       els.apikeyRow.classList.toggle('hidden', !showKey);
       els.micRow.classList.toggle('hidden', !showMic);
       els.localModelRow.classList.toggle('hidden', !isLocal || desktopProxy);
+      els.cloudModelRow.classList.toggle('hidden', !isCloud || desktopProxy);
       // status row uses inline display:none so we manage it directly
       els.localStatusRow.style.display = (isLocal && !desktopProxy) ? 'flex' : 'none';
       if (desktopProxy) {
@@ -1773,6 +1804,12 @@
           restartEngineIfRunning();
         });
 
+        els.cloudModelSelect.addEventListener('change', () => {
+          persistSetting({ cloudModelId: els.cloudModelSelect.value });
+          publishHelperState('cloudModelChange');
+          restartEngineIfRunning();
+        });
+
         els.localModelDownload.addEventListener('click', async () => {
           if (usesDesktopControlMode()) {
             logEntry('local model is managed by desktop helper in Desktop App mode', 'info');
@@ -1861,7 +1898,8 @@
         const apiKey = els.apiKey.value.trim();
         if (!apiKey) throw new Error('Enter your Deepgram API key');
         const deviceId = els.micSelect.value || null;
-        return new DeepgramEngine({ apiKey, deviceId, onTranscript, onStatus });
+        const modelId = els.cloudModelSelect.value || window.BSP_DEEPGRAM_DEFAULT_MODEL;
+        return new DeepgramEngine({ apiKey, deviceId, modelId, onTranscript, onStatus });
       }
       if (kind === 'local') {
         const modelId  = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;

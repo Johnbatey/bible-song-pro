@@ -1,21 +1,31 @@
-// Panel-side control for Live Scripture: engine, Moonshine model and microphone.
+// Panel-side control for Live Scripture: engine, model and microphone.
 // The helper app owns the microphone and the speech engines, so this file never
 // captures audio itself. It sends intent over the relay (setEngine / setLocalModel
-// / setMicId / prefetchModel) and renders the state the helper echoes back, so the
-// dock and the helper window can never show different settings.
+// / setCloudModel / setMicId / prefetchModel) and renders the state the helper
+// echoes back, so the dock and the helper window can never show different settings.
 (function (root) {
   'use strict';
 
   // Deepgram nova-2 streaming is billed per minute of audio streamed; this is only
   // an estimate shown to the operator, never used for billing.
   const DEEPGRAM_COST_PER_MIN = 0.0043;
-  // Base ships inside the helper, so it works with no internet; the others are
-  // downloaded only if the church chooses them.
-  const MODEL_OPTIONS = [
-    { id: 'onnx-community/moonshine-tiny-ONNX', label: 'Moonshine Tiny', size: '50MB download', bundled: false },
-    { id: 'onnx-community/moonshine-base-ONNX', label: 'Moonshine Base', size: 'bundled', bundled: true }
-  ];
   const STALE_STATE_MS = 20000;
+
+  // Local runs on this computer and costs nothing; cloud sends the audio to
+  // Deepgram. Cloud is second, so local is what a church gets by default.
+  const ENGINE_OPTIONS = [
+    { id: 'local', label: 'Local', size: 'on this computer' },
+    { id: 'deepgram', label: 'Cloud', size: 'Deepgram · uses credits' }
+  ];
+
+  // Each engine has its own models: local loads a model file on this computer,
+  // cloud picks the Deepgram model that does the recognising.
+  const MODEL_OPTIONS = [
+    { id: 'onnx-community/moonshine-base-ONNX', engine: 'local', label: 'Moonshine Base', size: 'bundled', bundled: true },
+    { id: 'onnx-community/moonshine-tiny-ONNX', engine: 'local', label: 'Moonshine Tiny', size: '50MB download' },
+    { id: 'nova-2', engine: 'deepgram', label: 'Nova 2', size: 'cloud · recommended' },
+    { id: 'nova-3', engine: 'deepgram', label: 'Nova 3', size: 'cloud' }
+  ];
 
   let helperState = null;
   let stateAt = 0;
@@ -23,6 +33,41 @@
   let costTimer = 0;
 
   function byId(id) { return document.getElementById(id); }
+
+  function normalizeEngine(value) {
+    return String(value || '') === 'deepgram' ? 'deepgram' : 'local';
+  }
+
+  function modelsFor(engine) {
+    const wanted = normalizeEngine(engine);
+    return MODEL_OPTIONS.filter(function (item) { return item.engine === wanted; });
+  }
+
+  function findModel(modelId) {
+    const value = String(modelId || '');
+    return MODEL_OPTIONS.filter(function (item) { return item.id === value; })[0] || null;
+  }
+
+  function defaultModelFor(engine) {
+    const list = modelsFor(engine);
+    const bundled = list.filter(function (item) { return item.bundled; })[0];
+    return (bundled || list[0] || {}).id || '';
+  }
+
+  function isBundledModel(modelId) {
+    const model = findModel(modelId);
+    return !!(model && model.bundled);
+  }
+
+  function currentEngine() {
+    const select = byId('bsp-ai-engine');
+    return normalizeEngine(select ? select.value : 'local');
+  }
+
+  function currentModelId() {
+    const select = byId('bsp-ai-model');
+    return select ? String(select.value || '') : '';
+  }
 
   function panelSend(type, extra) {
     if (typeof root.bspSendAiRelayMessage !== 'function') return Promise.resolve(false);
@@ -53,19 +98,37 @@
   // ---------------------------------------------------------------------------
   // Popup construction — built once, on first open
   // ---------------------------------------------------------------------------
-  function defaultBundledModelId() {
-    const bundled = MODEL_OPTIONS.filter(function (item) { return item.bundled; })[0];
-    return bundled ? bundled.id : '';
-  }
-
-  function modelOptionsHtml() {
-    const bundledId = defaultBundledModelId();
-    return MODEL_OPTIONS.map(function (item) {
-      // The bundled model is the default, so a first open already shows what
-      // works offline instead of the one that needs a download.
-      const selected = item.id === bundledId ? ' selected' : '';
+  function engineOptionsHtml() {
+    return ENGINE_OPTIONS.map(function (item) {
+      const selected = item.id === 'local' ? ' selected' : '';
       return '<option value="' + item.id + '"' + selected + '>' + item.label + ' · ' + item.size + '</option>';
     }).join('');
+  }
+
+  function modelOptionsHtml(engine, preferredId) {
+    const list = modelsFor(engine);
+    const wanted = preferredId && list.some(function (item) { return item.id === preferredId; })
+      ? preferredId
+      : defaultModelFor(engine);
+    return list.map(function (item) {
+      const selected = item.id === wanted ? ' selected' : '';
+      return '<option value="' + item.id + '"' + selected + '>' + item.label + ' · ' + item.size + '</option>';
+    }).join('');
+  }
+
+  function renderModelOptions(engine, preferredId) {
+    const select = byId('bsp-ai-model');
+    if (!select) return;
+    const html = modelOptionsHtml(engine, preferredId);
+    const signature = normalizeEngine(engine) + '|' + html;
+    if (select.dataset.signature !== signature) {
+      select.innerHTML = html;
+      select.dataset.signature = signature;
+    }
+    const list = modelsFor(engine);
+    if (!list.some(function (item) { return item.id === select.value; })) {
+      select.value = defaultModelFor(engine);
+    }
   }
 
   function ensurePopup() {
@@ -80,13 +143,10 @@
       '</div>',
       '<div class="bsp-ai-pop-conn" id="bsp-ai-pop-conn">Helper not connected</div>',
       '<label class="bsp-ai-pop-row"><span>Engine</span>',
-      '<select id="bsp-ai-engine">',
-      '<option value="local">Local AI (free)</option>',
-      '<option value="deepgram">Deepgram (uses credits)</option>',
-      '</select></label>',
+      '<select id="bsp-ai-engine">' + engineOptionsHtml() + '</select></label>',
       '<div class="bsp-ai-pop-note" id="bsp-ai-key-note"></div>',
       '<label class="bsp-ai-pop-row"><span>Model</span>',
-      '<select id="bsp-ai-model">' + modelOptionsHtml() + '</select></label>',
+      '<select id="bsp-ai-model">' + modelOptionsHtml(currentEngine()) + '</select></label>',
       '<div class="bsp-ai-pop-status" id="bsp-ai-model-status">No local model loaded yet.</div>',
       '<div class="bsp-ai-pop-bar" id="bsp-ai-model-bar"><div class="bsp-ai-pop-fill" id="bsp-ai-model-fill"></div></div>',
       '<label class="bsp-ai-pop-row"><span>Mic</span>',
@@ -111,15 +171,22 @@
     const engineSelect = byId('bsp-ai-engine');
     if (engineSelect) {
       engineSelect.addEventListener('change', function () {
-        sendAction('setEngine', engineSelect.value);
+        const engine = normalizeEngine(engineSelect.value);
+        sendAction('setEngine', engine);
+        // The model list belongs to the engine, so it changes with it.
+        renderModelOptions(engine);
         renderEngine();
+        renderModel();
+        renderCost();
       });
     }
 
     const modelSelect = byId('bsp-ai-model');
     if (modelSelect) {
       modelSelect.addEventListener('change', function () {
-        sendAction('setLocalModel', modelSelect.value);
+        const modelId = String(modelSelect.value || '');
+        if (currentEngine() === 'deepgram') sendAction('setCloudModel', modelId);
+        else sendAction('setLocalModel', modelId);
         renderModel();
       });
     }
@@ -139,10 +206,9 @@
     const downloadBtn = byId('bsp-ai-download');
     if (downloadBtn) {
       downloadBtn.addEventListener('click', function () {
-        const modelSelectEl = byId('bsp-ai-model');
-        const modelId = modelSelectEl ? modelSelectEl.value : '';
-        const bundledId = defaultBundledModelId();
-        if (bundledId && modelId === bundledId) return;
+        const modelId = currentModelId();
+        // Only local models are downloaded; a cloud model is chosen in place.
+        if (currentEngine() !== 'local' || !modelId || isBundledModel(modelId)) return;
         sendAction('prefetchModel', modelId);
         renderModel('downloading', 0, 'Starting download…');
       });
@@ -170,9 +236,9 @@
       node.className = 'bsp-ai-pop-conn is-offline';
       return;
     }
-    const engine = String(helperState.engine || '');
+    const engine = normalizeEngine(helperState.engine);
     const running = !!helperState.running;
-    const engineLabel = engine === 'deepgram' ? 'Deepgram' : (engine === 'local' ? 'Local AI' : engine || 'no engine');
+    const engineLabel = engine === 'deepgram' ? 'Cloud' : 'Local';
     node.textContent = running ? ('Running · ' + engineLabel) : ('Idle · ' + engineLabel);
     node.className = 'bsp-ai-pop-conn ' + (running ? 'is-running' : 'is-idle');
   }
@@ -182,9 +248,9 @@
     if (!select) return;
     // Follow the helper once it answers, but never blank the row before that:
     // an empty note band reads as a broken popup.
-    if (helperState) {
-      const engine = String(helperState.engine || '');
-      if (engine && select.value !== engine) select.value = engine;
+    if (helperState && helperState.engine) {
+      const engine = normalizeEngine(helperState.engine);
+      if (select.value !== engine) select.value = engine;
     }
     const note = byId('bsp-ai-key-note');
     if (!note) return;
@@ -200,32 +266,49 @@
   }
 
   function renderModel(stateOverride, progressOverride, messageOverride) {
-    const select = byId('bsp-ai-model');
+    const engine = currentEngine();
     const statusNode = byId('bsp-ai-model-status');
     const barNode = byId('bsp-ai-model-bar');
     const fillNode = byId('bsp-ai-model-fill');
     const downloadBtn = byId('bsp-ai-download');
+
+    const wantedModel = helperState
+      ? String(engine === 'deepgram' ? (helperState.deepgramModel || '') : (helperState.localModelId || ''))
+      : '';
+    renderModelOptions(engine, wantedModel);
+    const selectedModelId = currentModelId();
+
+    if (engine === 'deepgram') {
+      const cloudModel = findModel(selectedModelId);
+      if (statusNode) {
+        statusNode.textContent = cloudModel
+          ? (cloudModel.label + ' · recognising in the cloud')
+          : 'Cloud model selected';
+        statusNode.className = 'bsp-ai-pop-status is-ready';
+      }
+      if (barNode) barNode.style.display = 'none';
+      if (downloadBtn) downloadBtn.style.display = 'none';
+      return;
+    }
+
     const modelState = stateOverride || (helperState ? String(helperState.modelState || 'idle') : 'idle');
     const progress = typeof progressOverride === 'number'
       ? progressOverride
       : (helperState && typeof helperState.modelProgress === 'number' ? helperState.modelProgress : 0);
-    const modelId = helperState ? String(helperState.localModelId || '') : '';
-    const bundledId = (helperState && helperState.bundledModelId)
-      ? String(helperState.bundledModelId)
-      : defaultBundledModelId();
-
-    if (select && modelId && select.value !== modelId) select.value = modelId;
-    const selectedIsBundled = !!(bundledId && select && select.value === bundledId);
+    const selectedIsBundled = isBundledModel(selectedModelId);
+    const busy = modelState === 'downloading' || modelState === 'loading';
 
     if (statusNode) {
-      if (modelState === 'downloading') statusNode.textContent = 'Downloading… ' + Math.round(progress) + '%';
+      if (selectedIsBundled && !busy && modelState !== 'error') {
+        statusNode.textContent = 'Bundled with the helper';
+      } else if (modelState === 'downloading') statusNode.textContent = 'Downloading… ' + Math.round(progress) + '%';
       else if (modelState === 'loading') statusNode.textContent = messageOverride || 'Initialising model…';
       else if (modelState === 'ready') statusNode.textContent = 'Model ready';
       else if (modelState === 'error') statusNode.textContent = messageOverride || 'Could not load the model';
       else statusNode.textContent = 'No local model loaded yet';
       statusNode.className = 'bsp-ai-pop-status is-' + modelState;
     }
-    if (barNode) barNode.style.display = (modelState === 'downloading' || modelState === 'loading') ? 'block' : 'none';
+    if (barNode) barNode.style.display = busy ? 'block' : 'none';
     if (fillNode) fillNode.style.width = Math.max(0, Math.min(100, Math.round(progress))) + '%';
     if (downloadBtn) {
       // The bundled model needs no download, so the button only appears for the
@@ -233,9 +316,9 @@
       downloadBtn.style.display = selectedIsBundled ? 'none' : '';
       downloadBtn.textContent = selectedIsBundled ? 'Bundled'
         : modelState === 'ready' ? 'Model Ready'
-          : (modelState === 'downloading' || modelState === 'loading') ? 'Downloading…'
+          : busy ? 'Downloading…'
             : modelState === 'error' ? 'Retry Download' : 'Download Model';
-      downloadBtn.disabled = (modelState === 'downloading' || modelState === 'loading');
+      downloadBtn.disabled = busy;
     }
   }
 
@@ -263,16 +346,14 @@
     const node = byId('bsp-ai-cost');
     if (!node) return;
     if (!helperState) { node.textContent = ''; return; }
+    const engine = normalizeEngine(helperState.engine);
+    if (engine !== 'deepgram') { node.textContent = ''; return; }
     const running = !!helperState.running;
-    const engine = String(helperState.engine || '');
     const startedAt = Number(helperState.engineStartedAt || 0);
-    if (!running || engine !== 'deepgram' || !startedAt) {
-      node.textContent = engine === 'deepgram' ? 'Deepgram is not running' : '';
-      return;
-    }
+    if (!running || !startedAt) { node.textContent = 'Cloud is not running'; return; }
     const elapsed = Math.max(0, Date.now() - startedAt);
     const cost = (elapsed / 60000) * DEEPGRAM_COST_PER_MIN;
-    node.textContent = 'Deepgram ' + formatClock(elapsed) + ' · about $' + cost.toFixed(2);
+    node.textContent = 'Cloud ' + formatClock(elapsed) + ' · about $' + cost.toFixed(2);
   }
 
   function renderAll() {
@@ -332,7 +413,7 @@
       try { root.bspSetAiHelperRunning(!!state.running); } catch (_) {}
     }
     const button = byId('btn-ai-summon');
-    if (button) button.classList.toggle('ai-engine-deepgram', String(state.engine || '') === 'deepgram');
+    if (button) button.classList.toggle('ai-engine-deepgram', normalizeEngine(state.engine) === 'deepgram');
     if (popup && popup.classList.contains('open')) renderAll();
   };
 
