@@ -23,8 +23,8 @@
   const MODEL_OPTIONS = [
     { id: 'onnx-community/moonshine-base-ONNX', engine: 'local', label: 'Moonshine Base', size: 'bundled', bundled: true },
     { id: 'onnx-community/moonshine-tiny-ONNX', engine: 'local', label: 'Moonshine Tiny', size: '50MB download' },
-    { id: 'nova-2', engine: 'deepgram', label: 'Nova 2', size: 'cloud · recommended' },
-    { id: 'nova-3', engine: 'deepgram', label: 'Nova 3', size: 'cloud' }
+    { id: 'nova-2', engine: 'deepgram', label: 'Nova 2', size: 'recommended' },
+    { id: 'nova-3', engine: 'deepgram', label: 'Nova 3', size: 'newer' }
   ];
 
   let helperState = null;
