@@ -80,7 +80,37 @@ For GitHub releases, provide:
 - this usage guide
 - the license and copyright files
 
-## 7. Support The Project
+## 7. Live Scripture (Microphone Detection)
+
+Live Scripture listens to the room and projects the verse it hears ("John three
+sixteen"). OBS cannot open a microphone for a browser dock, so this part runs in a
+small background app, the **BSP AI Helper**.
+
+1. Install `BSP AI Helper` from the releases page — once per computer.
+2. Allow the microphone when it asks the first time.
+3. In OBS, add `helper-app/bsp-ai-helper.lua` under `Tools > Scripts`, then pick the
+   helper app in the script's properties. OBS then starts the helper with OBS and stops
+   it with OBS; it stays in the menu bar (macOS) or tray (Windows).
+4. In the dock, click the small `⌄` beside the `AI` button to choose engine, model and
+   microphone.
+5. Press `AI` to start listening, and again to stop.
+
+Two engines are available:
+
+- **Local AI** runs on your computer and costs nothing. The recommended model
+  (Moonshine Base) ships inside the helper, so it works with no internet at all.
+  Other models can be downloaded from the same popup if you want them.
+- **Deepgram** is a cloud service. It is more accurate on hard book names, but it sends
+  the audio to Deepgram and uses your credits while it runs. It needs your own API key,
+  pasted once in the helper window (`Open Helper` in the popup). The clock in the popup
+  shows how long it has been running.
+
+The helper remembers the engine, model and microphone you chose, so they are already
+selected the next time OBS starts — it does not begin listening until you press `AI`.
+If you need the helper's own window, use `Open Helper` in the popup or its menu bar
+icon; closing that window hides it and leaves listening running.
+
+## 8. Support The Project
 
 This plugin is provided free to help churches reach a wider audience with the message of the Gospel.
 

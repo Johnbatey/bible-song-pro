@@ -550,8 +550,8 @@
   <div class="row hidden" id="local-model-row">
     <label>Model</label>
     <select id="local-model-select">
-      <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny (50MB)</option>
-      <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base (150MB · Recommended)</option>
+      <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
+      <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
     </select>
     <button id="local-model-download" type="button" class="ghost" style="white-space:nowrap;flex-shrink:0">Download</button>
   </div>
@@ -1402,6 +1402,7 @@
           mics: lastMicInputs.slice(0, 64),
           micMode: REMOTE_CONTROL_MODE ? 'remote' : 'desktop',
           localModelId: String(els.localModelSelect.value || ''),
+          bundledModelId: String(window.BSP_LOCAL_BUNDLED_MODEL || ''),
           modelState: localModelState,
           modelProgress: localModelProgress,
           engineStartedAt: engineStartedAt,
@@ -1624,8 +1625,32 @@
       applyPersistedSettings(legacy);
     }
 
+    function isBundledModel(modelId) {
+      const bundled = String(window.BSP_LOCAL_BUNDLED_MODEL || '').trim();
+      const value = String(modelId || '').trim();
+      return !!bundled && !!value && bundled === value;
+    }
+
+    // The bundled model and speech library are served by the helper over its own
+    // localhost: a file:// page cannot import a local module, and without this
+    // the local engine would need the internet the first time it runs.
+    async function configureLocalBackend() {
+      if (!window.HelperBridge?.getLocalServerInfo) return;
+      try {
+        const info = await window.HelperBridge.getLocalServerInfo();
+        if (info && typeof window.bspSetLocalEngineBackend === 'function') {
+          window.bspSetLocalEngineBackend({
+            libraryUrl: String(info.libraryUrl || ''),
+            wasmPathUrl: String(info.wasmPathUrl || ''),
+            localModelPath: String(info.modelBaseUrl || '')
+          });
+        }
+      } catch (_) {}
+    }
+
     loadPersistedSettings().then(() => {
       settingsReady = true;
+      configureLocalBackend();
       try {
         refreshEngineRows();
         updateInputModeUi();
@@ -1662,8 +1687,13 @@
         els.localModelDownload.disabled = true;
         els.localModelDownload.textContent = 'Desktop Managed';
       } else {
+        // The bundled model needs no download: hide the button instead of
+        // offering an action that would do nothing.
+        const bundled = isBundledModel(els.localModelSelect.value);
         els.localModelDownload.disabled = false;
-        if (!isLocal) els.localModelDownload.textContent = 'Download Model';
+        els.localModelDownload.style.display = bundled ? 'none' : '';
+        if (bundled) els.localModelDownload.textContent = 'Bundled';
+        else if (!isLocal) els.localModelDownload.textContent = 'Download Model';
       }
       if (isLocal) {
         if (desktopProxy) {
@@ -1750,6 +1780,10 @@
           }
           const modelId = els.localModelSelect.value;
           persistSetting({ localModelId: modelId });
+          if (isBundledModel(modelId)) {
+            logEntry('this model ships with the helper — nothing to download', 'info');
+            return;
+          }
           const onState = ({ state, progress, message }) => updateLocalModelUi(state, progress, message);
           updateLocalModelUi('downloading', 0, 'Starting model download…');
           try {

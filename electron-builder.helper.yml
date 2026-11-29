@@ -19,6 +19,15 @@ files:
 extraMetadata:
   main: helper-app/main.js
 
+# The bundled speech model (Moonshine Base) is fetched by scripts/fetch-models.js
+# and copied next to the app, so the free local engine works with no internet.
+# Run "npm run models:fetch" before packaging.
+extraResources:
+  - from: models
+    to: models
+    filter:
+      - "**/*"
+
 directories:
   buildResources: electron/resources
   output: dist-helper

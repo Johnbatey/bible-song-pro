@@ -9,9 +9,11 @@
   // Deepgram nova-2 streaming is billed per minute of audio streamed; this is only
   // an estimate shown to the operator, never used for billing.
   const DEEPGRAM_COST_PER_MIN = 0.0043;
+  // Base ships inside the helper, so it works with no internet; the others are
+  // downloaded only if the church chooses them.
   const MODEL_OPTIONS = [
-    { id: 'onnx-community/moonshine-tiny-ONNX', label: 'Moonshine Tiny (50MB)' },
-    { id: 'onnx-community/moonshine-base-ONNX', label: 'Moonshine Base (150MB)' }
+    { id: 'onnx-community/moonshine-tiny-ONNX', label: 'Moonshine Tiny', size: '50MB download', bundled: false },
+    { id: 'onnx-community/moonshine-base-ONNX', label: 'Moonshine Base', size: 'bundled', bundled: true }
   ];
   const STALE_STATE_MS = 20000;
 
@@ -51,9 +53,14 @@
   // ---------------------------------------------------------------------------
   // Popup construction — built once, on first open
   // ---------------------------------------------------------------------------
+  function defaultBundledModelId() {
+    const bundled = MODEL_OPTIONS.filter(function (item) { return item.bundled; })[0];
+    return bundled ? bundled.id : '';
+  }
+
   function modelOptionsHtml() {
     return MODEL_OPTIONS.map(function (item) {
-      return '<option value="' + item.id + '">' + item.label + '</option>';
+      return '<option value="' + item.id + '">' + item.label + ' · ' + item.size + '</option>';
     }).join('');
   }
 
@@ -130,6 +137,8 @@
       downloadBtn.addEventListener('click', function () {
         const modelSelectEl = byId('bsp-ai-model');
         const modelId = modelSelectEl ? modelSelectEl.value : '';
+        const bundledId = defaultBundledModelId();
+        if (bundledId && modelId === bundledId) return;
         sendAction('prefetchModel', modelId);
         renderModel('downloading', 0, 'Starting download…');
       });
@@ -192,8 +201,12 @@
       ? progressOverride
       : (helperState && typeof helperState.modelProgress === 'number' ? helperState.modelProgress : 0);
     const modelId = helperState ? String(helperState.localModelId || '') : '';
+    const bundledId = (helperState && helperState.bundledModelId)
+      ? String(helperState.bundledModelId)
+      : defaultBundledModelId();
 
     if (select && modelId && select.value !== modelId) select.value = modelId;
+    const selectedIsBundled = !!(bundledId && select && select.value === bundledId);
 
     if (statusNode) {
       if (modelState === 'downloading') statusNode.textContent = 'Downloading… ' + Math.round(progress) + '%';
@@ -206,9 +219,13 @@
     if (barNode) barNode.style.display = (modelState === 'downloading' || modelState === 'loading') ? 'block' : 'none';
     if (fillNode) fillNode.style.width = Math.max(0, Math.min(100, Math.round(progress))) + '%';
     if (downloadBtn) {
-      downloadBtn.textContent = modelState === 'ready' ? 'Model Ready'
-        : (modelState === 'downloading' || modelState === 'loading') ? 'Downloading…'
-          : modelState === 'error' ? 'Retry Download' : 'Download Model';
+      // The bundled model needs no download, so the button only appears for the
+      // models a church chooses to fetch itself.
+      downloadBtn.style.display = selectedIsBundled ? 'none' : '';
+      downloadBtn.textContent = selectedIsBundled ? 'Bundled'
+        : modelState === 'ready' ? 'Model Ready'
+          : (modelState === 'downloading' || modelState === 'loading') ? 'Downloading…'
+            : modelState === 'error' ? 'Retry Download' : 'Download Model';
       downloadBtn.disabled = (modelState === 'downloading' || modelState === 'loading');
     }
   }

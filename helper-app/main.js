@@ -171,6 +171,8 @@ function getContentType(filePath) {
   if (ext === '.png') return 'image/png';
   if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
   if (ext === '.json') return 'application/json; charset=utf-8';
+  if (ext === '.wasm') return 'application/wasm';
+  if (ext === '.txt') return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
 }
 
@@ -211,6 +213,12 @@ function getLocalServerInfo() {
     panelUrl: `http://${preferredHost}:${LOCAL_HTTP_PORT}/Bible%20Song%20Pro%20panel.html?hostMode=vmix&relay=ws://${preferredHost}:${LOCAL_RELAY_PORT}`,
     displayUrl: `http://${preferredHost}:${LOCAL_HTTP_PORT}/BSP_display.html?hostMode=vmix&relay=ws://${preferredHost}:${LOCAL_RELAY_PORT}`,
     relayUrl: `ws://${preferredHost}:${LOCAL_RELAY_PORT}`,
+    // Bundled speech model and speech library, served by this helper over
+    // loopback so the renderer can load them from file:// with CORS, without the
+    // internet, and without changing its origin (which would drop saved settings).
+    modelBaseUrl: `http://127.0.0.1:${LOCAL_HTTP_PORT}/models/`,
+    libraryUrl: `http://127.0.0.1:${LOCAL_HTTP_PORT}/vendor/transformers/transformers.min.js`,
+    wasmPathUrl: `http://127.0.0.1:${LOCAL_HTTP_PORT}/vendor/transformers/`,
     httpOwnedByHelper: ownsHttpPort,
     relayOwnedByHelper: ownsRelayPort
   };
@@ -232,25 +240,55 @@ function scheduleRelayRetry() {
   }, 2000);
 }
 
+// The bundled speech model ships as an extra resource, so it sits next to the app
+// once packaged and in the repository's models folder in development.
+function getModelRoot() {
+  const packagedRoot = app.isPackaged && process.resourcesPath
+    ? path.join(process.resourcesPath, 'models')
+    : '';
+  if (packagedRoot && fs.existsSync(packagedRoot)) return packagedRoot;
+  return path.resolve(path.join(__dirname, '..', 'models'));
+}
+
 function startHttpServer() {
   if (httpServer) return;
   const appRoot = path.resolve(path.join(__dirname, '..'));
+  const modelRoot = getModelRoot();
+  const vendorRoot = path.join(__dirname, 'vendor');
   httpServer = http.createServer((req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = decodeURIComponent(url.pathname === '/' ? '/Bible Song Pro panel.html' : url.pathname);
-    const target = path.resolve(path.join(appRoot, pathname.replace(/^\/+/, '')));
-    if (!target.startsWith(appRoot + path.sep) && target !== appRoot) {
+    let baseRoot = appRoot;
+    let relative = pathname.replace(/^\/+/, '');
+    // The bundled model and the speech library live outside the app folder once
+    // packaged, so they get their own roots instead of being served from appRoot.
+    if (relative.startsWith('models/')) {
+      baseRoot = modelRoot;
+      relative = relative.slice('models/'.length);
+    } else if (relative.startsWith('vendor/')) {
+      baseRoot = vendorRoot;
+      relative = relative.slice('vendor/'.length);
+    }
+    const target = path.resolve(path.join(baseRoot, relative));
+    if (!target.startsWith(baseRoot + path.sep) && target !== baseRoot) {
       res.writeHead(403);
       res.end('Forbidden');
       return;
     }
     fs.readFile(target, (err, data) => {
       if (err) {
-        res.writeHead(404);
+        res.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
         res.end('Not found');
         return;
       }
-      res.writeHead(200, { 'Content-Type': getContentType(target) });
+      const headers = {
+        'Content-Type': getContentType(target),
+        // The helper page runs on file://, so model and library responses need
+        // CORS; model files never change for a given name.
+        'Access-Control-Allow-Origin': '*'
+      };
+      if (baseRoot === modelRoot) headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      res.writeHead(200, headers);
       res.end(data);
     });
   });
