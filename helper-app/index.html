@@ -739,6 +739,10 @@
     let aiDetectionMode = 'bible';
     let engineStartedAt = 0;
     let lastTranscriptAt = 0;
+    let autoStopSilenceSec = 180;
+    let sessionCapMin = 0;
+    let autoStopReason = '';
+    let usageGuardTimer = 0;
     let localModelState = 'idle';
     let localModelProgress = 0;
     let savedMicId = '';
@@ -1418,7 +1422,10 @@
           modelState: localModelState,
           modelProgress: localModelProgress,
           engineStartedAt: engineStartedAt,
-          lastTranscriptAt: lastTranscriptAt
+          lastTranscriptAt: lastTranscriptAt,
+          autoStopSilenceSec: autoStopSilenceSec,
+          sessionCapMin: sessionCapMin,
+          autoStopReason: autoStopReason
         }
       });
     }
@@ -1554,6 +1561,18 @@
         restartEngineIfRunning();
         return;
       }
+      if (action === 'setUsageGuard') {
+        // Both are set from the dock: stop the cloud engine after this much
+        // silence, and optionally cap how long one session may run.
+        const silenceSec = Math.max(0, Math.min(3600, Number(msg && msg.silenceSec) || 0));
+        const capMin = Math.max(0, Math.min(600, Number(msg && msg.capMin) || 0));
+        autoStopSilenceSec = silenceSec;
+        sessionCapMin = capMin;
+        persistSetting({ autoStopSilenceSec: silenceSec, sessionCapMin: capMin });
+        logEntry(`usage guard: quiet ${silenceSec ? Math.round(silenceSec / 60) + ' min' : 'off'} · limit ${capMin ? capMin + ' min' : 'off'}`, 'info');
+        publishHelperState('setUsageGuard');
+        return;
+      }
       if (action === 'refreshMics') {
         await refreshMics();
         publishHelperState('refreshMics');
@@ -1586,6 +1605,16 @@
         if (savedTheme === 'light' || savedTheme === 'dark') legacy.theme = savedTheme;
         const mode = localStorage.getItem(STORAGE.inputMode) || '';
         if (mode === 'remote' || mode === 'desktop') legacy.inputMode = mode;
+        const rawSilence = localStorage.getItem('bsp-helper-autostop-silence');
+        if (rawSilence !== null && rawSilence !== '') {
+          const silence = Number(rawSilence);
+          if (Number.isFinite(silence)) legacy.autoStopSilenceSec = Math.max(0, silence);
+        }
+        const rawCap = localStorage.getItem('bsp-helper-session-cap');
+        if (rawCap !== null && rawCap !== '') {
+          const cap = Number(rawCap);
+          if (Number.isFinite(cap)) legacy.sessionCapMin = Math.max(0, cap);
+        }
       } catch (_) {}
       return legacy;
     }
@@ -1603,6 +1632,8 @@
         if (typeof patch.micId === 'string') localStorage.setItem(STORAGE.micId, patch.micId);
         if (typeof patch.theme === 'string') localStorage.setItem(STORAGE.theme, patch.theme);
         if (typeof patch.inputMode === 'string') localStorage.setItem(STORAGE.inputMode, patch.inputMode);
+        if (typeof patch.autoStopSilenceSec === 'number') localStorage.setItem('bsp-helper-autostop-silence', String(patch.autoStopSilenceSec));
+        if (typeof patch.sessionCapMin === 'number') localStorage.setItem('bsp-helper-session-cap', String(patch.sessionCapMin));
       } catch (_) {}
     }
 
@@ -1621,6 +1652,8 @@
       if (cloudModelId && els.cloudModelSelect.querySelector(`option[value="${cloudModelId}"]`)) {
         els.cloudModelSelect.value = cloudModelId;
       }
+      autoStopSilenceSec = Math.max(0, Number(stored.autoStopSilenceSec) || 0);
+      sessionCapMin = Math.max(0, Number(stored.sessionCapMin) || 0);
       savedMicId = String(stored.micId || '');
       if (stored.theme === 'light' || stored.theme === 'dark') themeMode = stored.theme;
       if (REMOTE_CONTROL_MODE) {
@@ -1680,6 +1713,7 @@
     loadPersistedSettings().then(() => {
       settingsReady = true;
       configureLocalBackend();
+      startUsageGuard();
       try {
         refreshEngineRows();
         updateInputModeUi();
@@ -1881,8 +1915,10 @@
     // ---- Engine factory ----------------------------------------
     function buildEngine(kind) {
       const onTranscript = ({ text, isFinal }) => {
+        // Any speech counts as activity for the usage guard, not only the phrases
+        // that turn into a scripture reference.
+        lastTranscriptAt = Date.now();
         if (shouldSuppressTranscriptEcho(text, isFinal)) return;
-        if (isFinal) lastTranscriptAt = Date.now();
         logEntry(text);
         relay.send({ type: 'ai:transcript', text, isFinal: !!isFinal, engine: kind });
         if (isFinal) maybeEmitScripture(text, kind);
@@ -1912,6 +1948,35 @@
       throw new Error(`Unknown engine: ${kind}`);
     }
 
+    // A cloud engine bills per minute of audio streamed, so silence costs money
+    // too. This stops it after a stretch with no speech, and after an optional
+    // session limit, so a forgotten session cannot run away with the credits.
+    function startUsageGuard() {
+      if (usageGuardTimer) return;
+      usageGuardTimer = setInterval(checkUsageGuard, 5000);
+    }
+
+    function checkUsageGuard() {
+      if (!running || !settingsReady) return;
+      if (els.engineSelect.value !== 'deepgram') return;
+      const now = Date.now();
+      if (sessionCapMin > 0 && engineStartedAt && (now - engineStartedAt) >= sessionCapMin * 60000) {
+        autoStopReason = `limit ${sessionCapMin} min reached`;
+        logEntry(`cloud session limit (${sessionCapMin} min) reached — stopping`, 'info');
+        stopEngine();
+        return;
+      }
+      if (autoStopSilenceSec > 0 && engineStartedAt) {
+        const lastVoice = lastTranscriptAt || engineStartedAt;
+        if ((now - lastVoice) >= autoStopSilenceSec * 1000) {
+          const minutes = Math.max(1, Math.round(autoStopSilenceSec / 60));
+          autoStopReason = `no speech for ${minutes} min`;
+          logEntry(`no speech for ${minutes} min — stopping to save credits`, 'info');
+          stopEngine();
+        }
+      }
+    }
+
     // A mic or engine change cannot be applied to a running engine — it owns the
     // microphone stream — so restart it around the new selection.
     function restartEngineIfRunning() {
@@ -1930,6 +1995,7 @@
         return;
       }
       try {
+        autoStopReason = '';
         setRunningUi(true);
         engine = buildEngine(els.engineSelect.value);
         await engine.start();

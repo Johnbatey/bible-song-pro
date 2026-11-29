@@ -10,6 +10,7 @@
   // an estimate shown to the operator, never used for billing.
   const DEEPGRAM_COST_PER_MIN = 0.0043;
   const STALE_STATE_MS = 20000;
+  const RELEASES_URL = 'https://github.com/Johnbatey/bible-song-pro-obs/releases/latest';
 
   // Local runs on this computer and costs nothing; cloud sends the audio to
   // Deepgram. Cloud is second, so local is what a church gets by default.
@@ -80,8 +81,18 @@
 
   function sendAction(action, value) {
     const extra = { action: action };
-    if (typeof value !== 'undefined') extra.value = value;
+    if (value && typeof value === 'object') Object.assign(extra, value);
+    else if (typeof value !== 'undefined') extra.value = value;
     return panelSend('ai:helper-control', extra);
+  }
+
+  function sendUsageGuard() {
+    const silence = byId('bsp-ai-autostop');
+    const cap = byId('bsp-ai-cap');
+    sendAction('setUsageGuard', {
+      silenceSec: silence ? Number(silence.value) || 0 : 180,
+      capMin: cap ? Number(cap.value) || 0 : 0
+    });
   }
 
   function formatClock(ms) {
@@ -156,7 +167,25 @@
       '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-download">Download Model</button>',
       '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-summon">Open Helper</button>',
       '</div>',
-      '<div class="bsp-ai-pop-cost" id="bsp-ai-cost"></div>'
+      '<div class="bsp-ai-pop-guard" id="bsp-ai-guard">',
+      '<label class="bsp-ai-pop-row"><span title="Stop the cloud engine after this much silence">Quiet</span>',
+      '<select id="bsp-ai-autostop">',
+      '<option value="0">Off</option>',
+      '<option value="120">2 min</option>',
+      '<option value="180">3 min</option>',
+      '<option value="300">5 min</option>',
+      '</select></label>',
+      '<label class="bsp-ai-pop-row"><span title="Longest a single cloud session may run">Limit</span>',
+      '<select id="bsp-ai-cap">',
+      '<option value="0">Off</option>',
+      '<option value="30">30 min</option>',
+      '<option value="60">60 min</option>',
+      '<option value="90">90 min</option>',
+      '</select></label>',
+      '<div class="bsp-ai-pop-note">Quiet stops the cloud engine after that much silence. Limit caps one session.</div>',
+      '</div>',
+      '<div class="bsp-ai-pop-cost" id="bsp-ai-cost"></div>',
+      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-install">Get the AI Helper</button>'
     ].join('');
     document.body.appendChild(popup);
     bindPopup();
@@ -217,6 +246,18 @@
     const summonBtn = byId('bsp-ai-summon');
     if (summonBtn) {
       summonBtn.addEventListener('click', function () { panelSend('ai:helper-summon'); });
+    }
+
+    const autoStopSelect = byId('bsp-ai-autostop');
+    if (autoStopSelect) autoStopSelect.addEventListener('change', sendUsageGuard);
+    const capSelect = byId('bsp-ai-cap');
+    if (capSelect) capSelect.addEventListener('change', sendUsageGuard);
+
+    const installBtn = byId('bsp-ai-install');
+    if (installBtn) {
+      installBtn.addEventListener('click', function () {
+        try { root.open(RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch (_) {}
+      });
     }
   }
 
@@ -342,6 +383,30 @@
     if (select.value !== wanted) select.value = wanted;
   }
 
+  function renderGuard() {
+    const guard = byId('bsp-ai-guard');
+    if (!guard) return;
+    // The guard protects cloud credits, so it only appears for the cloud engine.
+    const engine = currentEngine();
+    guard.style.display = engine === 'deepgram' ? '' : 'none';
+    if (engine !== 'deepgram' || !helperState) return;
+    const silence = byId('bsp-ai-autostop');
+    const cap = byId('bsp-ai-cap');
+    const silenceSec = Number(helperState.autoStopSilenceSec);
+    const capMin = Number(helperState.sessionCapMin);
+    if (silence && Number.isFinite(silenceSec)) silence.value = String(silenceSec);
+    if (cap && Number.isFinite(capMin)) cap.value = String(capMin);
+  }
+
+  function renderInstallHint() {
+    const node = byId('bsp-ai-install');
+    if (!node) return;
+    // Offered only while the helper is out of reach, so a church that never
+    // installed it has an obvious next step.
+    const offline = !helperState || stateIsStale();
+    node.style.display = offline ? '' : 'none';
+  }
+
   function renderCost() {
     const node = byId('bsp-ai-cost');
     if (!node) return;
@@ -350,7 +415,11 @@
     if (engine !== 'deepgram') { node.textContent = ''; return; }
     const running = !!helperState.running;
     const startedAt = Number(helperState.engineStartedAt || 0);
-    if (!running || !startedAt) { node.textContent = 'Cloud is not running'; return; }
+    if (!running || !startedAt) {
+      const reason = helperState.autoStopReason ? String(helperState.autoStopReason) : '';
+      node.textContent = reason ? ('Stopped · ' + reason) : 'Cloud is not running';
+      return;
+    }
     const elapsed = Math.max(0, Date.now() - startedAt);
     const cost = (elapsed / 60000) * DEEPGRAM_COST_PER_MIN;
     node.textContent = 'Cloud ' + formatClock(elapsed) + ' · about $' + cost.toFixed(2);
@@ -361,7 +430,9 @@
     renderEngine();
     renderModel();
     renderMic();
+    renderGuard();
     renderCost();
+    renderInstallHint();
   }
 
   function startCostTimer() {

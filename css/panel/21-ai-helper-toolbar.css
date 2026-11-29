@@ -122,3 +122,14 @@
           }
           .bsp-ai-pop-btn:disabled { opacity: 0.6; cursor: default; }
           .bsp-ai-pop-cost { font-size: 10px; color: #fbbf24; }
+
+          .bsp-ai-pop-guard {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+          }
+          #bsp-ai-install {
+            background: rgba(79, 140, 255, 0.18);
+            border-color: rgba(79, 140, 255, 0.45);
+            color: #cfe0ff;
+          }

@@ -1,3 +1,25 @@
+# Bible Song Pro - Live Scripture (Unreleased)
+
+## Release Summary
+
+Live Scripture listens to the room through the `BSP AI Helper` and projects the verse it hears. The helper installs once, runs hidden, and is controlled from the dock, so no second window needs to be open during a service.
+
+## Highlights
+
+- Engine, model and microphone chosen from the dock, with `Open Helper` when the window is needed
+- Local engine with Moonshine Base bundled in the installer, so it works with no internet
+- Cloud engine with Deepgram Nova 2 or Nova 3 for harder book names
+- Cloud usage guard: auto-stop after silence and an optional session limit
+- The helper starts and stops with OBS through a small Lua script, and stays in the menu bar or tray
+- `Get the AI Helper` shortcut in the dock when the helper is not installed or not running
+
+## Notes
+
+- OBS cannot open a microphone for a browser dock, so this feature needs the helper installed
+- Deepgram uses your own API key and your credits while it runs; the local engine costs nothing
+- Test everything in your own environment before a live service
+
+
 # Bible Song Pro - Version 2.0.0
 
 ## Release Summary
