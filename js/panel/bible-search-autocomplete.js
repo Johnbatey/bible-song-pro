@@ -78,7 +78,29 @@
     '1 John', '2 John', '3 John', 'Jude', 'Revelation'
   ];
 
+  /* A translation that names its books its own way completes in those names, so
+     the reference that goes live is the one that version can resolve. */
+  function versionBookNames() {
+    try {
+      if (typeof activeBibleVersion !== 'string' || !activeBibleVersion) return [];
+      if (typeof bibles !== 'object' || !bibles) return [];
+      const list = bibles[activeBibleVersion];
+      if (!Array.isArray(list) || !list.length) return [];
+      const names = [];
+      list.forEach((item) => {
+        const name = String((item && item.book) || '').trim();
+        if (name && !names.includes(name)) names.push(name);
+      });
+      return names;
+    } catch (_) {
+      return [];
+    }
+  }
+
   function bookNames() {
+    const localized = versionBookNames();
+    // A whole Bible's worth of names, not a fragment of one book.
+    if (localized.length >= 20) return localized;
     try {
       // The panel declares its book list in an earlier script, in the shared
       // top-level scope, so it is looked up by name at call time.
@@ -504,7 +526,35 @@
         primeInput();
         return;
       }
-      if (/[:\d]/.test(typed)) return;
+      if (/[:\d]/.test(typed)) {
+        // A range keeps the chapter it starts on:
+        //   "Psalms 23:1-6" → Psalms 23:1
+        const verseRange = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3}):(\d{1,3})\s*-\s*\d{1,3}$/u);
+        if (verseRange) {
+          event.preventDefault();
+          event.stopPropagation();
+          hideGhost();
+          hidePicker();
+          input.value = verseRange[1].trim() + ' ' + verseRange[2] + ':' + verseRange[3];
+          input.setSelectionRange(input.value.length, input.value.length);
+          primeInput();
+        }
+        return;
+      }
+      // "Psalms 23-24" opens at its first chapter, with that chapter's first
+      // verse live. The panel projects one chapter at a time, so this is the
+      // passage it can show; both chapters as one live passage is not supported.
+      const chapterRange = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3})\s*-\s*(\d{1,3})$/u);
+      if (chapterRange) {
+        event.preventDefault();
+        event.stopPropagation();
+        hideGhost();
+        hidePicker();
+        input.value = chapterRange[1].trim() + ' ' + chapterRange[2] + ':1';
+        input.setSelectionRange(input.value.length, input.value.length);
+        primeInput();
+        return;
+      }
       const matches = bookMatches(typed);
       const exact = matches.find((item) => item.exact);
       // A whole book name on its own opens its first chapter. It goes through
