@@ -1250,11 +1250,13 @@
     }
 
     function handleLongVerseFullFontState(shouldApply, key, reductionFactor = 0.8, sourceFontSize = null) {
-      if (shouldApply && key) {
-        applyLongVerseFullFontOverride(key, reductionFactor, sourceFontSize);
-      } else {
-        restoreLongVerseFullFontOverride();
-      }
+      /* The display measures a long verse and fits it to the frame itself, so the
+         panel keeps the size that was chosen. Shrinking here as well reduced the
+         chosen size by a factor (40pt became 32pt), rewrote the size control and
+         then put the old value back, which is what looked like the size refusing
+         to change. An override applied before this change is undone. */
+      if (longVerseFullFontActive) restoreLongVerseFullFontOverride();
+    }
     }
 
     function shouldApplySongFullFontDefaults() {
