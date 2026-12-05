@@ -1257,7 +1257,6 @@
          to change. An override applied before this change is undone. */
       if (longVerseFullFontActive) restoreLongVerseFullFontOverride();
     }
-    }
 
     function shouldApplySongFullFontDefaults() {
       return activeRatio === 'full' && isLive && liveKind === 'songs';
