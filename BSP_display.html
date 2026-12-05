@@ -491,7 +491,10 @@
       startMirrorPolling();
       if (helloTimer) clearInterval(helloTimer);
       helloTimer = setInterval(() => {
-        if (hasSynced && relayConnectedOnce) {
+        // Stop once state has arrived. Waiting for the relay as well kept this
+        // timer alive forever without a relay, and every HELLO made the panel
+        // replay its state, which restarted the text animation again and again.
+        if (hasSynced) {
           clearInterval(helloTimer);
           helloTimer = null;
           return;
@@ -2914,5 +2917,6 @@
     console.log('Bible Song Pro Display loaded successfully');
 
   </script>
+  <script src="js/display/display-autofit.js"></script>
 </body>
 </html>
