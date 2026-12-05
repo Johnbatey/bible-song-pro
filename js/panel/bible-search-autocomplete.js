@@ -1,0 +1,433 @@
+// Reference-box search for the Bible tab, matching the desktop studio's search
+// bar: book names complete as you type, Space or Tab accepts the completion, a
+// prefix that fits several books lists them instead of guessing, and keyboard
+// search keeps its words.
+//
+// It only owns the typing aids (preview, list, accepting). Enter on a finished
+// reference is still handled by the existing search handler, so nothing that works
+// today changes.
+(function (root) {
+  'use strict';
+
+  const MIN_COMPLETE = 3;       // shorter than this is a keyword, not a book
+  const MIN_PICKER = 2;         // "jo" lists books, "j" does not
+  const GHOST_CLASS = 'bsp-book-ghost';
+  const PICKER_CLASS = 'bsp-book-picker';
+
+  // Abbreviations an operator actually types. The completion still ends in the
+  // full book name, so the reference that goes live is always unambiguous.
+  const ALIASES = [
+    ['gen', 'Genesis'], ['ge', 'Genesis'], ['exo', 'Exodus'], ['ex', 'Exodus'],
+    ['lev', 'Leviticus'], ['levi', 'Leviticus'], ['num', 'Numbers'], ['nu', 'Numbers'],
+    ['deut', 'Deuteronomy'], ['deu', 'Deuteronomy'], ['josh', 'Joshua'], ['jos', 'Joshua'],
+    ['judg', 'Judges'], ['jdg', 'Judges'], ['ruth', 'Ruth'], ['ru', 'Ruth'],
+    ['1sa', '1 Samuel'], ['1sam', '1 Samuel'], ['2sa', '2 Samuel'], ['2sam', '2 Samuel'],
+    ['1ki', '1 Kings'], ['1kg', '1 Kings'], ['2ki', '2 Kings'], ['2kg', '2 Kings'],
+    ['1ch', '1 Chronicles'], ['1chr', '1 Chronicles'], ['2ch', '2 Chronicles'], ['2chr', '2 Chronicles'],
+    ['ezr', 'Ezra'], ['neh', 'Nehemiah'], ['esth', 'Esther'], ['est', 'Esther'],
+    ['job', 'Job'], ['ps', 'Psalms'], ['psa', 'Psalms'], ['psalm', 'Psalms'], ['psm', 'Psalms'],
+    ['prov', 'Proverbs'], ['pro', 'Proverbs'], ['prv', 'Proverbs'],
+    ['ecc', 'Ecclesiastes'], ['eccl', 'Ecclesiastes'], ['eccles', 'Ecclesiastes'], ['eccle', 'Ecclesiastes'],
+    ['song', 'Song of Solomon'], ['sos', 'Song of Solomon'], ['songofsolomon', 'Song of Solomon'],
+    ['isa', 'Isaiah'], ['jer', 'Jeremiah'], ['lam', 'Lamentations'], ['ezek', 'Ezekiel'], ['eze', 'Ezekiel'],
+    ['dan', 'Daniel'], ['da', 'Daniel'], ['hos', 'Hosea'], ['joel', 'Joel'], ['amos', 'Amos'],
+    ['obad', 'Obadiah'], ['oba', 'Obadiah'], ['jonah', 'Jonah'], ['jon', 'Jonah'],
+    ['mic', 'Micah'], ['nah', 'Nahum'], ['hab', 'Habakkuk'], ['zeph', 'Zephaniah'], ['zep', 'Zephaniah'],
+    ['hag', 'Haggai'], ['zech', 'Zechariah'], ['zec', 'Zechariah'], ['mal', 'Malachi'],
+    ['matt', 'Matthew'], ['mat', 'Matthew'], ['mt', 'Matthew'], ['mark', 'Mark'], ['mk', 'Mark'],
+    ['luke', 'Luke'], ['luk', 'Luke'], ['lk', 'Luke'], ['john', 'John'], ['jn', 'John'],
+    ['acts', 'Acts'], ['act', 'Acts'], ['rom', 'Romans'], ['ro', 'Romans'],
+    ['1cor', '1 Corinthians'], ['1co', '1 Corinthians'], ['2cor', '2 Corinthians'], ['2co', '2 Corinthians'],
+    ['gal', 'Galatians'], ['eph', 'Ephesians'], ['phil', 'Philippians'], ['php', 'Philippians'],
+    ['col', 'Colossians'], ['1thess', '1 Thessalonians'], ['1th', '1 Thessalonians'],
+    ['2thess', '2 Thessalonians'], ['2th', '2 Thessalonians'],
+    ['1tim', '1 Timothy'], ['1ti', '1 Timothy'], ['2tim', '2 Timothy'], ['2ti', '2 Timothy'],
+    ['tit', 'Titus'], ['philem', 'Philemon'], ['phm', 'Philemon'], ['heb', 'Hebrews'],
+    ['jas', 'James'], ['jam', 'James'], ['1pet', '1 Peter'], ['1pe', '1 Peter'],
+    ['2pet', '2 Peter'], ['2pe', '2 Peter'],
+    ['1john', '1 John'], ['1jn', '1 John'], ['2john', '2 John'], ['2jn', '2 John'],
+    ['3john', '3 John'], ['3jn', '3 John'], ['jude', 'Jude'], ['rev', 'Revelation'], ['re', 'Revelation']
+  ];
+
+  let input = null;
+  let ghost = null;
+  let picker = null;
+  let pickerBooks = [];
+  let pickerIndex = -1;
+
+  function normalize(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function compact(value) {
+    return normalize(value).replace(/\s+/g, '');
+  }
+
+  // Canonical order. The panel's own list is used when it is reachable, so the
+  // order always follows the panel; this is only the fallback.
+  const FALLBACK_BOOKS = [
+    'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
+    '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah',
+    'Esther', 'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Isaiah', 'Jeremiah',
+    'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah',
+    'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi',
+    'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians', '2 Corinthians',
+    'Galatians', 'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians',
+    '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', '1 Peter', '2 Peter',
+    '1 John', '2 John', '3 John', 'Jude', 'Revelation'
+  ];
+
+  function bookNames() {
+    try {
+      // The panel declares its book list in an earlier script, in the shared
+      // top-level scope, so it is looked up by name at call time.
+      if (typeof BIBLE_BOOKS === 'object' && BIBLE_BOOKS) {
+        const names = Object.keys(BIBLE_BOOKS)
+          .map((key) => Number(key))
+          .sort((a, b) => a - b)
+          .map((key) => String(BIBLE_BOOKS[key] || '').trim())
+          .filter(Boolean);
+        if (names.length) return names;
+      }
+    } catch (_) {}
+    return FALLBACK_BOOKS.slice();
+  }
+
+  function aliasMap() {
+    const map = new Map();
+    ALIASES.forEach(([alias, book]) => map.set(compact(alias), book));
+    return map;
+  }
+
+  /* What the typed words could still become. A full book name is not completed:
+     "mark" and "grace" are far more often keyword searches, so the completion
+     only runs while the word is still short of a whole name. */
+  function bookMatches(typed) {
+    const key = compact(typed);
+    if (!key) return [];
+    const books = bookNames();
+    const aliases = aliasMap();
+    const out = [];
+    books.forEach((book) => {
+      const bookKey = compact(book);
+      if (bookKey === key) {
+        // Already a whole name: leave it as the keyword it probably is.
+        out.push({ book, exact: true });
+        return;
+      }
+      if (bookKey.startsWith(key)) { out.push({ book, exact: false }); return; }
+      const aliasHit = aliases.get(key);
+      if (aliasHit === book) { out.push({ book, exact: false, alias: true }); }
+    });
+    const unique = [];
+    const seen = new Set();
+    out.forEach((item) => {
+      if (seen.has(item.book)) return;
+      seen.add(item.book);
+      unique.push(item);
+    });
+    return unique;
+  }
+
+  /* The part of the box the current book word is, so the rest of the reference
+     ("Ecc 3:16", "1 The 4") is left exactly as typed. */
+  function typedBookPart(value) {
+    const text = String(value || '');
+    const match = text.match(/^\s*((?:[1-3]\s*)?[A-Za-z][A-Za-z ]*)$/);
+    if (!match) return null;
+    return { typed: match[1], tail: '' };
+  }
+
+  function replaceBookPart(value, completion) {
+    return String(completion || '') + ' ';
+  }
+
+  function ensureGhost() {
+    if (ghost && document.body.contains(ghost)) return ghost;
+    ghost = document.createElement('div');
+    ghost.className = GHOST_CLASS;
+    ghost.innerHTML = '<span class="bsp-book-ghost-typed" aria-hidden="true"></span>'
+      + '<span class="bsp-book-ghost-rest" aria-hidden="true"></span>';
+    document.body.appendChild(ghost);
+    return ghost;
+  }
+
+  function hideGhost() {
+    if (ghost) ghost.style.display = 'none';
+  }
+
+  /* The preview is drawn over the box in the box's own font, with the typed text
+     invisible in front: that puts the faint letters exactly where the typing ends,
+     whatever the font, zoom or dock width. */
+  function showGhost(typed, completion) {
+    if (!input || !completion) { hideGhost(); return; }
+    const node = ensureGhost();
+    const style = getComputedStyle(input);
+    const rect = input.getBoundingClientRect();
+    const common = (() => {
+      const a = normalize(typed);
+      const b = normalize(completion);
+      let i = 0;
+      while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      return i;
+    })();
+    if (common <= 0) { hideGhost(); return; }
+    const rest = completion.slice(common);
+    if (!rest) { hideGhost(); return; }
+
+    node.style.display = 'block';
+    node.style.left = rect.left + 'px';
+    node.style.top = rect.top + 'px';
+    node.style.width = Math.max(0, Math.min(rect.width, input.clientWidth || rect.width)) + 'px';
+    node.style.height = rect.height + 'px';
+    node.style.font = style.font || (style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily);
+    node.style.paddingTop = style.paddingTop;
+    node.style.paddingLeft = style.paddingLeft;
+    node.style.lineHeight = style.lineHeight;
+    node.querySelector('.bsp-book-ghost-typed').textContent = typed;
+    node.querySelector('.bsp-book-ghost-rest').textContent = rest;
+  }
+
+  function currentCompletion() {
+    if (!input) return null;
+    const part = typedBookPart(input.value);
+    if (!part) return null;
+    const typed = part.typed;
+    if (compact(typed).length < MIN_COMPLETE) return null;
+    const matches = bookMatches(typed).filter((item) => !item.exact);
+    if (matches.length !== 1) return null;
+    return { typed, completion: matches[0].book };
+  }
+
+  /* The list of books a prefix could still become, as the studio shows it above
+     the box. It takes over from the preview, so an ambiguous prefix never looks
+     like a finished answer. */
+  function ensurePicker() {
+    if (picker && document.body.contains(picker)) return picker;
+    picker = document.createElement('div');
+    picker.className = PICKER_CLASS;
+    picker.setAttribute('role', 'listbox');
+    document.body.appendChild(picker);
+    picker.addEventListener('mousedown', (event) => event.preventDefault());
+    picker.addEventListener('click', (event) => {
+      const row = event.target.closest('[data-bsp-book]');
+      if (!row) return;
+      takeBook(row.getAttribute('data-bsp-book'));
+    });
+    return picker;
+  }
+
+  function hidePicker() {
+    if (picker) { picker.style.display = 'none'; picker.replaceChildren(); }
+    pickerBooks = [];
+    pickerIndex = -1;
+  }
+
+  function showPicker(books) {
+    if (!input || !books.length) { hidePicker(); return; }
+    const node = ensurePicker();
+    const rect = input.getBoundingClientRect();
+    pickerBooks = books;
+    pickerIndex = pickerIndex < 0 ? 0 : Math.min(pickerIndex, books.length - 1);
+    node.replaceChildren(...books.map((book, index) => {
+      const row = document.createElement('div');
+      row.className = 'bsp-book-picker-row' + (index === pickerIndex ? ' is-current' : '');
+      row.setAttribute('role', 'option');
+      row.setAttribute('data-bsp-book', book);
+      row.setAttribute('aria-selected', index === pickerIndex ? 'true' : 'false');
+      row.textContent = book;
+      return row;
+    }));
+    node.style.display = 'block';
+    node.style.left = rect.left + 'px';
+    node.style.width = rect.width + 'px';
+    node.style.top = Math.max(4, rect.top - node.offsetHeight - 4) + 'px';
+  }
+
+  function updatePickerHighlight() {
+    if (!picker) return;
+    Array.from(picker.querySelectorAll('[data-bsp-book]')).forEach((row, index) => {
+      row.classList.toggle('is-current', index === pickerIndex);
+      row.setAttribute('aria-selected', index === pickerIndex ? 'true' : 'false');
+    });
+  }
+
+  function pickerOpen() {
+    return !!(picker && picker.style.display !== 'none' && pickerBooks.length);
+  }
+
+  /* The panel already listens to this box for references, keyword searches and
+     Space-as-colon, so accepting only has to put the finished text in the box and
+     let those existing handlers run. That keeps one place that decides what a
+     reference means. */
+  function primeInput() {
+    if (!input) return;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function pressEnter() {
+    if (!input) return;
+    input.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true
+    }));
+  }
+
+  function takeBook(book) {
+    if (!input || !book) return false;
+    input.value = replaceBookPart(input.value, book);
+    input.setSelectionRange(input.value.length, input.value.length);
+    hidePicker();
+    hideGhost();
+    primeInput();
+    input.focus();
+    return true;
+  }
+
+  function acceptCompletion() {
+    const completion = currentCompletion();
+    if (!completion) return false;
+    input.value = replaceBookPart(input.value, completion.completion);
+    input.setSelectionRange(input.value.length, input.value.length);
+    hideGhost();
+    hidePicker();
+    primeInput();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
+  function update() {
+    if (!input || document.activeElement !== input) { hideGhost(); hidePicker(); return; }
+    const text = String(input.value || '');
+    // A reference already under way ("Ecc 3:16", "Ps 23") is done being typed:
+    // chapters and verses are numbers, not book names.
+    if (/[:\d]/.test(text)) { hideGhost(); hidePicker(); return; }
+
+    const part = typedBookPart(text);
+    if (!part) { hideGhost(); hidePicker(); return; }
+    const typed = part.typed;
+    const key = compact(typed);
+    if (!key) { hideGhost(); hidePicker(); return; }
+
+    let matches = bookMatches(typed);
+    // "1 " and the numbered books: a bare number is a list, not a completion.
+    if (/^[1-3]$/.test(key)) {
+      matches = bookNames().filter((book) => book.startsWith(key + ' '));
+      if (matches.length >= MIN_PICKER) { pickerIndex = -1; showPicker(matches); hideGhost(); return; }
+    }
+    const completing = matches.filter((item) => !item.exact);
+    if (matches.length > 1 && key.length >= MIN_PICKER) {
+      hideGhost();
+      showPicker(matches.map((item) => item.book));
+      return;
+    }
+    hidePicker();
+    if (key.length >= MIN_COMPLETE && completing.length === 1) {
+      showGhost(typed, completing[0].book);
+      return;
+    }
+    hideGhost();
+  }
+
+  function onKeyDown(event) {
+    if (!input || event.target !== input) return;
+    const key = event.key;
+
+    if (key === 'Escape') {
+      if (pickerOpen() || (ghost && ghost.style.display !== 'none')) {
+        hidePicker();
+        hideGhost();
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+
+    if (pickerOpen()) {
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        const step = key === 'ArrowDown' ? 1 : -1;
+        pickerIndex = (pickerIndex + step + pickerBooks.length) % pickerBooks.length;
+        updatePickerHighlight();
+        return;
+      }
+      if (key === 'Enter' || key === 'Tab') {
+        event.preventDefault();
+        event.stopPropagation();
+        takeBook(pickerBooks[Math.max(0, pickerIndex)]);
+        return;
+      }
+    }
+
+    if (key === ' ' || key === 'Spacebar' || key === 'Tab') {
+      const completion = currentCompletion();
+      if (completion) {
+        // Space accepts the preview instead of a space or a colon, exactly as the
+        // studio's reference box does.
+        event.preventDefault();
+        event.stopPropagation();
+        acceptCompletion();
+      }
+      return;
+    }
+
+    if (key === 'Enter') {
+      const typed = String(input.value || '').trim();
+      if (!typed || /[:\d]/.test(typed)) return;
+      const matches = bookMatches(typed);
+      const exact = matches.find((item) => item.exact);
+      // A whole book name on its own opens its first chapter. It goes through
+      // the existing Enter handler as "Book 1:1", so the panel's own reference
+      // code decides what that means.
+      if (!exact) return;
+      event.preventDefault();
+      event.stopPropagation();
+      hideGhost();
+      hidePicker();
+      input.value = exact.book + ' 1:1';
+      input.setSelectionRange(input.value.length, input.value.length);
+      pressEnter();
+    }
+  }
+
+  function reposition() {
+    if (!input) return;
+    if (ghost && ghost.style.display !== 'none') update();
+    if (pickerOpen()) {
+      const rect = input.getBoundingClientRect();
+      picker.style.left = rect.left + 'px';
+      picker.style.width = rect.width + 'px';
+      picker.style.top = Math.max(4, rect.top - picker.offsetHeight - 4) + 'px';
+    }
+  }
+
+  function init() {
+    input = document.getElementById('song-search');
+    if (!input || input.dataset.bookCompleteBound) return;
+    input.dataset.bookCompleteBound = '1';
+    // Capture, so the preview is accepted before the existing handlers see the
+    // key; everything this file does not handle falls through untouched.
+    input.addEventListener('keydown', onKeyDown, true);
+    input.addEventListener('input', () => update());
+    input.addEventListener('blur', () => {
+      // A click on the list keeps the focus: the picker takes its mousedown.
+      setTimeout(() => {
+        if (document.activeElement !== input) { hideGhost(); hidePicker(); }
+      }, 120);
+    });
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', reposition, true);
+    hideGhost();
+    hidePicker();
+  }
+
+  root.bspInitBibleSearchComplete = init;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

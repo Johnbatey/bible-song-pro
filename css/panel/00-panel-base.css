@@ -16113,3 +16113,46 @@
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
     }
+
+
+    /* The completed part of a book name, drawn over the reference box exactly
+       where the typing ends: an invisible copy of the typed text pushes the faint
+       letters into place at any font, zoom or dock width. */
+    .bsp-book-ghost {
+      position: fixed;
+      display: none;
+      box-sizing: border-box;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: pre;
+      z-index: 9500;
+    }
+    .bsp-book-ghost-typed { visibility: hidden; }
+    .bsp-book-ghost-rest { opacity: 0.45; }
+
+    /* The books a prefix could still become, above the box so the dock cannot
+       clip it. */
+    .bsp-book-picker {
+      position: fixed;
+      display: none;
+      box-sizing: border-box;
+      max-height: 40vh;
+      overflow-y: auto;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+      background: var(--bg-panel, #12151d);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      z-index: 9500;
+    }
+    .bsp-book-picker-row {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text, #e6ebf5);
+      cursor: pointer;
+    }
+    .bsp-book-picker-row.is-current {
+      background: var(--accent, #ff5500);
+      color: #fff;
+    }
