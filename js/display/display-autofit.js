@@ -2,11 +2,10 @@
 // surface: the verse shrinks until it fits the frame in both directions, down to
 // a readable floor, instead of trusting a line count.
 //
-// It only adjusts the drawn size; the configured size the panel sends is kept as
-// the starting point, so changing a theme still takes effect. Nothing here is
-// measured against a hidden frame: a container with no size (an inactive tab, a
-// hidden stage pane) is skipped until it is really on screen, which is the case
-// a line count cannot see and that leaves a long verse too large.
+// The configured size the panel sends is the only starting point it ever uses.
+// Its own fitted size is written back as a px value, and that value must never
+// be mistaken for a new configured size: doing so shrank the text a little on
+// every frame until it disappeared.
 (function (root) {
   'use strict';
 
@@ -38,32 +37,54 @@
       || element.scrollHeight > element.clientHeight + 1;
   }
 
-  /* The configured size is the panel's own, in pt for full screen and px for
-     the lower third; our fitted size is written back as px and must never be
-     mistaken for it. */
+  /* The configured size is the panel's own, in pt for full screen and px for the
+     lower third. Only it can become the base: the size written by this file is
+     recorded exactly, and every write here is flagged while it happens. */
   function captureBase(entry) {
     const element = entry.element;
-    const applied = element.dataset.bspFitApplied || '';
+    if (entry.writing) return;
     const inline = String(element.style.fontSize || '');
-    if (applied && inline === applied + 'px') return;
+    if (inline && inline === entry.appliedInline) return;
     const px = parseFloat(getComputedStyle(element).fontSize);
-    if (px > 0) element.dataset.bspFitBase = String(px);
+    if (px > 0) entry.basePx = px;
+  }
+
+  function writeSize(entry, px) {
+    const element = entry.element;
+    entry.writing = true;
+    try {
+      element.style.fontSize = px + 'px';
+    } finally {
+      entry.writing = false;
+    }
+    entry.appliedInline = String(element.style.fontSize || '');
+    element.dataset.bspFitApplied = String(Math.round(px * 100) / 100);
   }
 
   function fitFrame(entry) {
     const element = entry.element;
     if (!measurable(element)) return;
-    captureBase(entry);
-    const basePx = Number(element.dataset.bspFitBase) || parseFloat(getComputedStyle(element).fontSize) || 0;
+
+    const basePx = entry.basePx;
     if (!basePx) return;
+
+    const frameKey = element.clientWidth + 'x' + element.clientHeight;
+    const textKey = element.textContent || '';
+    if (entry.lastFrameKey === frameKey && entry.lastTextKey === textKey && entry.lastBasePx === basePx) {
+      // Nothing changed: fitting again could only re-measure its own result.
+      return;
+    }
+    entry.lastFrameKey = frameKey;
+    entry.lastTextKey = textKey;
+    entry.lastBasePx = basePx;
 
     const floor = Math.max(MIN_PX, basePx * (FLOOR_SHARE[entry.mode] || 0.16));
     let low = floor;
-    let high = basePx;
+    let high = Math.max(floor, basePx);
     let best = 0;
     for (let step = 0; step < SEARCH_STEPS; step += 1) {
       const middle = (low + high) / 2;
-      element.style.fontSize = middle + 'px';
+      writeSize(entry, middle);
       if (overflows(element)) {
         high = middle;
       } else {
@@ -74,11 +95,9 @@
 
     // The smallest size still had to shrink: it is as readable as it can be and
     // the passage is simply too long for the frame.
-    const atFloor = best === 0 || overflows(element);
     const size = best > 0 ? best : floor;
-    element.style.fontSize = size + 'px';
-    element.dataset.bspFitApplied = String(Math.round(size * 100) / 100);
-    element.dataset.bspFitFloor = atFloor ? '1' : '';
+    writeSize(entry, size);
+    element.dataset.bspFitFloor = (best > 0 && !overflows(element)) ? '' : '1';
     element.dataset.bspFitBase = String(basePx);
   }
 
@@ -94,10 +113,14 @@
     const element = entry.element;
     // Text arrives with a scene change, either as new nodes or as new words in
     // the same node.
-    const contentObserver = new MutationObserver(() => scheduleFit());
+    const contentObserver = new MutationObserver(() => {
+      entry.appliedInline = '';
+      scheduleFit();
+    });
     contentObserver.observe(element, { childList: true, characterData: true, subtree: true });
     // The configured size is written onto the element by the panel.
     const styleObserver = new MutationObserver(() => {
+      if (entry.writing) return;
       if (!measurable(element)) return;
       captureBase(entry);
       scheduleFit();
@@ -113,6 +136,10 @@
   function init() {
     registeredFrames().forEach((entry) => {
       if (frames.has(entry.element)) return;
+      entry.basePx = 0;
+      entry.appliedInline = '';
+      entry.writing = false;
+      captureBase(entry);
       frames.set(entry.element, entry);
       watch(entry);
     });
@@ -127,7 +154,7 @@
     // What the operator can inspect in the display's own debug overlay.
     state: () => Array.from(frames.values()).map((entry) => ({
       mode: entry.mode,
-      base: Number(entry.element.dataset.bspFitBase) || 0,
+      base: Math.round(entry.basePx || 0),
       fitted: Number(entry.element.dataset.bspFitApplied) || 0,
       atFloor: entry.element.dataset.bspFitFloor === '1'
     }))
