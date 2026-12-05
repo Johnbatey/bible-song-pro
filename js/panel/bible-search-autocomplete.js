@@ -50,6 +50,7 @@
   ];
 
   let input = null;
+  let boundInputs = [];
   let ghost = null;
   let picker = null;
   let pickerBooks = [];
@@ -256,9 +257,47 @@
     return !!(picker && picker.style.display !== 'none' && pickerBooks.length);
   }
 
-  /* The panel already listens to this box for references, keyword searches and
-     Space-as-colon, so accepting only has to put the finished text in the box and
-     let those existing handlers run. That keeps one place that decides what a
+  /* The dock layout shows a mirror of the panel's own search box (#nav-mirror-
+     search) while #song-search stays in the markup, and either can be the one in
+     front depending on the host. Both are bound, and the one being typed in is
+     the one the preview is drawn over. */
+  function searchInputs() {
+    return ['nav-mirror-search', 'song-search']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+  }
+
+  function visibleInput() {
+    const list = searchInputs();
+    return list.find((element) => element.offsetParent !== null) || list[0] || null;
+  }
+
+  function bindInputElement(box) {
+    if (!box || box.dataset.bookCompleteBound) return;
+    box.dataset.bookCompleteBound = '1';
+    box.addEventListener('focus', (event) => { input = event.currentTarget; });
+    box.addEventListener('keydown', (event) => {
+      input = event.currentTarget;
+      onKeyDown(event);
+    }, true);
+    box.addEventListener('input', (event) => {
+      input = event.currentTarget;
+      update();
+    });
+    box.addEventListener('blur', () => {
+      // A click on the list keeps the focus: the picker takes its mousedown.
+      setTimeout(() => {
+        if (!boundInputs.includes(document.activeElement)) {
+          hideGhost();
+          hidePicker();
+        }
+      }, 120);
+    });
+  }
+
+  /* The panel already listens to the visible box for references, keyword searches
+     and Enter, so accepting only has to put the finished text in the box and let
+     those existing handlers run. That keeps one place that decides what a
      reference means. */
   function primeInput() {
     if (!input) return;
@@ -369,13 +408,42 @@
         event.preventDefault();
         event.stopPropagation();
         acceptCompletion();
+        return;
+      }
+      if (key !== 'Tab') {
+        // "Ecclesiastes 3" + Space opens the verse after the chapter, the way
+        // the studio's box does.
+        const text = String(input.value || '');
+        const spaced = text.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3})$/u);
+        if (spaced) {
+          event.preventDefault();
+          event.stopPropagation();
+          const next = spaced[1].trim() + ' ' + spaced[2] + ':';
+          input.value = next;
+          input.setSelectionRange(next.length, next.length);
+          hideGhost();
+          hidePicker();
+          primeInput();
+        }
       }
       return;
     }
 
     if (key === 'Enter') {
       const typed = String(input.value || '').trim();
-      if (!typed || /[:\d]/.test(typed)) return;
+      if (!typed) return;
+      // "Book 3 16" is the same reference as "Book 3:16": hand the existing
+      // handler the form it already understands.
+      const spaced = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3})\s+(\d{1,3}(?:\s*-\s*\d{1,3})?)$/u);
+      if (spaced) {
+        input.value = spaced[1].trim() + ' ' + spaced[2] + ':' + spaced[3];
+        input.setSelectionRange(input.value.length, input.value.length);
+        hideGhost();
+        hidePicker();
+        primeInput();
+        return;
+      }
+      if (/[:\d]/.test(typed)) return;
       const matches = bookMatches(typed);
       const exact = matches.find((item) => item.exact);
       // A whole book name on its own opens its first chapter. It goes through
@@ -393,7 +461,9 @@
   }
 
   function reposition() {
-    if (!input) return;
+    const target = visibleInput();
+    if (!target) return;
+    input = target;
     if (ghost && ghost.style.display !== 'none') update();
     if (pickerOpen()) {
       const rect = input.getBoundingClientRect();
@@ -404,19 +474,10 @@
   }
 
   function init() {
-    input = document.getElementById('song-search');
-    if (!input || input.dataset.bookCompleteBound) return;
-    input.dataset.bookCompleteBound = '1';
-    // Capture, so the preview is accepted before the existing handlers see the
-    // key; everything this file does not handle falls through untouched.
-    input.addEventListener('keydown', onKeyDown, true);
-    input.addEventListener('input', () => update());
-    input.addEventListener('blur', () => {
-      // A click on the list keeps the focus: the picker takes its mousedown.
-      setTimeout(() => {
-        if (document.activeElement !== input) { hideGhost(); hidePicker(); }
-      }, 120);
-    });
+    boundInputs = searchInputs();
+    if (!boundInputs.length) return;
+    input = visibleInput();
+    boundInputs.forEach(bindInputElement);
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
     hideGhost();
