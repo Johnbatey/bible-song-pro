@@ -155,6 +155,7 @@
 
   function hideGhost() {
     if (ghost) ghost.style.display = 'none';
+    syncPanelResults();
   }
 
   /* The preview is drawn over the box in the box's own font, with the typed text
@@ -187,6 +188,7 @@
     node.style.lineHeight = style.lineHeight;
     node.querySelector('.bsp-book-ghost-typed').textContent = typed;
     node.querySelector('.bsp-book-ghost-rest').textContent = rest;
+    syncPanelResults();
   }
 
   function currentCompletion() {
@@ -222,26 +224,46 @@
     if (picker) { picker.style.display = 'none'; picker.replaceChildren(); }
     pickerBooks = [];
     pickerIndex = -1;
-    showPanelResults(true);
+    syncPanelResults();
   }
 
-  /* The panel has its own results popup; it would otherwise stack its stale
-     keyword hits behind the book list, which reads as two answers at once. */
-  function showPanelResults(visible) {
-    const panelResults = document.getElementById('nav-mirror-results');
-    if (!panelResults) return;
-    if (visible) {
-      if (panelResults.dataset.bookPickerHidden === '1') {
-        panelResults.style.display = panelResults.dataset.bookPickerWas || '';
-        delete panelResults.dataset.bookPickerHidden;
-        delete panelResults.dataset.bookPickerWas;
+  /* The panel has its own results popup, which shows chapters for whatever it last
+     searched; while a book name is being completed it reads as a second, wrong
+     answer. It is kept hidden while the preview or the list is up, and restored
+     as soon as neither is. The panel can show it again a moment later (its own
+     refresh is delayed), so it is held hidden for as long as it matters. */
+  let resultsGuardTimer = 0;
+
+  function suppressPanelResults() {
+    if (resultsGuardTimer) return;
+    const apply = () => {
+      const node = document.getElementById('nav-mirror-results');
+      if (!node) return;
+      if (node.style.display !== 'none') {
+        node.dataset.bookPickerWas = node.style.display || '';
+        node.style.display = 'none';
       }
-      return;
+    };
+    apply();
+    resultsGuardTimer = setInterval(apply, 120);
+  }
+
+  function releasePanelResults() {
+    if (!resultsGuardTimer) return;
+    clearInterval(resultsGuardTimer);
+    resultsGuardTimer = 0;
+    const node = document.getElementById('nav-mirror-results');
+    if (!node) return;
+    if (node.dataset.bookPickerWas !== undefined) {
+      node.style.display = node.dataset.bookPickerWas;
+      delete node.dataset.bookPickerWas;
     }
-    if (panelResults.dataset.bookPickerHidden === '1') return;
-    panelResults.dataset.bookPickerWas = panelResults.style.display || '';
-    panelResults.dataset.bookPickerHidden = '1';
-    panelResults.style.display = 'none';
+  }
+
+  function syncPanelResults() {
+    const ghostVisible = !!(ghost && ghost.style.display !== 'none');
+    if (ghostVisible || pickerOpen()) suppressPanelResults();
+    else releasePanelResults();
   }
 
   function showPicker(books) {
@@ -250,7 +272,7 @@
     const rect = input.getBoundingClientRect();
     pickerBooks = books;
     pickerIndex = pickerIndex < 0 ? 0 : Math.min(pickerIndex, books.length - 1);
-    showPanelResults(false);
+    syncPanelResults();
     node.replaceChildren(...books.map((book, index) => {
       const row = document.createElement('div');
       row.className = 'bsp-book-picker-row' + (index === pickerIndex ? ' is-current' : '');
