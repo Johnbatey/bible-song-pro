@@ -515,59 +515,47 @@
     if (key === 'Enter') {
       const typed = String(input.value || '').trim();
       if (!typed) return;
-      // "Book 3 16" is the same reference as "Book 3:16": hand the existing
-      // handler the form it already understands.
-      const spaced = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3})\s+(\d{1,3}(?:\s*-\s*\d{1,3})?)$/u);
-      if (spaced) {
-        input.value = spaced[1].trim() + ' ' + spaced[2] + ':' + spaced[3];
+
+      /* Every branch below only rewrites the box into the form the panel already
+         understands, then lets this same Enter through: one Enter both puts the
+         reference in the box and takes it live. */
+      const normalize = (value) => {
+        input.value = value;
         input.setSelectionRange(input.value.length, input.value.length);
         hideGhost();
         hidePicker();
         primeInput();
+      };
+
+      // "Psalms 23:1-6" keeps the chapter it starts on.
+      const verseRange = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3}):(\d{1,3})\s*-\s*\d{1,3}$/u);
+      if (verseRange) {
+        normalize(verseRange[1].trim() + ' ' + verseRange[2] + ':' + verseRange[3]);
         return;
       }
-      if (/[:\d]/.test(typed)) {
-        // A range keeps the chapter it starts on:
-        //   "Psalms 23:1-6" → Psalms 23:1
-        const verseRange = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3}):(\d{1,3})\s*-\s*\d{1,3}$/u);
-        if (verseRange) {
-          event.preventDefault();
-          event.stopPropagation();
-          hideGhost();
-          hidePicker();
-          input.value = verseRange[1].trim() + ' ' + verseRange[2] + ':' + verseRange[3];
-          input.setSelectionRange(input.value.length, input.value.length);
-          primeInput();
-        }
-        return;
-      }
-      // "Psalms 23-24" opens at its first chapter, with that chapter's first
-      // verse live. The panel projects one chapter at a time, so this is the
-      // passage it can show; both chapters as one live passage is not supported.
+
+      // "Psalms 23-24": a chapter range opens at its first chapter. The panel
+      // projects one chapter at a time, so that is the passage it can show.
       const chapterRange = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3})\s*-\s*(\d{1,3})$/u);
       if (chapterRange) {
-        event.preventDefault();
-        event.stopPropagation();
-        hideGhost();
-        hidePicker();
-        input.value = chapterRange[1].trim() + ' ' + chapterRange[2] + ':1';
-        input.setSelectionRange(input.value.length, input.value.length);
-        primeInput();
+        normalize(chapterRange[1].trim() + ' ' + chapterRange[2] + ':1');
         return;
       }
+
+      // "Book 3 16" is the same reference as "Book 3:16".
+      const spaced = typed.match(/^((?:[1-3]\s*)?[\p{L}][\p{L} ]*?)\s+(\d{1,3})\s+(\d{1,3}(?:\s*-\s*\d{1,3})?)$/u);
+      if (spaced) {
+        normalize(spaced[1].trim() + ' ' + spaced[2] + ':' + spaced[3]);
+        return;
+      }
+
+      if (/[:\d]/.test(typed)) return;
+
       const matches = bookMatches(typed);
       const exact = matches.find((item) => item.exact);
-      // A whole book name on its own opens its first chapter. It goes through
-      // the existing Enter handler as "Book 1:1", so the panel's own reference
-      // code decides what that means.
+      // A whole book name on its own opens its first chapter.
       if (!exact) return;
-      event.preventDefault();
-      event.stopPropagation();
-      hideGhost();
-      hidePicker();
-      input.value = exact.book + ' 1:1';
-      input.setSelectionRange(input.value.length, input.value.length);
-      pressEnter();
+      normalize(exact.book + ' 1:1');
     }
   }
 
