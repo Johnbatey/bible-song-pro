@@ -542,8 +542,12 @@
     function setWorkspaceFontSizeValue(value) {
       const input = document.getElementById(getWorkspaceFontSizeInputId());
       if (!input) return;
-      const min = Number(input.min);
-      const max = Number(input.max);
+      // An input with no min/max is free: Number('') is 0, so an absent
+      // attribute must not be read as a limit, or every size clamps to 0pt.
+      const minRaw = String(input.min ?? '').trim();
+      const maxRaw = String(input.max ?? '').trim();
+      const min = minRaw === '' ? NaN : Number(minRaw);
+      const max = maxRaw === '' ? NaN : Number(maxRaw);
       let next = Number(value);
       if (!Number.isFinite(next)) next = getWorkspaceFontSizeValue();
       if (Number.isFinite(min)) next = Math.max(min, next);
