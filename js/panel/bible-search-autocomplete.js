@@ -222,6 +222,26 @@
     if (picker) { picker.style.display = 'none'; picker.replaceChildren(); }
     pickerBooks = [];
     pickerIndex = -1;
+    showPanelResults(true);
+  }
+
+  /* The panel has its own results popup; it would otherwise stack its stale
+     keyword hits behind the book list, which reads as two answers at once. */
+  function showPanelResults(visible) {
+    const panelResults = document.getElementById('nav-mirror-results');
+    if (!panelResults) return;
+    if (visible) {
+      if (panelResults.dataset.bookPickerHidden === '1') {
+        panelResults.style.display = panelResults.dataset.bookPickerWas || '';
+        delete panelResults.dataset.bookPickerHidden;
+        delete panelResults.dataset.bookPickerWas;
+      }
+      return;
+    }
+    if (panelResults.dataset.bookPickerHidden === '1') return;
+    panelResults.dataset.bookPickerWas = panelResults.style.display || '';
+    panelResults.dataset.bookPickerHidden = '1';
+    panelResults.style.display = 'none';
   }
 
   function showPicker(books) {
@@ -230,6 +250,7 @@
     const rect = input.getBoundingClientRect();
     pickerBooks = books;
     pickerIndex = pickerIndex < 0 ? 0 : Math.min(pickerIndex, books.length - 1);
+    showPanelResults(false);
     node.replaceChildren(...books.map((book, index) => {
       const row = document.createElement('div');
       row.className = 'bsp-book-picker-row' + (index === pickerIndex ? ' is-current' : '');
@@ -337,9 +358,32 @@
     return true;
   }
 
+  /* Numbered books stay in canon order (1 Samuel, 1 Kings, 1 Chronicles …), which
+     is how an operator looks for them; every other list is alphabetical, so the
+     most likely book of a prefix is the one at the top ("jo" → Job). */
+  function sortForPicker(books) {
+    if (books.every((book) => /^[1-3] /.test(book))) return books;
+    return books.slice().sort((a, b) => a.localeCompare(b));
+  }
+
   function update() {
     if (!input || document.activeElement !== input) { hideGhost(); hidePicker(); return; }
     const text = String(input.value || '');
+
+    // "1 " / "2 " / "3 ": the numbered books, in canon order.
+    const bare = text.match(/^\s*([1-3])\s*$/);
+    if (bare) {
+      const numbered = bookNames().filter((book) => book.startsWith(bare[1] + ' '));
+      hideGhost();
+      if (numbered.length >= MIN_PICKER) {
+        pickerIndex = -1;
+        showPicker(numbered);
+      } else {
+        hidePicker();
+      }
+      return;
+    }
+
     // A reference already under way ("Ecc 3:16", "Ps 23") is done being typed:
     // chapters and verses are numbers, not book names.
     if (/[:\d]/.test(text)) { hideGhost(); hidePicker(); return; }
@@ -350,16 +394,11 @@
     const key = compact(typed);
     if (!key) { hideGhost(); hidePicker(); return; }
 
-    let matches = bookMatches(typed);
-    // "1 " and the numbered books: a bare number is a list, not a completion.
-    if (/^[1-3]$/.test(key)) {
-      matches = bookNames().filter((book) => book.startsWith(key + ' '));
-      if (matches.length >= MIN_PICKER) { pickerIndex = -1; showPicker(matches); hideGhost(); return; }
-    }
+    const matches = bookMatches(typed);
     const completing = matches.filter((item) => !item.exact);
     if (matches.length > 1 && key.length >= MIN_PICKER) {
       hideGhost();
-      showPicker(matches.map((item) => item.book));
+      showPicker(sortForPicker(matches.map((item) => item.book)));
       return;
     }
     hidePicker();
