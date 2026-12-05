@@ -10,10 +10,12 @@
   'use strict';
 
   // The studio's readable floors, as a share of the configured size: 20px of a
-  // 140px full-screen theme, 14px of an 80px lower third, never below 10px.
+  // 140px full-screen theme, 14px of an 80px lower third. They are an indicator
+  // only: a church may choose a size of its own, and nothing is left to overflow
+  // because of a floor.
   const FLOOR_SHARE = { full: 0.15, lt: 0.18 };
-  const MIN_PX = 10;
-  const SEARCH_STEPS = 7;
+  const ABSOLUTE_MIN_PX = 6;
+  const SEARCH_STEPS = 8;
 
   const frames = new Map();
   let scheduled = 0;
@@ -78,9 +80,11 @@
     entry.lastTextKey = textKey;
     entry.lastBasePx = basePx;
 
-    const floor = Math.max(MIN_PX, basePx * (FLOOR_SHARE[entry.mode] || 0.16));
-    let low = floor;
-    let high = Math.max(floor, basePx);
+    // The chosen size is a starting point, not a ceiling and not a floor: the text
+    // comes down from it as far as it must, so nothing is ever left overflowing.
+    const readableFloor = basePx * (FLOOR_SHARE[entry.mode] || 0.16);
+    let low = Math.min(ABSOLUTE_MIN_PX, basePx);
+    let high = basePx;
     let best = 0;
     for (let step = 0; step < SEARCH_STEPS; step += 1) {
       const middle = (low + high) / 2;
@@ -93,11 +97,11 @@
       }
     }
 
-    // The smallest size still had to shrink: it is as readable as it can be and
-    // the passage is simply too long for the frame.
-    const size = best > 0 ? best : floor;
+    const size = best > 0 ? best : low;
     writeSize(entry, size);
-    element.dataset.bspFitFloor = (best > 0 && !overflows(element)) ? '' : '1';
+    // Under the size that is comfortable to read: shown for the operator, never a
+    // reason to leave the verse overflowing the frame.
+    element.dataset.bspFitFloor = (size < readableFloor) ? '1' : '';
     element.dataset.bspFitBase = String(basePx);
   }
 
