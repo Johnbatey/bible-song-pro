@@ -74,9 +74,22 @@
     element.dataset.bspFitApplied = String(Math.round(px * 100) / 100);
   }
 
+  /* The mode the display is in, read off its container: the script sets the
+     classes there (elements.cont.className = `mode-${mode} …`). Only a
+     full-screen verse is fitted — fitting the lower third, whose card is
+     narrower than the frame, shrank every verse to the floor. */
+  function displayMode() {
+    const container = document.getElementById('display-container');
+    const classes = container ? String(container.className || '') : '';
+    if (classes.indexOf('mode-lt') !== -1) return 'lt';
+    if (classes.indexOf('mode-custom') !== -1) return 'custom';
+    return 'full';
+  }
+
   function fitFrame(entry) {
     const element = entry.element;
     if (!measurable(element)) return;
+    if (displayMode() !== entry.mode) return;
 
     const basePx = entry.basePx;
     if (!basePx) return;
