@@ -777,3 +777,69 @@
   opacity: 0.85;
   margin-top: 0.25em;
 }
+
+
+/* ── The same card for Custom Mode ───────────────────────────────────
+   A saved custom style was showing the old flat bar with the reference in a
+   filled label, so the lower third never looked like the studio's on air.
+   Custom Mode gets the studio's card too: the chosen colours still apply, but
+   inside the studio's card — its padding, its top corners, its gold accent bar
+   and its reference line — so both modes read the same. */
+.lt-bible.mode-custom #custom-lt-main-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  box-sizing: border-box;
+  padding: 20px 40px;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.lt-bible.mode-custom #custom-lt-main-bar::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 20px;
+  width: 4px;
+  border-radius: 2px;
+  background: #C9A96E;
+}
+
+.lt-bible.mode-custom #custom-lt-main-bar .custom-main-text {
+  padding-left: 20px;
+  line-height: 1.2;
+}
+
+/* The reference is a line of the card, not a filled label floating above it. */
+.lt-bible.mode-custom #custom-lt-ref-box {
+  position: absolute;
+  left: 44px;
+  bottom: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #C9A96E;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lt-bible.mode-custom .dual-secondary-body {
+  opacity: 0.85;
+  margin-top: 0.25em;
+}
