@@ -828,12 +828,18 @@
       if (d && d.bgEnabled && (bgType === 'image' || bgType === 'video' || bgType === 'youtube')) {
         txt.style.background = 'transparent';
       } else if (d && d.bgEnabled) {
-        const start = d.bgGradientShadow || d.bgColor || '#0A1220';
-        const end = d.bgGradientHighlight || start;
+        // The picker's own colour: a solid background is the swatch beside the
+        // BG button, and only a gradient uses the shadow and highlight colours —
+        // reading the gradient's colours in solid mode painted the card with an
+        // old red the picker never showed.
         const angle = (typeof d.bgGradientAngle !== 'undefined') ? d.bgGradientAngle : 90;
-        txt.style.background = (d.bgMode === 'gradient')
-          ? `linear-gradient(${angle}deg, ${start} 0%, ${end} 100%)`
-          : start;
+        if (d.bgMode === 'gradient') {
+          const start = d.bgGradientShadow || d.bgColor || '#0A1220';
+          const end = d.bgGradientHighlight || start;
+          txt.style.background = `linear-gradient(${angle}deg, ${start} 0%, ${end} 100%)`;
+        } else {
+          txt.style.background = d.bgColor || '#0A1220';
+        }
       } else {
         txt.style.background = 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))';
       }
