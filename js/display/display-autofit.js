@@ -21,9 +21,13 @@
   let scheduled = 0;
 
   function registeredFrames() {
+    // Only a full-screen verse is fitted. The studio's lower third keeps the size
+    // that was chosen and grows its bar with the text (Auto Adjust Height), and
+    // wrapping handles a long line, so shrinking it there was wrong: the bar was
+    // shorter than one line at the chosen size, so it always "overflowed" and the
+    // verse collapsed to an unreadable size.
     return [
-      { element: document.getElementById('text-container'), mode: 'full' },
-      { element: document.getElementById('custom-lt-main-bar'), mode: 'lt' }
+      { element: document.getElementById('text-container'), mode: 'full' }
     ].filter((entry) => !!entry.element);
   }
 
