@@ -698,7 +698,10 @@
         const bgType = String(data.bgType || 'color');
         const opacity = Math.max(0, Math.min(1, Number(data.bgOpacity == null ? 1 : data.bgOpacity)));
         const blurPx = Math.max(0, Math.min(40, Number(data.bgBlur || 0)));
-        bg.style.opacity = enabled ? String(opacity) : '0';
+        // Only a full-screen verse has the stage behind it. A lower third carries
+        // its own single background, so the stage stays clear there.
+        const isFullMode = String(data.mode || 'full') === 'full';
+        bg.style.opacity = (enabled && isFullMode) ? String(opacity) : '0';
         bg.style.filter = blurPx > 0 ? 'blur(' + blurPx + 'px)' : 'none';
 
         if (!enabled) {
@@ -791,9 +794,21 @@
           ltWrap.style.marginBottom = isTopAnchor ? '0' : Math.max(0, insetPx) + 'px';
           ltWrap.style.padding = '24px 34px';
           ltWrap.style.borderRadius = radius + 'px';
-          ltWrap.style.background = data.bgEnabled
+          // One background, not two: a colour or a gradient is the panel's own,
+          // exactly as the picker shows it. A picture or a video is drawn by the
+          // stage behind, so the card stays clear to show it.
+          const ltBgType = String(data.bgType || 'color');
+          const ltPickerFill = (function () {
+            if (!data.bgEnabled) return '';
+            if (String(data.bgMode || 'solid') === 'gradient') {
+              return 'linear-gradient(' + Number(data.bgGradientAngle || 135) + 'deg, '
+                + (data.bgGradientShadow || '#111111') + ', ' + (data.bgGradientHighlight || '#000000') + ')';
+            }
+            return data.bgColor || '#000000';
+          })();
+          ltWrap.style.background = (ltBgType === 'image' || ltBgType === 'video')
             ? 'transparent'
-            : 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))';
+            : (ltPickerFill || 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))');
           ltWrap.style.boxShadow = '0 20px 60px rgba(0, 0, 0, 0.36)';
           ltWrap.style.backdropFilter = 'blur(14px)';
           ltWrap.style.alignItems = mapVAlign(vAlign);

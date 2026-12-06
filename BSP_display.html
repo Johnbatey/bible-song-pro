@@ -2497,8 +2497,12 @@
           elements.txt.style.zIndex = '4';
           elements.ltWrap.style.zIndex = '-2';
           
-          // Apply background effects
-          if (d.bgEnabled) {
+          // One background, not two: in the lower third a colour or a gradient
+          // is the card's own (see applyLtCard), so the band behind it stays
+          // clear. Only a picture or a video needs the band, and then the card
+          // is left clear to show it.
+          const ltBgIsMedia = d.bgType === 'image' || d.bgType === 'video';
+          if (d.bgEnabled && ltBgIsMedia) {
             elements.ltWrap.style.opacity = bgOpacity;
             elements.ltInner.style.filter = `blur(${blurPx}px)`;
             syncVideoState(elements.ltVideo, bgVideoSrc, (d.bgType === 'video' && !!bgVideoSrc), { ...videoSettings, fadeOut: (lastLtBgType === 'video' && d.bgType !== 'video'), revealOpacity: bgOpacity });
