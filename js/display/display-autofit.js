@@ -34,9 +34,16 @@
     return !!element && element.offsetWidth > 0 && element.offsetHeight > 0;
   }
 
-  function overflows(element) {
-    return element.scrollWidth > element.clientWidth + 1
-      || element.scrollHeight > element.clientHeight + 1;
+  /* A lower third grows taller with its text (Auto Adjust Height), so only a
+     line too wide for the frame is a reason to shrink there. Measuring its
+     height as well always overflowed — the bar is shorter than one line at the
+     chosen size — and the verse collapsed to the minimum. A full-screen verse
+     has a fixed frame, so it must fit both directions. */
+  function overflows(entry) {
+    const element = entry.element;
+    if (element.scrollWidth > element.clientWidth + 1) return true;
+    if (entry.mode === 'lt') return false;
+    return element.scrollHeight > element.clientHeight + 1;
   }
 
   /* The configured size is the panel's own, in pt for full screen and px for the
@@ -89,7 +96,7 @@
     for (let step = 0; step < SEARCH_STEPS; step += 1) {
       const middle = (low + high) / 2;
       writeSize(entry, middle);
-      if (overflows(element)) {
+      if (overflows(entry)) {
         high = middle;
       } else {
         best = middle;
