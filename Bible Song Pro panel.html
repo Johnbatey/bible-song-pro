@@ -3062,6 +3062,12 @@
           <div class="editor-section-title">🏷️ <span>Version Bar</span></div>
           <div class="editor-row">
             <div class="editor-field">
+              <label class="editor-label">Show Version Bar</label>
+              <label class="seg-check"><input type="checkbox" id="se-version-bar-enabled" data-bind="versionBar.enabled" onchange="updateStylePreview()"> <span>Off by default, as the studio</span></label>
+            </div>
+          </div>
+          <div class="editor-row">
+            <div class="editor-field">
               <label class="editor-label">X</label>
               <input type="number" class="editor-input" id="se-version-bar-x" data-bind="versionBar.x" value="560" oninput="updateStylePreview()">
             </div>

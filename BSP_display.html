@@ -1510,11 +1510,10 @@
       if (isBible) {
         const refText = d.bibleRef || '';
         const versionText = (d.bibleVersion || '').trim();
-        const hasVersionBarStyle = !!(styleData && (
-          (styleData.versionBar && Object.keys(styleData.versionBar).length) ||
-          (styleData.textPropsVersion && Object.keys(styleData.textPropsVersion).length)
-        ));
-        const useVersionBar = hasVersionBarStyle && !!versionText;
+        // The studio keeps the version in the reference, and offers the card
+        // under it only when the operator turns it on in the version bar
+        // settings — so it is off here until then, not hidden in code.
+        const useVersionBar = !!(styleData && styleData.versionBar && styleData.versionBar.enabled === true) && !!versionText;
         const verText = (!useVersionBar && versionText) ? ` (${d.bibleVersion})` : '';
         elements.customRefBox.innerHTML = `<div id="custom-ref-text" class="custom-ref-text">${refText + verText}</div>`;
         if (elements.customVersionBar) {

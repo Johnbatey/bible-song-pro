@@ -1929,6 +1929,7 @@
 
       // Version Bar settings
       const versionBar = style.versionBar || ltStyles['custom']?.versionBar || {
+        enabled: false,
         bgColor: '#1a1a2e',
         gradientStart: '#1a1a2e',
         gradientEnd: '#16213e',
@@ -1947,6 +1948,10 @@
         hAlign: 'center',
         vAlign: 'middle'
       };
+      // The studio keeps the version in the reference and offers this card
+      // under it: off until the operator asks for it.
+      const seVersionBarEnabled = document.getElementById('se-version-bar-enabled');
+      if (seVersionBarEnabled) seVersionBarEnabled.checked = versionBar.enabled === true;
       const seVersionBarFillType = document.getElementById('se-version-bar-fill-type');
       if (seVersionBarFillType) {
         seVersionBarFillType.value = versionBar.fillType || 'color';
@@ -2449,13 +2454,17 @@
         layer.hAlign = text.hAlign || layer.hAlign || 'center';
         layer.vAlign = text.vAlign || layer.vAlign || 'middle';
         if (!layer.text) {
-          const versionText = styleCanvasState.sample.version ? ` (${styleCanvasState.sample.version})` : '';
+          const showVersionInRef = (styleData.versionBar && styleData.versionBar.enabled) !== true;
+          const versionText = (showVersionInRef && styleCanvasState.sample.version) ? ` (${styleCanvasState.sample.version})` : '';
           layer.text = `${styleCanvasState.sample.ref}${versionText}`;
         }
       }
       if (layer.category === 'version_bar') {
-        layer.type = 'rect';
+        // The studio keeps the version in the reference, and its card under
+        // the reference is off until the operator turns it on.
         const bar = styleData.versionBar || {};
+        if (bar.enabled !== true) { layer.hidden = true; return; }
+        layer.type = 'rect';
         layer.x = baseX + (bar.x || 0);
         layer.y = baseY + (bar.yOffset || 0);
         layer.width = bar.width || 200;
@@ -2476,6 +2485,9 @@
         layer.opacity = bar.opacity != null ? bar.opacity : 95;
       }
       if (layer.category === 'version_text') {
+        // Hidden with the version bar: the version is in the reference until
+        // the operator turns that card on.
+        if ((styleData.versionBar && styleData.versionBar.enabled) !== true) { layer.hidden = true; return; }
         layer.type = 'text';
         const text = styleData.textPropsVersion || {};
         layer.textAlign = text.textAlign || 'center';
@@ -2963,6 +2975,7 @@
         },
         autoResize: getVal('se-bar-auto-resize', 'grow'),
         versionBar: {
+          enabled: !!document.getElementById('se-version-bar-enabled')?.checked,
           fillType: getVal('se-version-bar-fill-type', 'color'),
           bgColor: getVal('se-version-bar-bg-color', '#1a1a2e'),
           gradientStart: getVal('se-version-bar-grad-start', '#1a1a2e'),
