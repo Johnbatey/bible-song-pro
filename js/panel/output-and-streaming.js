@@ -321,7 +321,7 @@
     #stage.mode-full { align-items: center; justify-content: center; padding: 20px; }
     #stage.mode-full #text-layer { max-width: calc(100vw - 40px); text-align: center; }
     #stage.mode-lt { align-items: flex-end; justify-content: center; padding: 0; }
-    #lt-wrap { width: 100%; display: none; padding: 12px 24px; background: linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.0)); }
+    #lt-wrap { width: 100%; display: none; padding: 12px 24px; background: none; }
     #stage.mode-lt #lt-wrap { display: flex; align-items: center; justify-content: center; }
     #stage.mode-lt #text-layer { max-width: min(96vw, 1900px); text-align: center; }
     .jo-ref-line { margin-bottom: 8px; font-weight: 800; letter-spacing: 0.03em; display: inline-block; }
@@ -773,8 +773,29 @@
           const isBible = !!data.isBible;
           const hAlign = isBible ? safeAlign(data.hAlignLTBible || data.hAlignLT, 'center') : safeAlign(data.hAlignLT, 'center');
           const vAlign = isBible ? safeVAlign(data.vAlignLTBible || data.vAlignLT, 'middle') : safeVAlign(data.vAlignLT, 'middle');
-          const ltHeightPct = Math.max(10, Math.min(92, Number(data.ltBgHeightPct || 24)));
-          ltWrap.style.height = ltHeightPct + 'vh';
+          // The studio draws its lower third as a card: rounded, lifted off the
+          // bottom of the stage (or the top, when it is anchored there), 5% in,
+          // its width from the lower third width and its height growing with the
+          // text. The band height setting then sizes the picture behind it.
+          const isTopAnchor = data.ltAnchorMode === 'top';
+          const widthPct = Math.max(20, Math.min(100, Number(data.ltWidthPct || 75)));
+          const radius = Math.max(0, Math.min(240, Number(data.ltBorderRadius != null ? data.ltBorderRadius : 6)));
+          const offsetY = Math.max(-1200, Math.min(1200, Number(data.ltOffsetY) || 0));
+          const insetPx = Math.round(window.innerHeight * 0.05) + offsetY;
+          ltWrap.style.height = 'auto';
+          ltWrap.style.width = widthPct + '%';
+          ltWrap.style.marginLeft = 'auto';
+          ltWrap.style.marginRight = 'auto';
+          ltWrap.style.alignSelf = isTopAnchor ? 'flex-start' : 'flex-end';
+          ltWrap.style.marginTop = isTopAnchor ? Math.max(0, insetPx) + 'px' : '0';
+          ltWrap.style.marginBottom = isTopAnchor ? '0' : Math.max(0, insetPx) + 'px';
+          ltWrap.style.padding = '24px 34px';
+          ltWrap.style.borderRadius = radius + 'px';
+          ltWrap.style.background = data.bgEnabled
+            ? 'transparent'
+            : 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))';
+          ltWrap.style.boxShadow = '0 20px 60px rgba(0, 0, 0, 0.36)';
+          ltWrap.style.backdropFilter = 'blur(14px)';
           ltWrap.style.alignItems = mapVAlign(vAlign);
           ltWrap.style.justifyContent = (hAlign === 'left') ? 'flex-start' : (hAlign === 'right') ? 'flex-end' : 'center';
           ltText.style.textAlign = (hAlign === 'justify') ? 'left' : hAlign;

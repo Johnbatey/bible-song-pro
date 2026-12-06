@@ -16194,3 +16194,23 @@
     #bg-mode-picker { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1px; }
     #bg-mode-picker .seg-btn { min-width: 0; padding: 0 2px; }
     #bg-color-wrap { flex: 0 0 24px; }
+
+
+/* ── The designer's card in the theme studio ─────────────────────────
+   The same two pieces the display adds to the card (see
+   css/display/bsp-display.css): the gold bar down its left edge and the
+   verse indented past it, so the preview here and the output agree. */
+#previewMainBar::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 20px;
+  width: 4px;
+  border-radius: 2px;
+  background: #C9A96E;
+}
+
+#previewMainText {
+  padding-left: 20px;
+}

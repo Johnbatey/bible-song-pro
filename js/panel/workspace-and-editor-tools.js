@@ -1489,8 +1489,10 @@
         refBgColor,
         { allowBackground, padding, borderRadius, textTransform: refTextTransform || ltRefTextTransform }
       );
-      return `<div class="jo-ref-line" style="margin-bottom:3px;width:100%;text-align:${alignValue}">${refBadge}</div>` +
-             `<div class="jo-body" style="${verseShadowStyle}">${verseHtml}</div>`;
+      // The studio's lower third reads the verse first and the reference under
+      // it, as a line of the card rather than a label above the verse.
+      return `<div class="jo-body" style="${verseShadowStyle}">${verseHtml}</div>` +
+             `<div class="jo-ref-line" style="margin-top:0.45rem;width:100%;text-align:${alignValue};opacity:0.9">${refBadge}</div>`;
     }
 
     function isBibleContentActive() {

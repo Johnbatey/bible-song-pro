@@ -1402,35 +1402,44 @@
     }
 
     function initializeDefaultStyles() {
+      // The designer's card: a dark panel across the foot of the stage with a
+      // gold bar down its left edge, the verse indented past the bar, and the
+      // reference in gold above the panel rather than a label filled with colour.
       ltStyles['custom'] = {
         name: 'Signature',
         nameKey: 'style_name_custom_green',
         type: 'custom',
         deletable: false,
         refBox: {
-          bgColor: '#00411C',
-          borderColor: '#FFFFFF',
-          borderRadius: 10,
-          borderWidth: 2,
-          width: 530,
-          height: 95,
-          x: 30,
-          yOffset: -100,
-          opacity: 0.95
+          bgColor: 'transparent',
+          borderColor: 'transparent',
+          borderRadius: 0,
+          borderWidth: 0,
+          width: 0,
+          minWidth: 0,
+          height: 34,
+          x: 44,
+          yOffset: -40,
+          padX: 0,
+          padY: 0,
+          opacity: 1
         },
         mainBar: {
-          gradientStart: '#AD0000',
-          gradientEnd: '#000000',
-          minHeight: 240,
+          gradientStart: '#0A1220',
+          gradientEnd: '#25344E',
+          height: 220,
+          minHeight: 220,
           width: 1920,
           yOffset: 220,
-          padding: 10,
+          padX: 40,
+          padY: 20,
+          borderRadius: 12,
           hAlign: 'left',
           vAlign: 'middle',
-          opacity: 0.95
+          opacity: 0.94
         },
         textPropsMain: {
-          lineSpacing: 1.1,
+          lineSpacing: 1.2,
           textTransform: 'none',
           textAlign: 'left',
           offsetX: 0,
@@ -1438,9 +1447,15 @@
           singleLine: false
         },
         textPropsRef: {
+          color: '#C9A96E',
+          fontWeight: 700,
+          fontSize: 28,
+          letterSpacing: 2,
+          hAlign: 'left',
+          vAlign: 'middle',
           lineSpacing: 1.2,
-          textTransform: 'none',
-          textAlign: 'center',
+          textTransform: 'uppercase',
+          textAlign: 'left',
           offsetX: 0,
           offsetY: 0,
           singleLine: true

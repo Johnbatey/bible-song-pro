@@ -843,3 +843,58 @@
   opacity: 0.85;
   margin-top: 0.25em;
 }
+
+
+/* ── The lower third card, applied directly ───────────────────────────
+   The mode classes live on #display-container (see the display script:
+   elements.cont.className = `mode-${mode} lt-bible …`), while the card
+   elements are its siblings, so a rule like ".lt-bible.mode-lt
+   #custom-lt-main-bar" can never match. What is set here is only what the
+   style data has no field for — the blur, the shadow, the gold accent bar
+   and the indent of the verse past it — so the theme studio stays the one
+   place that decides the card's size, colour and position, and the panel's
+   preview and this display show the same card. Unlike a rule on the
+   element, these hold against its inline styles. */
+
+/* Lower third mode: the studio's card, lifted off the bottom of the stage.
+   Its size, colour and place come from the lower third settings, in
+   applyLtCard() in the display script. */
+#text-container.lt-card {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* Custom mode: the designer's card. */
+#custom-lt-main-bar {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* The gold accent bar the studio's card opens with. */
+#custom-lt-main-bar::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 20px;
+  width: 4px;
+  border-radius: 2px;
+  background: #C9A96E;
+}
+
+#custom-lt-main-bar .custom-main-text {
+  padding-left: 20px;
+  line-height: 1.2;
+}
+
+/* The reference is a line of the card, in gold, not a filled label. This is
+   the fallback for a style that carries no reference text of its own; the
+   theme studio sets the colour, the spacing and the case inline. */
+#custom-lt-ref-box {
+  color: #C9A96E;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
