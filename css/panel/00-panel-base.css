@@ -6161,10 +6161,12 @@
     #main {
       /* allow the main panel to grow and shrink with its container rather
          than staying fixed at 620px; this eliminates the large gap on the
-         right when the OBS dock gets wider than the intended design width. */
+         right when the OBS dock gets wider than the intended design width.
+         A hard 560px floor made the panel wider than a narrow dock, which pushed
+         the search field's P/R buttons and the prev/next arrows off screen. */
       flex: 1 1 545px;
       width: 545px;
-      min-width: 560px;
+      min-width: 0;
       max-width: none;
       display: flex;
       flex-direction: column;
@@ -11277,9 +11279,28 @@
 }
     
     .nav-row {
-      display: grid;
-      grid-template-columns: auto auto minmax(250px, 1fr) auto auto;
+      /* Clear, Project Live, the search field and the two arrows share one row
+         when the dock has room, and wrap when it does not. It was a grid with a
+         250px floor on the search field, which pushed the field's P/R buttons and
+         both arrows past the edge of a narrow dock. */
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
+    }
+
+    .nav-row > .btn,
+    .nav-row > button {
+      flex: 0 0 auto;
+    }
+
+    .nav-row .nav-mirror-wrap {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .nav-row #nav-mirror-search {
+      min-width: 0;
     }
     
     .segmented-picker {
