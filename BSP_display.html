@@ -2838,12 +2838,12 @@
       }, Math.round(durationSec * 1000));
     }
     
-    // Calculate optimal font size for Bible LT mode
+    // The chosen size is the size, as on the studio's display: its lower third
+    // keeps the size and grows the bar with the text (Auto Adjust Height), and a
+    // long line wraps. Counting lines here and reducing the size was what made the
+    // verse snap back to a small size a moment after it had drawn correctly.
     function calculateBibleFontSize(lineCount, baseSize) {
-      if (lineCount <= 2) return baseSize;
-      if (lineCount === 3) return Math.max(baseSize * 0.85, 24);
-      if (lineCount === 4) return Math.max(baseSize * 0.75, 20);
-      return Math.max(baseSize * 0.65, 18);
+      return baseSize;
     }
     
     // Handle window resize
