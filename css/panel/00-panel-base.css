@@ -11299,6 +11299,15 @@
       min-width: 0;
     }
 
+    /* The two arrows belong together: kept in one unbreakable pair, they either
+       sit beside the search field or both move down to the next line, instead of
+       one ending a line and the other starting the next. */
+    .nav-row .nav-arrow-pair {
+      display: inline-flex;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
     .nav-row #nav-mirror-search {
       min-width: 0;
     }
