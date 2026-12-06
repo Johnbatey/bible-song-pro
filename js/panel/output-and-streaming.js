@@ -680,9 +680,12 @@
         return 'center';
       }
 
+      let standaloneOutputSynced = false;
       function sendHello() {
         if (!channel) return;
-        channel.postMessage({ type: 'HELLO', proto: 1, sender: 'display', ts: Date.now() });
+        // Once this window has its state, a hello only says it is still here. The panel
+        // must not replay its state for it, or the output redraws every couple of seconds.
+        channel.postMessage({ type: 'HELLO', proto: 1, sender: 'display', keepalive: standaloneOutputSynced, ts: Date.now() });
       }
 
       function respondPong() {
@@ -803,6 +806,7 @@
         channel.onmessage = function (event) {
           const data = event.data || {};
           const type = data.type;
+          if (type === 'SYNC_STATE' || type === 'UPDATE' || type === 'CLEAR') standaloneOutputSynced = true;
           if (type === 'PING') {
             respondPong();
             return;
