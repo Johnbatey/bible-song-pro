@@ -392,6 +392,7 @@
         <script src="js/panel/annotate-tools.js"></script>
         <script src="js/panel/bible-search-autocomplete.js"></script>
         <script src="js/panel/ai-helper-control.js"></script>
+        <div class="ai-tool-group">
         <button class="btn toolbar-icon-btn ai-stopped" id="btn-ai-summon" onclick="bspSummonAi()" title="AI Helper stopped (click to start)" aria-label="Start AI Helper">
           <span class="ai-helper-indicator" aria-hidden="true"></span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="M5.6 5.6l2.1 2.1"/><path d="M16.3 16.3l2.1 2.1"/><path d="M5.6 18.4l2.1-2.1"/><path d="M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>
@@ -402,6 +403,7 @@
         <button class="btn toolbar-icon-btn" id="btn-ai-control" title="Live Scripture settings (engine, model, mic)" aria-label="Live Scripture settings" onclick="bspToggleAiControlPanel(event)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </button>
+        </div>
         <div class="workspace-font-size-control" id="workspace-font-size-control" title="Verse font size" aria-label="Verse font size">
           <button class="workspace-font-size-step" type="button" onclick="stepWorkspaceFontSize(-1)" aria-label="Decrease verse font size">-</button>
           <button class="workspace-font-size-value" id="workspace-font-size-value" type="button" onclick="stepWorkspaceFontSize(1)" title="Click to increase verse font size">50pt</button>

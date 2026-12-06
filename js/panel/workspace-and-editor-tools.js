@@ -1665,8 +1665,17 @@
       if (id === 'settingsModal') {
         populateLanguageSelect();
         setLanguage(currentLanguage, { silent: true });
-        if (typeof setSettingsTargetTab === 'function') {
-            setSettingsTargetTab('bible', { silent: true });
+        if (typeof setSettingsTargetTab === 'function' || typeof handleSettingsTargetChange === 'function') {
+          // Open on the dock whose tab is in front, so the theme studio edits the
+          // dock the operator is looking at instead of always the Bible.
+          const target = ['bible', 'songs', 'schedule', 'media'].includes(sidebarTab)
+            ? sidebarTab
+            : 'bible';
+          if (target === 'media' && typeof handleSettingsTargetChange === 'function') {
+            handleSettingsTargetChange('media');
+          } else if (typeof setSettingsTargetTab === 'function') {
+            setSettingsTargetTab(target, { silent: true });
+          }
         }
       } else if (id === 'newSongModal') {
         resetNewSongLookupState({ keepInputs: false });

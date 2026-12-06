@@ -133,3 +133,13 @@
             border-color: rgba(79, 140, 255, 0.45);
             color: #cfe0ff;
           }
+
+
+          /* The helper, the Live Scripture HUD and its settings stay one group in
+             the toolbar, so they never get separated across the wrap. */
+          .ai-tool-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+          }
