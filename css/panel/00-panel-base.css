@@ -16156,3 +16156,11 @@
       background: var(--accent, #ff5500);
       color: #fff;
     }
+
+
+    /* The Background group shares a narrow dock with three other groups. Its
+       buttons must be allowed to shrink, or the colour swatch beside BG/GB is
+       pushed out and clipped by the group's own rounded box. */
+    #bg-mode-picker { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1px; }
+    #bg-mode-picker .seg-btn { min-width: 0; padding: 0 2px; }
+    #bg-color-wrap { flex: 0 0 24px; }
