@@ -36,6 +36,11 @@ publish:
   - provider: github
     owner: Johnbatey
     repo: bible-song-pro
+    # The helper and the app are two packages in one release, and both would
+    # otherwise write latest.yml / latest-mac.yml / latest-linux.yml into it,
+    # where the later upload replaces the other's updater data. Its own channel
+    # names them helper.yml / helper-mac.yml / helper-linux.yml instead.
+    channel: helper
 
 mac:
   category: public.app-category.productivity
