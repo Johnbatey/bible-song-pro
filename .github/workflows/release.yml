@@ -122,9 +122,49 @@ jobs:
             dist-helper/*.blockmap
             !dist-helper/builder-*
 
+  # The OBS-only bundle that the v2.2.0 release shipped: the panel, the display,
+  # js/, css/, assets/ and bibles/, with no Electron files. No dist:* target
+  # makes it, so this job zips those paths by hand.
+  core:
+    name: Build OBS Core zip
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(jq -r .version package.json)
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "OBS Core zip name: Bible-Song-Pro-OBS-Core-v$VERSION.zip"
+
+      - name: Make the OBS Core zip
+        shell: bash
+        run: |
+          NAME="Bible-Song-Pro-OBS-Core-v${{ steps.version.outputs.value }}"
+          mkdir -p out
+          zip -r "out/$NAME.zip" \
+            "Bible Song Pro panel.html" \
+            BSP_display.html \
+            js \
+            css \
+            assets \
+            bibles \
+            -x "bibles/source/*"
+          unzip -l "out/$NAME.zip" | tail -3
+
+      - name: Upload the OBS Core zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: bsp-core
+          if-no-files-found: error
+          path: out/*.zip
+
   release:
     name: Attach files to a draft release
-    needs: build
+    needs: [build, core]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
