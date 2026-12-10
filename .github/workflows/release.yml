@@ -1,0 +1,180 @@
+name: Release
+
+# Build the app and the AI Helper on GitHub's runners, then attach the files to a
+# DRAFT release. Nothing is published by itself: a person must publish the draft.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            label: macOS arm64
+            dist: dist:mac
+            helper: helper:dist:mac
+            artifact: mac-arm64
+          - os: macos-13
+            label: macOS Intel
+            dist: dist:mac
+            helper: helper:dist:mac
+            artifact: mac-x64
+          - os: windows-latest
+            label: Windows
+            dist: dist:win
+            helper: helper:dist:win
+            artifact: win
+          - os: ubuntu-latest
+            label: Linux
+            dist: dist:linux
+            helper: helper:dist:linux
+            artifact: linux
+    env:
+      # No signing certificate exists in this repository.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Helper model files come from Hugging Face and jsDelivr.
+      # The cache key follows scripts/fetch-models.js, so a change to the
+      # download list also refreshes the cache.
+      - name: Restore model cache
+        id: model-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            models
+            helper-app/vendor
+          key: bsp-models-${{ runner.os }}-${{ hashFiles('scripts/fetch-models.js') }}
+
+      - name: Fetch helper models
+        shell: bash
+        run: |
+          if [ "${{ steps.model-cache.outputs.cache-hit }}" = "true" ]; then
+            echo "Model files restored from cache."
+          elif [ -f scripts/fetch-models.js ]; then
+            npm run models:fetch
+          else
+            echo "scripts/fetch-models.js is not in this commit. Skip the download."
+          fi
+          # electron-builder copies these folders. An empty folder is safe; a
+          # missing folder stops the helper build.
+          mkdir -p models helper-app/vendor
+
+      - name: Build app
+        run: npm run ${{ matrix.dist }} -- --publish never
+
+      - name: Build helper
+        run: npm run ${{ matrix.helper }} -- --publish never
+
+      - name: Collect build output
+        shell: bash
+        run: |
+          echo "dist/"
+          ls -1 dist || true
+          echo "dist-helper/"
+          ls -1 dist-helper || true
+
+      # latest.yml, latest-mac.yml and latest-linux.yml carry the updater data.
+      # The .blockmap files let an update download only the parts that changed.
+      - name: Upload build files
+        uses: actions/upload-artifact@v4
+        with:
+          name: bsp-${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            dist/*.zip
+            dist/*.exe
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.yml
+            dist/*.blockmap
+            !dist/builder-*
+            dist-helper/*.zip
+            dist-helper/*.exe
+            dist-helper/*.dmg
+            dist-helper/*.AppImage
+            dist-helper/*.yml
+            dist-helper/*.blockmap
+            !dist-helper/builder-*
+
+  release:
+    name: Attach files to a draft release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build files
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create or fill the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          NOTES=$(cat <<'EOF'
+          ## Bible Song Pro
+
+          ### macOS
+          The app is not signed or notarized. After the first download, macOS
+          shows a warning. Right-click the app, choose **Open**, then choose
+          **Open** again. Keep the app out of the Trash.
+
+          ### Windows
+          The installer and the portable file are not code-signed. Windows
+          SmartScreen can show a "More info" link. Choose **More info**, then
+          **Run anyway**.
+
+          ### Linux
+          Make the AppImage executable, then run it:
+
+              chmod +x "Bible Song Pro-"*.AppImage
+
+          ### Helper (Live Scripture)
+          Install the AI Helper next to the app. Without the Helper, the Live
+          Scripture feature stays off. The other features work.
+
+          ### Auto-update files
+          `latest.yml`, `latest-mac.yml` and `latest-linux.yml` must stay with
+          the other files. The updater reads them.
+          EOF
+          )
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists. Add the files to it."
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" \
+              --draft \
+              --title "Bible Song Pro ${TAG#v}" \
+              --notes "$NOTES"
+            gh release upload "$TAG" release-assets/* --clobber
+          fi
+          echo "The release is a DRAFT. Publish it by hand when the files look right."
