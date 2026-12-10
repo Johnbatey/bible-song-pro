@@ -22,27 +22,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Both Mac architectures come from ONE job and one electron-builder run.
+        # That run writes a single latest-mac.yml that lists both the arm64 and
+        # the Intel files, which is what the updater on a Mac reads. Two
+        # separate Mac jobs would each write a latest-mac.yml naming only their
+        # own architecture, and the second one would replace the first in the
+        # release.
         include:
           - os: macos-latest
-            label: macOS arm64
+            label: macOS arm64 and Intel
             dist: dist:mac
             helper: helper:dist:mac
-            artifact: mac-arm64
-          - os: macos-13
-            label: macOS Intel
-            dist: dist:mac
-            helper: helper:dist:mac
-            artifact: mac-x64
+            artifact: mac
+            args: --x64 --arm64
           - os: windows-latest
             label: Windows
             dist: dist:win
             helper: helper:dist:win
             artifact: win
+            args: ''
           - os: ubuntu-latest
             label: Linux
             dist: dist:linux
             helper: helper:dist:linux
             artifact: linux
+            args: ''
     env:
       # No signing certificate exists in this repository.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -86,10 +90,10 @@ jobs:
           mkdir -p models helper-app/vendor
 
       - name: Build app
-        run: npm run ${{ matrix.dist }} -- --publish never
+        run: npm run ${{ matrix.dist }} -- --publish never ${{ matrix.args }}
 
       - name: Build helper
-        run: npm run ${{ matrix.helper }} -- --publish never
+        run: npm run ${{ matrix.helper }} -- --publish never ${{ matrix.args }}
 
       - name: Collect build output
         shell: bash
@@ -173,6 +177,27 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+
+      # A Mac needs one latest-mac.yml that names both the arm64 and the Intel
+      # files. If only one architecture is in it, the Mac builds did not run in
+      # one job, and the release must not be published.
+      - name: Check the updater files
+        run: |
+          echo "Updater files in the release folder:"
+          ls -1 release-assets/*.yml || true
+
+          if [ ! -f release-assets/latest-mac.yml ]; then
+            echo "latest-mac.yml is missing." >&2
+            exit 1
+          fi
+          for ARCH in mac-arm64 mac-x64; do
+            if ! grep -q "$ARCH" release-assets/latest-mac.yml; then
+              echo "latest-mac.yml has no $ARCH file. Do not publish this release." >&2
+              cat release-assets/latest-mac.yml >&2
+              exit 1
+            fi
+          done
+          echo "latest-mac.yml lists both Mac architectures."
 
       - name: Create or fill the draft release
         env:
