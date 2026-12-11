@@ -4,7 +4,7 @@ All notable changes to `Bible Song Pro` should be documented in this file.
 
 ## Unreleased
 
-Live Scripture: microphone detection driven from the OBS dock, with a helper app that can run hidden.
+Studio parity: the dock's Bible, Songs and Media tabs, the display's lower third and auto-fit, and reference-box search now match Bible Song Pro Studio. Live Scripture is new.
 
 ### Added
 
@@ -14,16 +14,30 @@ Live Scripture: microphone detection driven from the OBS dock, with a helper app
 - Cloud usage guard: auto-stop after a set silence, and an optional per-session limit
 - Headless helper mode with a tray icon, started and stopped with OBS through a bundled Lua script
 - `Get the AI Helper` shortcut in the dock when the helper is not running
+- Book-name completion in the Bible reference box: ghost preview, a picker with the numbered books, and chapter/verse ranges normalised on Enter
+- The AI buttons in the dock's top bar: start and stop Live Scripture, open the Live Scripture HUD, and the chevron for engine, model and microphone
+- A release workflow that builds the app for macOS (arm64 and Intel), Windows and Linux, the OBS Core zip, and the helper, and attaches them to a draft release
 
 ### Changed
 
 - The Deepgram API key is no longer sent over the relay; only whether a key exists
 - The helper remembers the engine, model and microphone, and pre-selects them on the next launch without starting the engine
 - A fresh helper now defaults to the local engine instead of the stub
+- The display's lower third is the Studio's card: rounded, lifted off the bottom of the stage, its width and corners taken from the lower third settings, its height growing with the text, and the reference under the verse
+- The version bar under the reference is off by default and turned on in the theme studio, so the version reads inside the reference and the verse has the room
+- Auto-fit now fits only a full-screen verse, in both directions; the lower third keeps the chosen size
+- The lower third shows one background — the colour or gradient from the chrome picker, or a picture or video behind it — instead of two stacked
+- The chrome media controls (Lines, FS/LT, BG/GB, colour, background type) stay on every tab and share one state with the theme studio
+- `electron-builder.helper.yml` publishes to `bible-song-pro`, and the helper writes its updater files on its own channel
 
 ### Fixed
 
 - A saved engine and model could be lost when the helper's saved settings were migrated
+- The output redrew every couple of seconds, restarting the text animation, because a keepalive hello made the panel replay its whole state
+- A solid lower-third background was painted with the gradient's first colour, so the card kept an old red the picker never showed
+- The verse's font size snapped back to a small size after appearing, because the display's own fitted size was read back as the chosen one
+- An empty font-size field was read as zero, which clamped every size and stopped the mode switch switching
+- The live-control row overflowed a narrow dock; it now wraps, keeping the search tools and the prev/next arrows reachable
 
 ## Version 2.0.0
 
