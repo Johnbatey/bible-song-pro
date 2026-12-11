@@ -1,8 +1,8 @@
-# Bible Song Pro - Version 2.3.0
+# Bible Song Pro - Next Release (unreleased)
 
 ## Release Summary
 
-Version 2.3.0 brings the OBS dock and the display to parity with Bible Song Pro Studio, and adds **Live Scripture**: the dock listens to the room through a small helper app and projects the verse it hears.
+These notes cover the next release. It brings the OBS dock and the display to parity with Bible Song Pro Studio, and adds **Live Scripture**: the dock listens to the room through a small helper app and projects the verse it hears.
 
 The lower third is now the Studio's card, the display fits a verse to the frame without shrinking the lower third, and the reference box completes book names as you type. Live Scripture runs on your own computer with a bundled model, or through Deepgram with your own key.
 
