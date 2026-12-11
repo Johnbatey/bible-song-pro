@@ -6161,10 +6161,12 @@
     #main {
       /* allow the main panel to grow and shrink with its container rather
          than staying fixed at 620px; this eliminates the large gap on the
-         right when the OBS dock gets wider than the intended design width. */
+         right when the OBS dock gets wider than the intended design width.
+         A hard 560px floor made the panel wider than a narrow dock, which pushed
+         the search field's P/R buttons and the prev/next arrows off screen. */
       flex: 1 1 545px;
       width: 545px;
-      min-width: 560px;
+      min-width: 0;
       max-width: none;
       display: flex;
       flex-direction: column;
@@ -11277,9 +11279,37 @@
 }
     
     .nav-row {
-      display: grid;
-      grid-template-columns: auto auto minmax(250px, 1fr) auto auto;
+      /* Clear, Project Live, the search field and the two arrows share one row
+         when the dock has room, and wrap when it does not. It was a grid with a
+         250px floor on the search field, which pushed the field's P/R buttons and
+         both arrows past the edge of a narrow dock. */
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
+    }
+
+    .nav-row > .btn,
+    .nav-row > button {
+      flex: 0 0 auto;
+    }
+
+    .nav-row .nav-mirror-wrap {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    /* The two arrows belong together: kept in one unbreakable pair, they either
+       sit beside the search field or both move down to the next line, instead of
+       one ending a line and the other starting the next. */
+    .nav-row .nav-arrow-pair {
+      display: inline-flex;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .nav-row #nav-mirror-search {
+      min-width: 0;
     }
     
     .segmented-picker {
@@ -16113,3 +16143,74 @@
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
     }
+
+
+    /* The completed part of a book name, drawn over the reference box exactly
+       where the typing ends: an invisible copy of the typed text pushes the faint
+       letters into place at any font, zoom or dock width. */
+    .bsp-book-ghost {
+      position: fixed;
+      display: none;
+      box-sizing: border-box;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: pre;
+      z-index: 9500;
+    }
+    .bsp-book-ghost-typed { visibility: hidden; }
+    .bsp-book-ghost-rest { opacity: 0.45; }
+
+    /* The books a prefix could still become, above the box so the dock cannot
+       clip it. */
+    .bsp-book-picker {
+      position: fixed;
+      display: none;
+      box-sizing: border-box;
+      max-height: 40vh;
+      overflow-y: auto;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+      background: var(--bg-panel, #12151d);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      z-index: 9500;
+    }
+    .bsp-book-picker-row {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text, #e6ebf5);
+      cursor: pointer;
+    }
+    .bsp-book-picker-row.is-current {
+      background: var(--accent, #ff5500);
+      color: #fff;
+    }
+
+
+    /* The Background group shares a narrow dock with three other groups. Its
+       buttons must be allowed to shrink, or the colour swatch beside BG/GB is
+       pushed out and clipped by the group's own rounded box. */
+    #bg-mode-picker { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1px; }
+    #bg-mode-picker .seg-btn { min-width: 0; padding: 0 2px; }
+    #bg-color-wrap { flex: 0 0 24px; }
+
+
+/* ── The designer's card in the theme studio ─────────────────────────
+   The same two pieces the display adds to the card (see
+   css/display/bsp-display.css): the gold bar down its left edge and the
+   verse indented past it, so the preview here and the output agree. */
+#previewMainBar::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 20px;
+  width: 4px;
+  border-radius: 2px;
+  background: #C9A96E;
+}
+
+#previewMainText {
+  padding-left: 20px;
+}

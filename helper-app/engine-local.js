@@ -4,11 +4,16 @@
 (function (root) {
   'use strict';
 
+  const BUNDLED_MODEL = 'onnx-community/moonshine-base-ONNX'; // Ships in the installer
   const LOCAL_MODELS = [
-    { id: 'onnx-community/moonshine-tiny-ONNX',  label: 'Moonshine Tiny',  size: '50MB' },
-    { id: 'onnx-community/moonshine-base-ONNX',  label: 'Moonshine Base',  size: '150MB · Recommended' }
+    { id: 'onnx-community/moonshine-tiny-ONNX',  label: 'Moonshine Tiny',  size: '50MB download', bundled: false },
+    { id: BUNDLED_MODEL,                         label: 'Moonshine Base',  size: 'bundled',       bundled: true }
   ];
-  const DEFAULT_MODEL = 'onnx-community/moonshine-base-ONNX'; // Recommended
+  const DEFAULT_MODEL = BUNDLED_MODEL; // Recommended, and works offline
+
+  // Where the bundled library and model are served from; the helper page sets
+  // this once it has read the helper's local server info.
+  let _backend = { libraryUrl: '', wasmPathUrl: '', localModelPath: '' };
 
   // Audio processing constants (from BSP v128 live-scripture-tools.js)
   const PROCESSING_DELAY_MS         = 300;
@@ -93,6 +98,7 @@
       _worker = null;
     };
     _worker = w;
+    try { w.postMessage({ type: 'configure', payload: _backend }); } catch (_) {}
     return w;
   }
 
@@ -378,6 +384,16 @@
   root.BSPLocalEngine         = LocalEngine;
   root.BSP_LOCAL_MODELS       = LOCAL_MODELS;
   root.BSP_LOCAL_DEFAULT_MODEL = DEFAULT_MODEL;
+  root.BSP_LOCAL_BUNDLED_MODEL = BUNDLED_MODEL;
+
+  // Point the engine at the bundled library and model served by the helper over
+  // loopback; called by the helper page after it reads its server info.
+  root.bspSetLocalEngineBackend = function bspSetLocalEngineBackend(config) {
+    _backend = Object.assign({}, _backend, config && typeof config === 'object' ? config : {});
+    if (_worker) {
+      try { _worker.postMessage({ type: 'configure', payload: _backend }); } catch (_) {}
+    }
+  };
 
   // Standalone download — called by the Download button before start().
   root.bspHelperDownloadLocalModel = async function bspHelperDownloadLocalModel(modelId, onState) {

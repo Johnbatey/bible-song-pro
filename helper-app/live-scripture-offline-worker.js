@@ -3,9 +3,18 @@ const MODELS = {
   MOONSHINE_BASE: 'onnx-community/moonshine-base-ONNX'
 };
 
-const DEFAULT_MODEL = MODELS.MOONSHINE_TINY;
+// Moonshine Base ships inside the helper installer, so the free local engine
+// works with no internet; every other model (Tiny today) is still downloaded
+// from the model hub when the user asks for it.
+const BUNDLED_MODEL = MODELS.MOONSHINE_BASE;
+const DEFAULT_MODEL = BUNDLED_MODEL;
 const CDN_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 const IDLE_DISPOSE_TIME = 5 * 60 * 1000;
+
+// Filled by the helper page: the bundled library and model are served from the
+// helper's own localhost, because a file:// page cannot import a local module
+// and could not reach the bundled files otherwise.
+let backend = { libraryUrl: '', wasmPathUrl: '', localModelPath: '' };
 
 let transformersModule = null;
 let transcriber = null;
@@ -48,8 +57,31 @@ async function dispose() {
 
 async function ensureTransformers() {
   if (transformersModule) return transformersModule;
-  transformersModule = await import(/* @vite-ignore */ CDN_URL);
-  return transformersModule;
+  const sources = [];
+  if (backend.libraryUrl) sources.push(backend.libraryUrl);
+  sources.push(CDN_URL);
+  let lastError = null;
+  for (const source of sources) {
+    try {
+      transformersModule = await import(/* @vite-ignore */ source);
+      return transformersModule;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error('Failed to load the speech library');
+}
+
+function applyEnv(env) {
+  // Bundled files are served locally; anything that is not bundled still
+  // downloads from the model hub, which is what keeps other models available.
+  env.allowLocalModels = !!backend.localModelPath;
+  env.allowRemoteModels = true;
+  env.useBrowserCache = true;
+  if (backend.localModelPath) env.localModelPath = backend.localModelPath;
+  if (backend.wasmPathUrl) {
+    try { env.backends.onnx.wasm.wasmPaths = backend.wasmPathUrl; } catch (_) {}
+  }
 }
 
 async function loadModel(modelId, messageId) {
@@ -69,9 +101,7 @@ async function loadModel(modelId, messageId) {
       payload: { status: 'downloading', progress: 0, file: 'Initializing...' }
     });
     const { pipeline, env } = await ensureTransformers();
-    env.allowLocalModels = false;
-    env.allowRemoteModels = true;
-    env.useBrowserCache = true;
+    applyEnv(env);
     transcriber = await pipeline('automatic-speech-recognition', nextModelId, {
       dtype: 'q4',
       progress_callback(progress) {
@@ -145,6 +175,9 @@ async function transcribeAudio(audioBuffer, modelId, language, isFinal, messageI
 self.onmessage = async (event) => {
   const { type, id, payload } = event.data || {};
   switch (type) {
+    case 'configure':
+      backend = Object.assign({}, backend, payload && typeof payload === 'object' ? payload : {});
+      break;
     case 'load-model':
       await loadModel(payload?.modelId, id);
       break;

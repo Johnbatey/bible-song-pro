@@ -12,3 +12,8 @@ dist-helper/
 electron/resources/win-iconset/
 Thumbs.db
 Bible Song Pro_Screenshot/.DS_Store
+
+# Fetched at build time, never committed: the bundled speech model is far too
+# large for git, and the speech library is downloaded by scripts/fetch-models.js
+models/
+helper-app/vendor/

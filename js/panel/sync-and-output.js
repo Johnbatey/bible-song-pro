@@ -1409,7 +1409,9 @@
         if (d.type === 'HELLO' && (!d.sender || d.sender === 'display')) {
           if (!stateReady) {
             pendingHello = true;
-          } else {
+          } else if (d.keepalive !== true) {
+            // A keepalive only says the display is still there. Replaying state for it
+            // every couple of seconds restarts the output's animation each time.
             replayDisplaySyncState('display hello');
           }
         }
@@ -1430,6 +1432,15 @@
         updateAiRelayDebugState({ action: running ? 'ai helper running' : 'ai helper stopped' });
         if (typeof window.bspSetAiHelperRunning === 'function') {
           try { window.bspSetAiHelperRunning(running); } catch (_) {}
+        }
+        return;
+      }
+      if (d.type === 'ai:helper-state') {
+        const helperState = d.state && typeof d.state === 'object' ? d.state : null;
+        if (!helperState) return;
+        updateAiRelayDebugState({ action: 'helper state (' + String(helperState.engine || 'none') + ')' });
+        if (typeof window.bspApplyAiHelperState === 'function') {
+          try { window.bspApplyAiHelperState(helperState); } catch (_) {}
         }
         return;
       }
@@ -1937,7 +1948,13 @@
         ? 'left'
         : (['left', 'right', 'center'].includes(ltHAlignBible) ? ltHAlignBible : 'center');
       
-      if (autoResize !== 'none' && mode !== 'full') {
+      /* The display now measures the drawn verse and fits it to the frame, in both
+         directions, so the panel must send the size that was chosen rather than
+         shrinking it first. Fitting twice made the verse far smaller than asked,
+         and the old floors here capped a lower third at 30pt. */
+      const panelFitsBeforeDisplay = false;
+
+      if (panelFitsBeforeDisplay && autoResize !== 'none' && mode !== 'full') {
         const lines = (p.raw || "").split('\n').length;
         if (autoResize === 'shrink' && lines > 2) {
           fontSizeAdjusted = Math.max(24, fontSizeLT - (lines - 2) * 3);
@@ -1973,7 +1990,7 @@
         const dualHeightPct = calculateLtHeightPctFromLines(dualLines, 2);
         dynamicHeight = Math.max(dynamicHeight, dualHeightPct);
       }
-      if (!useCustomStyle && mode !== 'full' && autoResizeLT !== 'none') {
+      if (panelFitsBeforeDisplay && !useCustomStyle && mode !== 'full' && autoResizeLT !== 'none') {
         const baseWidth = (styleCanvasBaseSize && styleCanvasBaseSize.width) ? styleCanvasBaseSize.width : 1920;
         const baseHeight = (styleCanvasBaseSize && styleCanvasBaseSize.height) ? styleCanvasBaseSize.height : 1080;
         const isBibleLT = livePointer.kind === 'bible';

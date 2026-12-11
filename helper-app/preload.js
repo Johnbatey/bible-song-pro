@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('HelperBridge', {
   focusSelf: () => ipcRenderer.send('helper:focus'),
   getLocalServerInfo: () => ipcRenderer.invoke('helper:get-local-server-info'),
+  getSettings: () => ipcRenderer.invoke('helper:get-settings'),
+  saveSettings: (patch) => ipcRenderer.invoke('helper:save-settings', patch || {}),
   checkForUpdates: () => ipcRenderer.invoke('helper:update-check'),
   downloadUpdate: () => ipcRenderer.invoke('helper:update-download'),
   installUpdateNow: () => ipcRenderer.invoke('helper:update-install'),

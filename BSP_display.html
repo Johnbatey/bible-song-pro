@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/display/bsp-display.css">
+  <link rel="stylesheet" href="css/display/bsp-display.css?v=5">
 </head>
 <body>
   <div id="bg-layer" class="hardware-accelerated">
@@ -491,7 +491,10 @@
       startMirrorPolling();
       if (helloTimer) clearInterval(helloTimer);
       helloTimer = setInterval(() => {
-        if (hasSynced && relayConnectedOnce) {
+        // Stop once state has arrived. Waiting for the relay as well kept this
+        // timer alive forever without a relay, and every HELLO made the panel
+        // replay its state, which restarted the text animation again and again.
+        if (hasSynced) {
           clearInterval(helloTimer);
           helloTimer = null;
           return;
@@ -765,7 +768,7 @@
     }
 
     function applyLtContentWidth(d) {
-      const pct = Math.max(50, Math.min(100, Number(d && d.ltWidthPct) || 100));
+      const pct = Math.max(20, Math.min(100, Number(d && d.ltWidthPct) || 100));
       elements.txt.style.width = `${pct}%`;
       elements.txt.style.maxWidth = `${pct}%`;
       elements.txt.style.marginLeft = 'auto';
@@ -795,6 +798,65 @@
 
     function applyLtTextOffset(d) {
       elements.txt.style.transform = getLtTextTransform(d);
+    }
+
+    // The studio draws its lower third as a card: a dark rounded box lifted
+    // off the bottom of the stage (or the top, when it is anchored there),
+    // 5% in from the edge, with the verse and the reference under it inside.
+    // The width comes from the lower third width, the corners from the radius
+    // setting, and the height grows with the text — the settings that size a
+    // band instead size the background behind the card.
+    const LT_CARD = { padX: 34, padY: 24, radius: 6, insetPct: 5 };
+
+    function applyLtCard(d) {
+      const txt = elements.txt;
+      const isTop = getLtAnchorMode(d) === 'top';
+      const inset = Math.max(0, Math.round(window.innerHeight * LT_CARD.insetPct / 100));
+      txt.classList.add('lt-card');
+      txt.style.top = isTop ? `${inset}px` : 'auto';
+      txt.style.bottom = isTop ? 'auto' : `${inset}px`;
+      txt.style.height = 'auto';
+      txt.style.maxHeight = `${Math.round(window.innerHeight * 0.86)}px`;
+      txt.style.overflow = 'hidden';
+      txt.style.boxSizing = 'border-box';
+      txt.style.padding = `${LT_CARD.padY}px ${LT_CARD.padX}px`;
+      const radius = (d && d.ltBorderRadius != null) ? getLtBorderRadius(d) : LT_CARD.radius;
+      txt.style.borderRadius = `${radius}px`;
+      // The card takes the background the panel gives it — a colour, a
+      // gradient, or nothing but the picture or video drawn behind it.
+      const bgType = d && d.bgType;
+      if (d && d.bgEnabled && (bgType === 'image' || bgType === 'video' || bgType === 'youtube')) {
+        txt.style.background = 'transparent';
+      } else if (d && d.bgEnabled) {
+        // The picker's own colour: a solid background is the swatch beside the
+        // BG button, and only a gradient uses the shadow and highlight colours —
+        // reading the gradient's colours in solid mode painted the card with an
+        // old red the picker never showed.
+        const angle = (typeof d.bgGradientAngle !== 'undefined') ? d.bgGradientAngle : 90;
+        if (d.bgMode === 'gradient') {
+          const start = d.bgGradientShadow || d.bgColor || '#0A1220';
+          const end = d.bgGradientHighlight || start;
+          txt.style.background = `linear-gradient(${angle}deg, ${start} 0%, ${end} 100%)`;
+        } else {
+          txt.style.background = d.bgColor || '#0A1220';
+        }
+      } else {
+        txt.style.background = 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))';
+      }
+      // The card's padding is the inset; the verse does not add another.
+      txt.querySelectorAll('.jo-body').forEach(bodyEl => {
+        bodyEl.style.paddingLeft = '0';
+        bodyEl.style.paddingRight = '0';
+      });
+    }
+
+    function applyLtCardOff() {
+      const txt = elements.txt;
+      if (!txt.classList.contains('lt-card')) return;
+      txt.classList.remove('lt-card');
+      txt.style.background = '';
+      txt.style.borderRadius = '';
+      txt.style.maxHeight = '';
     }
 
     function applySongLtVerticalLayout(d, ltHeight, sidePad, vAlignLT, anchorMode) {
@@ -853,6 +915,8 @@
       lastSongLtLayout.padBottomNorm = actualHeightPx > 0 ? (bottomPad / actualHeightPx) : null;
       lastSongLtLayout.visualTopNorm = (lastSongLtLayout.visualTop != null) ? (lastSongLtLayout.visualTop / window.innerHeight) : null;
       lastSongLtLayout.visualBottomNorm = (lastSongLtLayout.visualBottom != null) ? (lastSongLtLayout.visualBottom / window.innerHeight) : null;
+
+      applyLtCard(d);
     }
 
     function applyBibleLtLayout(d, ltHeight, anchorMode) {
@@ -889,6 +953,8 @@
         bodyEl.style.textAlign = (verseAlign === 'justify') ? 'justify' : verseAlign;
         bodyEl.style.alignSelf = (verseAlign === 'left') ? 'flex-start' : (verseAlign === 'right') ? 'flex-end' : (verseAlign === 'justify' ? 'stretch' : 'center');
       });
+
+      applyLtCard(d);
     }
 
     function applyLtAnchorMode(anchorMode) {
@@ -898,9 +964,9 @@
       elements.ltWrap.style.alignItems = isTop ? 'flex-start' : 'flex-end';
       elements.ltWrap.style.transformOrigin = isTop ? 'center top' : 'center bottom';
       elements.txt.style.transformOrigin = isTop ? 'center top' : 'center bottom';
-      elements.ltWrap.style.background = isTop
-        ? 'linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.85) 15%, rgba(0, 0, 0, 0.7) 30%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.1) 85%, rgba(0, 0, 0, 0) 100%)'
-        : 'linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.85) 15%, rgba(0, 0, 0, 0.7) 30%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.1) 85%, rgba(0, 0, 0, 0) 100%)';
+      // The studio's lower third is a card on the stage, not a band across it,
+      // so the wrap carries only the lower third's own picture or video.
+      elements.ltWrap.style.background = 'none';
       elements.ltInner.style.transformOrigin = isTop ? 'center top' : 'center bottom';
       elements.ltCrossfade.style.transformOrigin = isTop ? 'center top' : 'center bottom';
     }
@@ -1422,6 +1488,7 @@
       // Hide standard elements
       elements.txt.style.opacity = '0';
       elements.txt.style.display = 'none';
+      applyLtCardOff();
       elements.ltWrap.style.opacity = '0';
       elements.ltWrap.style.height = '0';
       elements.ltWrap.style.bottom = '0';
@@ -1443,11 +1510,10 @@
       if (isBible) {
         const refText = d.bibleRef || '';
         const versionText = (d.bibleVersion || '').trim();
-        const hasVersionBarStyle = !!(styleData && (
-          (styleData.versionBar && Object.keys(styleData.versionBar).length) ||
-          (styleData.textPropsVersion && Object.keys(styleData.textPropsVersion).length)
-        ));
-        const useVersionBar = hasVersionBarStyle && !!versionText;
+        // The studio keeps the version in the reference, and offers the card
+        // under it only when the operator turns it on in the version bar
+        // settings — so it is off here until then, not hidden in code.
+        const useVersionBar = !!(styleData && styleData.versionBar && styleData.versionBar.enabled === true) && !!versionText;
         const verText = (!useVersionBar && versionText) ? ` (${d.bibleVersion})` : '';
         elements.customRefBox.innerHTML = `<div id="custom-ref-text" class="custom-ref-text">${refText + verText}</div>`;
         if (elements.customVersionBar) {
@@ -1924,6 +1990,8 @@
       elements.txt.style.textTransform = effectiveTextTransform;
       
       if (mode === 'full') {
+        // The card belongs to the lower third; full screen has no card round it.
+        applyLtCardOff();
         // Full screen mode aligned by settings
         const hAlign = d.hAlignFull || 'center';
         const vAlign = d.vAlignFull || 'middle';
@@ -2434,8 +2502,12 @@
           elements.txt.style.zIndex = '4';
           elements.ltWrap.style.zIndex = '-2';
           
-          // Apply background effects
-          if (d.bgEnabled) {
+          // One background, not two: in the lower third a colour or a gradient
+          // is the card's own (see applyLtCard), so the band behind it stays
+          // clear. Only a picture or a video needs the band, and then the card
+          // is left clear to show it.
+          const ltBgIsMedia = d.bgType === 'image' || d.bgType === 'video';
+          if (d.bgEnabled && ltBgIsMedia) {
             elements.ltWrap.style.opacity = bgOpacity;
             elements.ltInner.style.filter = `blur(${blurPx}px)`;
             syncVideoState(elements.ltVideo, bgVideoSrc, (d.bgType === 'video' && !!bgVideoSrc), { ...videoSettings, fadeOut: (lastLtBgType === 'video' && d.bgType !== 'video'), revealOpacity: bgOpacity });
@@ -2835,12 +2907,12 @@
       }, Math.round(durationSec * 1000));
     }
     
-    // Calculate optimal font size for Bible LT mode
+    // The chosen size is the size, as on the studio's display: its lower third
+    // keeps the size and grows the bar with the text (Auto Adjust Height), and a
+    // long line wraps. Counting lines here and reducing the size was what made the
+    // verse snap back to a small size a moment after it had drawn correctly.
     function calculateBibleFontSize(lineCount, baseSize) {
-      if (lineCount <= 2) return baseSize;
-      if (lineCount === 3) return Math.max(baseSize * 0.85, 24);
-      if (lineCount === 4) return Math.max(baseSize * 0.75, 20);
-      return Math.max(baseSize * 0.65, 18);
+      return baseSize;
     }
     
     // Handle window resize
@@ -2914,5 +2986,6 @@
     console.log('Bible Song Pro Display loaded successfully');
 
   </script>
+  <script src="js/display/display-autofit.js?v=2"></script>
 </body>
 </html>
