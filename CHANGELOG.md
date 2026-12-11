@@ -2,7 +2,7 @@
 
 All notable changes to `Bible Song Pro` should be documented in this file.
 
-## 2.3.0
+## Unreleased
 
 Studio parity: the dock's Bible, Songs and Media tabs, the display's lower third and auto-fit, and reference-box search now match Bible Song Pro Studio. Live Scripture is new.
 
