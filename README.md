@@ -27,6 +27,7 @@ A modern church presentation system for OBS Studio that lets you display Bible v
 - Auto-Retrieve Lyrics
 - Live Scripture: projects the verse that is spoken in the room
 - Real-time song lyrics presentation
+- Lower third, auto-fit and reference search matched to Bible Song Pro Studio
 - Clean broadcast-style UI
 - Fully customizable display
 - Lightweight and fast
