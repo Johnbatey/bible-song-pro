@@ -226,6 +226,11 @@ jobs:
           Install the AI Helper next to the app. Without the Helper, the Live
           Scripture feature stays off. The other features work.
 
+          The Helper file is large: about 500 MB on Linux, and close to that on
+          Mac and Windows. The offline speech model is inside it, which is why
+          the Local engine works with no internet. The download is complete,
+          not broken. The app files do not carry the model.
+
           ### Auto-update files
           `latest.yml`, `latest-mac.yml` and `latest-linux.yml` must stay with
           the other files. The updater reads them.
