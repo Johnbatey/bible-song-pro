@@ -25,7 +25,9 @@ A modern church presentation system for OBS Studio that lets you display Bible v
 
 - Real-time Bible verse display
 - Auto-Retrieve Lyrics
+- Live Scripture: projects the verse that is spoken in the room
 - Real-time song lyrics presentation
+- Lower third, auto-fit and reference search matched to Bible Song Pro Studio
 - Clean broadcast-style UI
 - Fully customizable display
 - Lightweight and fast
@@ -51,6 +53,28 @@ open the panel. Keep the `bibles` folder next to `Bible Song Pro panel.html`.
 - `BSP_display.html` -> OBS output screen
 - `bibles/` -> Bundled Bible versions, loaded by the control panel on first run
 - Real-time sync via `BroadcastChannel` API
+
+---
+
+## Live Scripture
+
+Live Scripture recognises the reference spoken in the room ("John three sixteen")
+and projects it. OBS cannot open a microphone for a browser dock, so this part runs
+in a small background app, the **BSP AI Helper**.
+
+1. Install `BSP AI Helper` from the releases page — once per computer.
+2. In OBS, `Tools > Scripts > +` and add `helper-app/bsp-ai-helper.lua`, then pick
+   the helper app in the script's properties. OBS then starts the helper with OBS and
+   stops it with OBS; it stays in the menu bar (macOS) or tray (Windows).
+3. In the dock, click the chevron beside `AI` to choose the engine, the model and the
+   microphone.
+4. Press `AI` to start listening, and again to stop.
+
+The **Local** engine runs on your computer and costs nothing: Moonshine Base ships
+inside the helper, so it works with no internet, and Moonshine Tiny can be downloaded
+from the same popup. The **Cloud** engine uses Deepgram with your own API key for
+harder book names, and has a usage guard that stops it after silence or at a session
+limit. The helper remembers what you chose and never starts listening on its own.
 
 ---
 

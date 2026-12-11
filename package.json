@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node scripts/launch.js",
     "bibles:build": "node scripts/build-bibles.js",
+    "models:fetch": "node scripts/fetch-models.js",
     "helper": "node scripts/launch.js helper-app/main.js",
     "feedback:server": "node server/feedback-backend.js",
     "pack:mac": "electron-builder --mac dir",
@@ -37,6 +38,7 @@
       "bibles/**/*",
       "!bibles/source/**",
       "helper-app/**/*",
+      "!helper-app/vendor/**/*",
       "scripts/**/*",
       "package.json",
       "README.md",

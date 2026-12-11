@@ -239,10 +239,12 @@
     let ltRefTextTransform = 'uppercase';
     const DEFAULT_SONG_FULL_FONT = 40;
     const DEFAULT_BIBLE_FULL_FONT = 55;
-    const SINGLE_BIBLE_FULL_MAX_FONT = 60;
-    const SINGLE_BIBLE_LT_MAX_FONT = 30;
-    const DUAL_BIBLE_FULL_MAX_FONT = 36;
-    const DUAL_BIBLE_LT_MAX_FONT = 23;
+    // A church may choose the size it wants; the display's measured fit is what
+    // keeps it on screen, so these are only guards against a mistyped number.
+    const SINGLE_BIBLE_FULL_MAX_FONT = 400;
+    const SINGLE_BIBLE_LT_MAX_FONT = 300;
+    const DUAL_BIBLE_FULL_MAX_FONT = 320;
+    const DUAL_BIBLE_LT_MAX_FONT = 260;
     const DEFAULT_SONG_FULL_LINE_HEIGHT = 1.2;
     const DEFAULT_BIBLE_FULL_LINE_HEIGHT = 1.1;
 

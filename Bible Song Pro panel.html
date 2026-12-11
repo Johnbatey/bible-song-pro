@@ -161,8 +161,9 @@
       if (pop) pop.classList.add('open');
     }
 
-    async function bspSendAiRelayMessage(type) {
+    async function bspSendAiRelayMessage(type, extra) {
       const payload = { type, ts: Date.now(), sender: 'panel' };
+      if (extra && typeof extra === 'object') Object.assign(payload, extra);
       if (bspIsDesktopMode()) {
         try {
           await window.BSPDesktop?.sendVmixOutputMessage?.(payload);
@@ -300,10 +301,10 @@
         <button class="add-btn" id="btn-toolbar-add" onclick="handleToolbarAddClick()" title="Add">+</button>
         <div id="media-toolbar-tools">
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.undo()" title="Undo" aria-label="Undo">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/></svg>
           </button>
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.redo()" title="Redo" aria-label="Redo">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 7v6h-6"/><path d="M21 13a9 9 0 1 1-3-7.7L21 8"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 14 20 9l-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h1"/></svg>
           </button>
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.exportDeck()" title="Save deck" aria-label="Save deck">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
@@ -389,6 +390,9 @@
           </div>
         </div>
         <script src="js/panel/annotate-tools.js"></script>
+        <script src="js/panel/bible-search-autocomplete.js"></script>
+        <script src="js/panel/ai-helper-control.js"></script>
+        <div class="ai-tool-group">
         <button class="btn toolbar-icon-btn ai-stopped" id="btn-ai-summon" onclick="bspSummonAi()" title="AI Helper stopped (click to start)" aria-label="Start AI Helper">
           <span class="ai-helper-indicator" aria-hidden="true"></span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="M5.6 5.6l2.1 2.1"/><path d="M16.3 16.3l2.1 2.1"/><path d="M5.6 18.4l2.1-2.1"/><path d="M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>
@@ -396,6 +400,10 @@
         <button class="btn toolbar-icon-btn" id="btn-ai-panel" title="Live Scripture HUD" onclick="bspToggleLiveScriptureHud()">
           <span class="ai-toolbar-label" aria-hidden="true">AI</span>
         </button>
+        <button class="btn toolbar-icon-btn" id="btn-ai-control" title="Live Scripture settings (engine, model, mic)" aria-label="Live Scripture settings" onclick="bspToggleAiControlPanel(event)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        </div>
         <div class="workspace-font-size-control" id="workspace-font-size-control" title="Verse font size" aria-label="Verse font size">
           <button class="workspace-font-size-step" type="button" onclick="stepWorkspaceFontSize(-1)" aria-label="Decrease verse font size">-</button>
           <button class="workspace-font-size-value" id="workspace-font-size-value" type="button" onclick="stepWorkspaceFontSize(1)" title="Click to increase verse font size">50pt</button>
@@ -565,15 +573,17 @@
         <div class="nav-row">
           <button class="btn" style="background:#444;padding:0 6px" onclick="clearOutput()"><span data-i18n="common_clear">Clear</span></button>
           <button class="btn btn-live" id="btn-project-live" style="white-space:nowrap;padding:0 14px;min-width:126px" onclick="projectLive(true)"><span data-i18n="common_project_live">Project Live</span></button>
-          <div style="position:relative;display:flex;align-items:center;min-width:0">
+          <div class="nav-mirror-wrap" style="position:relative;display:flex;align-items:center;min-width:0">
             <input type="text" id="nav-mirror-search" placeholder="Search..." data-i18n-placeholder="ui_search_generic" autocomplete="off" style="width:100%;background:var(--panel-content-bg);border:1px solid var(--border);color:var(--text);padding:8px 64px 8px 12px;border-radius:8px;font-size:12px;font-family:inherit;box-sizing:border-box">
             <button type="button" id="nav-mirror-ref-pin-current" class="nav-mirror-search-tool" title="Pin current reference" data-i18n-title="ui_pin_current_reference">P</button>
             <button type="button" id="nav-mirror-ref-history-btn" class="nav-mirror-search-tool" title="Pinned and recent references" data-i18n-title="ui_pinned_recent_references">R</button>
             <div id="nav-mirror-bible-ref-picker"></div>
             <div id="nav-mirror-results"></div>
           </div>
+          <div class="nav-arrow-pair">
           <button class="btn" id="btn-prev" style="min-width:0;padding:0 10px" onclick="prevSlide()">←</button>
           <button class="btn" id="btn-next" style="min-width:0;padding:0 10px" onclick="nextSlide()">→</button>
+          </div>
         </div>
         <div id="vmix-status-panel" style="display:none;border-top:1px solid var(--border);padding-top:12px;margin-top:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -601,8 +611,8 @@
             </div>
           </div>
         </div>
-        <div class="main-panel-stacks" style="display:flex;justify-content:space-between;align-items:flex-start;border-top:1px solid var(--border);padding-top:16px;flex-wrap:wrap;gap:8px">
-          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:100px">
+        <div class="main-panel-stacks" style="display:flex;justify-content:space-between;align-items:flex-start;border-top:1px solid var(--border);padding-top:16px;flex-wrap:wrap;gap:6px">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1 1 68px;min-width:0">
             <span style="font-size:11px;color:var(--text-secondary)"><span data-i18n="common_lines">Lines</span></span>
           <div class="segmented-picker" id="line-picker" style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:100%;min-width:0">
             <button class="seg-btn" id="line-1" onclick="setLines(1)">1</button>
@@ -613,7 +623,7 @@
             <button class="seg-btn" id="line-6" onclick="setLines(6)">6</button>
           </div>
           </div>
-          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:85px">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1 1 60px;min-width:0">
             <span style="font-size:11px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:4px">
               <span>Mode</span>
               <button type="button" id="mode-bg-link-icon" class="mode-bg-link-btn" title="Link FS and LT backgrounds" aria-label="Link FS and LT backgrounds" onclick="toggleModeBackgroundLinked()" aria-pressed="false">
@@ -631,14 +641,14 @@
             <button class="btn" id="footer-bible-version-btn" type="button" onclick="toggleFooterBibleVersionPopover()" data-i18n="ui_bible_version" style="width:100%;padding:6px 10px;font-size:10px;line-height:1.2;background:var(--bg-dark)">Bible Version</button>
             <button class="btn" id="main-get-lyrics-btn" type="button" onclick="openModal('autoLyricsModal')" data-i18n="auto_lyrics_get_lyrics" style="display:none;width:100%;padding:6px 10px;font-size:10px;line-height:1.2;background:var(--bg-dark)">Get-Lyrics</button>
           </div>
-          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:100px">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1 1 92px;min-width:0">
             <span style="font-size:11px;color:var(--text-secondary)" data-i18n="settings_background">Background</span>
             <input type="checkbox" id="bg-toggle" onchange="onAnyControlChange()" checked style="display:none">
             <div class="segmented-picker" id="bg-mode-picker" style="display:grid;grid-template-columns:1fr 1fr auto;gap:2px;width:100%;min-width:0;align-items:stretch">
               <button class="seg-btn active" id="bg-mode-solid" onclick="setBgModeFromPicker('solid')" title="Solid Background" style="grid-column:1;grid-row:1">BG</button>
               <button class="seg-btn" id="bg-mode-gradient" onclick="setBgModeFromPicker('gradient')" title="Gradient Background" style="grid-column:2;grid-row:1">GB</button>
               <button class="seg-btn" id="bg-off-btn" onclick="toggleBgOnOff(false)" title="Background Off" style="grid-column:1/3;grid-row:2;font-size:10px">OFF</button>
-              <div class="bg-color-wrap" id="bg-color-wrap" style="position:relative;width:36px;grid-column:3;grid-row:1/3">
+              <div class="bg-color-wrap" id="bg-color-wrap" style="position:relative;width:24px;min-width:24px;grid-column:3;grid-row:1/3">
                 <input type="color" id="bg-color-quick" value="#111CB0" onchange="onAnyControlChange()" title="Background Color" style="position:absolute;inset:0;width:100%;height:100%;border-radius:6px;border-width:1px">
                 <div class="bg-color-split" id="bg-color-split" style="position:absolute;inset:0;flex-direction:column;gap:2px">
                   <input type="color" id="bg-color-shadow" class="bg-color-left" value="#AD0000" onchange="onAnyControlChange()" title="Shadow Color" style="width:100%;flex:1;border-radius:6px;border-width:1px">
@@ -647,7 +657,7 @@
               </div>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:85px">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1 1 64px;min-width:0">
             <span style="font-size:11px;color:var(--text-secondary)" data-i18n="settings_background_type">BG Type</span>
             <div class="segmented-picker" id="bg-type-picker" style="display:grid;grid-template-columns:1fr 1fr;gap:2px;width:100%;min-width:0">
               <button class="seg-btn active" id="bgtype-color" onclick="setBgTypePicker('color')" data-i18n="settings_solid_color">Solid</button>
@@ -1310,7 +1320,7 @@
                   <label class="settings-label" id="full-content-font-label">Verse Font Size (pt)</label>
                   <div class="numeric-stepper-wrap">
                     <div class="numeric-stepper-input-wrap">
-                      <input type="number" id="font-size-val" value="40" class="numeric-stepper-input" min="10" max="200" step="1" oninput="onAnyControlChange()">
+                      <input type="number" id="font-size-val" value="40" class="numeric-stepper-input" step="1" oninput="onAnyControlChange()">
                       <span class="numeric-stepper-unit">pt</span>
                     </div>
                     <div class="numeric-stepper-buttons">
@@ -1448,7 +1458,7 @@
               <label class="settings-label" id="lt-content-font-label">Verse Font Size (pt)</label>
               <div class="numeric-stepper-wrap">
                 <div class="numeric-stepper-input-wrap">
-                  <input type="number" id="font-size-lt-val" value="30" class="numeric-stepper-input" min="10" max="200" step="1" oninput="handleLtFontInput()">
+                  <input type="number" id="font-size-lt-val" value="30" class="numeric-stepper-input" step="1" oninput="handleLtFontInput()">
                   <span class="numeric-stepper-unit">pt</span>
                 </div>
                 <div class="numeric-stepper-buttons">
@@ -3050,6 +3060,12 @@
         <!-- Version Bar (New) -->
         <div class="editor-section">
           <div class="editor-section-title">🏷️ <span>Version Bar</span></div>
+          <div class="editor-row">
+            <div class="editor-field">
+              <label class="editor-label">Show Version Bar</label>
+              <label class="seg-check"><input type="checkbox" id="se-version-bar-enabled" data-bind="versionBar.enabled" onchange="updateStylePreview()"> <span>Off by default, as the studio</span></label>
+            </div>
+          </div>
           <div class="editor-row">
             <div class="editor-field">
               <label class="editor-label">X</label>

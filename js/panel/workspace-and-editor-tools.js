@@ -542,8 +542,12 @@
     function setWorkspaceFontSizeValue(value) {
       const input = document.getElementById(getWorkspaceFontSizeInputId());
       if (!input) return;
-      const min = Number(input.min);
-      const max = Number(input.max);
+      // An input with no min/max is free: Number('') is 0, so an absent
+      // attribute must not be read as a limit, or every size clamps to 0pt.
+      const minRaw = String(input.min ?? '').trim();
+      const maxRaw = String(input.max ?? '').trim();
+      const min = minRaw === '' ? NaN : Number(minRaw);
+      const max = maxRaw === '' ? NaN : Number(maxRaw);
       let next = Number(value);
       if (!Number.isFinite(next)) next = getWorkspaceFontSizeValue();
       if (Number.isFinite(min)) next = Math.max(min, next);
@@ -1250,11 +1254,12 @@
     }
 
     function handleLongVerseFullFontState(shouldApply, key, reductionFactor = 0.8, sourceFontSize = null) {
-      if (shouldApply && key) {
-        applyLongVerseFullFontOverride(key, reductionFactor, sourceFontSize);
-      } else {
-        restoreLongVerseFullFontOverride();
-      }
+      /* The display measures a long verse and fits it to the frame itself, so the
+         panel keeps the size that was chosen. Shrinking here as well reduced the
+         chosen size by a factor (40pt became 32pt), rewrote the size control and
+         then put the old value back, which is what looked like the size refusing
+         to change. An override applied before this change is undone. */
+      if (longVerseFullFontActive) restoreLongVerseFullFontOverride();
     }
 
     function shouldApplySongFullFontDefaults() {
@@ -1484,8 +1489,10 @@
         refBgColor,
         { allowBackground, padding, borderRadius, textTransform: refTextTransform || ltRefTextTransform }
       );
-      return `<div class="jo-ref-line" style="margin-bottom:3px;width:100%;text-align:${alignValue}">${refBadge}</div>` +
-             `<div class="jo-body" style="${verseShadowStyle}">${verseHtml}</div>`;
+      // The studio's lower third reads the verse first and the reference under
+      // it, as a line of the card rather than a label above the verse.
+      return `<div class="jo-body" style="${verseShadowStyle}">${verseHtml}</div>` +
+             `<div class="jo-ref-line" style="margin-top:0.45rem;width:100%;text-align:${alignValue};opacity:0.9">${refBadge}</div>`;
     }
 
     function isBibleContentActive() {
@@ -1660,8 +1667,17 @@
       if (id === 'settingsModal') {
         populateLanguageSelect();
         setLanguage(currentLanguage, { silent: true });
-        if (typeof setSettingsTargetTab === 'function') {
-            setSettingsTargetTab('bible', { silent: true });
+        if (typeof setSettingsTargetTab === 'function' || typeof handleSettingsTargetChange === 'function') {
+          // Open on the dock whose tab is in front, so the theme studio edits the
+          // dock the operator is looking at instead of always the Bible.
+          const target = ['bible', 'songs', 'schedule', 'media'].includes(sidebarTab)
+            ? sidebarTab
+            : 'bible';
+          if (target === 'media' && typeof handleSettingsTargetChange === 'function') {
+            handleSettingsTargetChange('media');
+          } else if (typeof setSettingsTargetTab === 'function') {
+            setSettingsTargetTab(target, { silent: true });
+          }
         }
       } else if (id === 'newSongModal') {
         resetNewSongLookupState({ keepInputs: false });

@@ -919,10 +919,16 @@
 
     function getEffectiveLiveBackgroundState() {
       const panelKind = getCurrentPanelContentKind();
-      if (isLive && livePointer && panelKind && livePointer.kind === panelKind) {
+      // When the dock is showing the content that is live, its controls are the
+      // live background: the picker, the gradient colours and the BG button must
+      // take effect at once. The saved profile is only a copy of what these
+      // controls held, so reading it first threw every later change away and the
+      // output kept a colour the picker no longer showed.
+      const controlsDriveLive = !!(isLive && livePointer && panelKind && livePointer.kind === panelKind);
+      if (controlsDriveLive) {
         liveBackgroundState = captureBackgroundStateFromUi();
       }
-      if (isLive && livePointer && livePointer.kind && typeof getProjectionSettingsSnapshotForTab === 'function') {
+      if (!controlsDriveLive && isLive && livePointer && livePointer.kind && typeof getProjectionSettingsSnapshotForTab === 'function') {
         const profile = getProjectionSettingsSnapshotForTab(livePointer.kind === 'songs' ? 'songs' : 'bible');
         if (profile && typeof profile === 'object') {
           const effectiveRatio = liveRatio || activeRatio || 'full';

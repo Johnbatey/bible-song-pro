@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, session, systemPreferences, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -11,6 +11,73 @@ const { autoUpdater } = require('electron-updater');
 // and userData dir. Override before any app event fires.
 app.setName('Bible Song Pro Ai Helper');
 app.setPath('userData', path.join(app.getPath('appData'), 'BSP AI Helper'));
+
+// ---------------------------------------------------------------------------
+// Persisted settings — one JSON file in userData, so the engine, model and mic
+// the user picked last time are restored on the next launch regardless of which
+// origin the helper UI is loaded from (file://-style today, localhost later).
+// ---------------------------------------------------------------------------
+const SETTINGS_DEFAULTS = {
+  engine: 'local',
+  localModelId: 'onnx-community/moonshine-base-ONNX',
+  deepgramModel: 'nova-2',
+  micId: '',
+  theme: 'dark',
+  inputMode: 'remote',
+  autoStopSilenceSec: 180,
+  sessionCapMin: 0
+};
+const SETTINGS_FILE = path.join(app.getPath('userData'), 'helper-settings.json');
+let settingsCache = null;
+let settingsWriteTimer = null;
+
+function readSettings() {
+  if (settingsCache) return settingsCache;
+  let stored = null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    if (parsed && typeof parsed === 'object') stored = parsed;
+  } catch (_) {
+    stored = null;
+  }
+  settingsCache = Object.assign({}, SETTINGS_DEFAULTS, stored || {});
+  // "exists" tells the renderer whether this is a first run on this build, which
+  // is when its old localStorage choice should be carried into the file once.
+  settingsCache.exists = !!(stored && Object.keys(stored).length);
+  return settingsCache;
+}
+
+function writeSettingsNow() {
+  if (!settingsCache) return;
+  const payload = Object.assign({}, settingsCache);
+  delete payload.exists;
+  try {
+    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  } catch (error) {
+    console.error('[helper] settings write failed:', error && error.message ? error.message : error);
+  }
+}
+
+function saveSettings(patch) {
+  const current = readSettings();
+  if (!patch || typeof patch !== 'object') return current;
+  settingsCache = Object.assign({}, current, patch, { savedAt: Date.now() });
+  if (settingsWriteTimer) clearTimeout(settingsWriteTimer);
+  settingsWriteTimer = setTimeout(() => {
+    settingsWriteTimer = null;
+    writeSettingsNow();
+  }, 500);
+  return settingsCache;
+}
+
+// Headless mode: launched by the OBS script, or with --headless. The window
+// starts hidden, lives in the tray/menu bar, and can always be summoned.
+const headlessMode = process.argv.includes('--headless');
+let tray = null;
+let quitting = false;
+let windowShownOnce = false;
+
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -105,6 +172,8 @@ function getContentType(filePath) {
   if (ext === '.png') return 'image/png';
   if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
   if (ext === '.json') return 'application/json; charset=utf-8';
+  if (ext === '.wasm') return 'application/wasm';
+  if (ext === '.txt') return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
 }
 
@@ -145,6 +214,12 @@ function getLocalServerInfo() {
     panelUrl: `http://${preferredHost}:${LOCAL_HTTP_PORT}/Bible%20Song%20Pro%20panel.html?hostMode=vmix&relay=ws://${preferredHost}:${LOCAL_RELAY_PORT}`,
     displayUrl: `http://${preferredHost}:${LOCAL_HTTP_PORT}/BSP_display.html?hostMode=vmix&relay=ws://${preferredHost}:${LOCAL_RELAY_PORT}`,
     relayUrl: `ws://${preferredHost}:${LOCAL_RELAY_PORT}`,
+    // Bundled speech model and speech library, served by this helper over
+    // loopback so the renderer can load them from file:// with CORS, without the
+    // internet, and without changing its origin (which would drop saved settings).
+    modelBaseUrl: `http://127.0.0.1:${LOCAL_HTTP_PORT}/models/`,
+    libraryUrl: `http://127.0.0.1:${LOCAL_HTTP_PORT}/vendor/transformers/transformers.min.js`,
+    wasmPathUrl: `http://127.0.0.1:${LOCAL_HTTP_PORT}/vendor/transformers/`,
     httpOwnedByHelper: ownsHttpPort,
     relayOwnedByHelper: ownsRelayPort
   };
@@ -166,25 +241,55 @@ function scheduleRelayRetry() {
   }, 2000);
 }
 
+// The bundled speech model ships as an extra resource, so it sits next to the app
+// once packaged and in the repository's models folder in development.
+function getModelRoot() {
+  const packagedRoot = app.isPackaged && process.resourcesPath
+    ? path.join(process.resourcesPath, 'models')
+    : '';
+  if (packagedRoot && fs.existsSync(packagedRoot)) return packagedRoot;
+  return path.resolve(path.join(__dirname, '..', 'models'));
+}
+
 function startHttpServer() {
   if (httpServer) return;
   const appRoot = path.resolve(path.join(__dirname, '..'));
+  const modelRoot = getModelRoot();
+  const vendorRoot = path.join(__dirname, 'vendor');
   httpServer = http.createServer((req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = decodeURIComponent(url.pathname === '/' ? '/Bible Song Pro panel.html' : url.pathname);
-    const target = path.resolve(path.join(appRoot, pathname.replace(/^\/+/, '')));
-    if (!target.startsWith(appRoot + path.sep) && target !== appRoot) {
+    let baseRoot = appRoot;
+    let relative = pathname.replace(/^\/+/, '');
+    // The bundled model and the speech library live outside the app folder once
+    // packaged, so they get their own roots instead of being served from appRoot.
+    if (relative.startsWith('models/')) {
+      baseRoot = modelRoot;
+      relative = relative.slice('models/'.length);
+    } else if (relative.startsWith('vendor/')) {
+      baseRoot = vendorRoot;
+      relative = relative.slice('vendor/'.length);
+    }
+    const target = path.resolve(path.join(baseRoot, relative));
+    if (!target.startsWith(baseRoot + path.sep) && target !== baseRoot) {
       res.writeHead(403);
       res.end('Forbidden');
       return;
     }
     fs.readFile(target, (err, data) => {
       if (err) {
-        res.writeHead(404);
+        res.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
         res.end('Not found');
         return;
       }
-      res.writeHead(200, { 'Content-Type': getContentType(target) });
+      const headers = {
+        'Content-Type': getContentType(target),
+        // The helper page runs on file://, so model and library responses need
+        // CORS; model files never change for a given name.
+        'Access-Control-Allow-Origin': '*'
+      };
+      if (baseRoot === modelRoot) headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      res.writeHead(200, headers);
       res.end(data);
     });
   });
@@ -247,7 +352,52 @@ function startRelayServer() {
   });
 }
 
+// The dock icon only exists on macOS; in headless mode the helper hides it while
+// the window is closed and shows it again whenever the window is opened.
+function applyDockVisibility(visible) {
+  if (process.platform !== 'darwin' || !app.dock) return;
+  try {
+    if (visible) app.dock.show();
+    else app.dock.hide();
+  } catch (_) {}
+}
+
+function hideWindow() {
+  if (!win || win.isDestroyed()) return;
+  try { win.hide(); } catch (_) {}
+  applyDockVisibility(false);
+}
+
+function showWindow() {
+  applyDockVisibility(true);
+  windowShownOnce = true;
+  focusWindow();
+}
+
+function createTray() {
+  if (tray) return;
+  const iconFile = process.platform === 'win32'
+    ? 'bsp-ai-helper-icon.ico'
+    : path.join('bsp-ai-helper.iconset', 'icon_16x16@2x.png');
+  const iconPath = path.join(__dirname, '..', 'electron', 'resources', iconFile);
+  try {
+    tray = new Tray(iconPath);
+  } catch (error) {
+    console.error('[helper] tray icon failed:', error && error.message ? error.message : error);
+    tray = null;
+    return;
+  }
+  tray.setToolTip('BSP AI Helper');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Helper', click: () => showWindow() },
+    { type: 'separator' },
+    { label: 'Quit Helper', click: () => { quitting = true; app.quit(); } }
+  ]));
+  tray.on('click', () => showWindow());
+}
+
 function createWindow() {
+  const startHidden = headlessMode && !windowShownOnce;
   win = new BrowserWindow({
     width: 490,
     height: 820,
@@ -256,6 +406,8 @@ function createWindow() {
     title: 'Bible Song Pro Ai Helper',
     backgroundColor: '#0b0d12',
     autoHideMenuBar: true,
+    show: !startHidden,
+    skipTaskbar: startHidden,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -267,10 +419,20 @@ function createWindow() {
   const loadOptions = pendingAutoStartEngine ? { query: { autoStartEngine: '1' } } : undefined;
   win.loadFile(path.join(__dirname, 'index.html'), loadOptions);
   pendingAutoStartEngine = false;
+  if (headlessMode) {
+    // Closing the window must not kill the mic: hide it, keep the renderer alive.
+    win.on('close', (event) => {
+      if (quitting) return;
+      event.preventDefault();
+      hideWindow();
+    });
+  }
   win.on('closed', () => { win = null; });
 }
 
 function focusWindow() {
+  applyDockVisibility(true);
+  windowShownOnce = true;
   if (!win || win.isDestroyed()) {
     createWindow();
     return;
@@ -313,6 +475,8 @@ app.whenReady().then(() => {
 
   ipcMain.on('helper:focus', () => focusWindow());
   ipcMain.handle('helper:get-local-server-info', () => getLocalServerInfo());
+  ipcMain.handle('helper:get-settings', () => readSettings());
+  ipcMain.handle('helper:save-settings', (_event, patch) => saveSettings(patch));
   ipcMain.handle('helper:update-check', async () => {
     if (!app.isPackaged) return { ok: false, error: 'Updates are only available in packaged builds.' };
     try {
@@ -337,9 +501,15 @@ app.whenReady().then(() => {
     return { ok: true };
   });
 
+  // Read the saved choice before the window exists, so it opens already showing
+  // the engine/model/mic the user last used instead of the defaults.
+  readSettings();
+  if (headlessMode) applyDockVisibility(false);
+
   startHttpServer();
   startRelayServer();
   createWindow();
+  if (headlessMode) createTray();
   setupHelperAutoUpdater();
   scheduleHelperAutoUpdateCheck();
 
@@ -348,7 +518,19 @@ app.whenReady().then(() => {
   });
 });
 
+app.on('before-quit', () => {
+  quitting = true;
+  if (settingsWriteTimer) {
+    clearTimeout(settingsWriteTimer);
+    settingsWriteTimer = null;
+    writeSettingsNow();
+  }
+});
+
 app.on('window-all-closed', () => {
+  // Headless: stay alive in the tray so the mic keeps running when the window is
+  // closed. Only an explicit Quit from the tray ends the process.
+  if (headlessMode) return;
   if (httpRetryTimer) {
     clearTimeout(httpRetryTimer);
     httpRetryTimer = null;

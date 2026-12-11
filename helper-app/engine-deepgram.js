@@ -5,7 +5,20 @@
 // Deepgram's WebSocket endpoint. Deepgram does the decode +
 // transcription server-side; the engine just forwards bytes.
 (function (root) {
-  const DG_URL = 'wss://api.deepgram.com/v1/listen?model=nova-2&punctuate=true&interim_results=true&endpointing=400';
+  // Cloud models the helper can ask Deepgram for. nova-2 is the default because
+  // it is the one this engine has always used; nova-3 is newer and optional.
+  const CLOUD_MODELS = [
+    { id: 'nova-2', label: 'Nova 2' },
+    { id: 'nova-3', label: 'Nova 3' }
+  ];
+  const DEFAULT_CLOUD_MODEL = 'nova-2';
+
+  function buildListenUrl(modelId) {
+    const model = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
+    return 'wss://api.deepgram.com/v1/listen'
+      + '?model=' + encodeURIComponent(model)
+      + '&punctuate=true&interim_results=true&endpointing=400';
+  }
 
   function buildMicUnavailableMessage() {
     const host = typeof location !== 'undefined' ? String(location.hostname || '') : '';
@@ -39,9 +52,10 @@
   }
 
   class DeepgramEngine {
-    constructor({ apiKey, deviceId, onTranscript, onStatus }) {
+    constructor({ apiKey, deviceId, modelId, onTranscript, onStatus }) {
       this.apiKey = apiKey;
       this.deviceId = deviceId || null;
+      this.modelId = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
       this.onTranscript = onTranscript;
       this.onStatus = onStatus;
       this.socket = null;
@@ -70,8 +84,8 @@
         throw new Error(msg);
       }
 
-      this.onStatus({ running: false, engine: 'deepgram', message: 'Connecting to Deepgram…' });
-      this.socket = new WebSocket(DG_URL, ['token', this.apiKey]);
+      this.onStatus({ running: false, engine: 'deepgram', message: `Connecting to Deepgram (${this.modelId})…` });
+      this.socket = new WebSocket(buildListenUrl(this.modelId), ['token', this.apiKey]);
 
       await new Promise((resolve, reject) => {
         let settled = false;
@@ -168,4 +182,6 @@
   }
 
   root.BSPDeepgramEngine = DeepgramEngine;
+  root.BSP_DEEPGRAM_MODELS = CLOUD_MODELS;
+  root.BSP_DEEPGRAM_DEFAULT_MODEL = DEFAULT_CLOUD_MODEL;
 })(typeof window !== 'undefined' ? window : globalThis);
