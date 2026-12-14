@@ -183,36 +183,10 @@
       onAnyControlChange();
     }
     
-    function calculateLtHeightPctFromLines(lineCount, referenceCount = 1) {
-      const lines = Math.max(1, lineCount);
-      const baseRefHeight = Math.max(1, referenceCount) * 46;
-      const basePx = Math.max(0, baseRefHeight + 168 - 40);
-      const perLinePx = 44;
-      const totalPx = basePx + (perLinePx * lines);
-      const pct = (totalPx / 1080) * 100;
-      return Math.max(28, Math.min(100, pct));
-    }
-
-    function countLtWords(text = '') {
-      const normalized = String(text || '')
-        .replace(/<\/?[^>]+>/g, ' ')
-        .replace(/[\n\r]+/g, ' ')
-        .replace(/[\uFEFF\u00A0]+/g, ' ')
-        .trim();
-      if (!normalized) return 0;
-      return normalized.split(/\s+/).filter(Boolean).length;
-    }
-
-    function getDualModeLineTarget(primaryRaw = '', secondaryRaw = '') {
-      const totalWords = countLtWords(primaryRaw) + countLtWords(secondaryRaw);
-      const wordsPerLine = 12;
-      const linesNeeded = totalWords ? Math.ceil(totalWords / wordsPerLine) : 3;
-      return Math.min(3, Math.max(3, linesNeeded));
-    }
-
     function getScheduleLineHint(entry) {
       if (!entry) return null;
-      const clamp = (value) => Math.max(1, Math.min(getMaxLinesForCurrentTab('bible'), value));
+      const kind = (getIsBibleItem(entry) || entry._metaKind === 'bible_verse') ? 'bible' : 'songs';
+      const clamp = (value) => normalizeLinesPerPage(value, kind);
       if (Number.isFinite(entry.linesPerPage)) {
         return clamp(Number(entry.linesPerPage));
       }
@@ -232,16 +206,4 @@
       return null;
     }
 
-    function getLtBgHeightPct(verseCount) {
-      if (activeRatio === 'custom') return 220 / 1080 * 100;
-      if (autoAdjustLtHeight && getEffectiveContentTab() === 'bible') {
-        const lineHeight = Number(document.getElementById('line-height-lt').value || 1.1);
-        const fontSize = getEffectiveLtFont();
-        const baseHeight = 15;
-        const heightPerVerse = 3;
-        const calculatedHeight = baseHeight + (verseCount * heightPerVerse);
-        return Math.max(15, Math.min(45, calculatedHeight));
-      }
-      return calculateLtHeightPctFromLines(linesPerPage);
-    }
     

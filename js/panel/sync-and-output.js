@@ -1654,7 +1654,7 @@
       if (isRestoringBackup) return;
       if (rafPending) return;
       rafPending = true;
-      requestAnimationFrame(() => {
+      const run = () => {
         rafPending = false;
         if (!isLive || !livePointer) return;
         if (pushLiveUpdate()) return;
@@ -1662,7 +1662,12 @@
         if (livePointer.kind === 'bible' && recoverLiveBiblePointerFromCurrentItem()) {
           pushLiveUpdate();
         }
-      });
+      };
+      /* A hidden window gets no animation frames, so a change made while the
+         panel sits behind another window — OBS in full screen, typically —
+         never reached the display. The queue falls back to a timer there. */
+      if (document.hidden) setTimeout(run, 0);
+      else requestAnimationFrame(run);
     }
 
     function postUpdate(payload) {
@@ -1809,8 +1814,6 @@
         refColor: liveProjection.refColor || document.getElementById('ref-color')?.value || '#ffffff',
         refBgColor: liveProjection.refBgColor || document.getElementById('ref-bg-color')?.value || '#FFD500',
         showVerseNos: liveProjection.showVerseNos != null ? !!liveProjection.showVerseNos : !!document.getElementById('show-verse-nos')?.checked,
-        autoResizeFull: liveProjection.autoResizeFull || document.getElementById('auto-resize-full')?.value || 'shrink',
-        autoResizeLT: liveProjection.autoResizeLT || document.getElementById('auto-resize-lt')?.value || 'shrink',
         ltWidthPct: pickNumber(liveProjection.ltWidthPct, document.getElementById('lt-width-pct')?.value || 100),
         ltScalePct: pickNumber(liveProjection.ltScalePct, document.getElementById('lt-scale-pct')?.value || 100),
         ltOffsetX: pickNumber(liveProjection.ltOffsetX, document.getElementById('lt-offset-x')?.value || 0),
@@ -1915,18 +1918,14 @@
         ? (pendingChanges ? { ...baseStyle, ...pendingChanges } : baseStyle)
         : (ltStyles['custom'] || {});
       const autoResize = (useCustomStyle && styleData.autoResize) ? styleData.autoResize : 'none';
-      const autoResizeFull = ui.autoResizeFull;
-      const autoResizeLT = ui.autoResizeLT;
       const textX = useCustomStyle ? 0 : textXRaw;
       const textY = useCustomStyle ? 860 : textYRaw;
       const padLRFull = useCustomStyle ? 0 : padLRFullRaw;
       const padLRLT = useCustomStyle ? 0 : padLRLTRaw;
       const padLR = mode === 'full' ? padLRFull : padLRLT;
       const padB = useCustomStyle ? 0 : padBRaw;
-      const verseCount = p.verseCount || 1;
       const longVerseSourceFontSize = scheduleFontOverride ?? fontSizeFull;
       const primaryRawText = p.raw || '';
-      let dynamicHeight = getLtBgHeightPct(verseCount);
       let dualSecondaryRaw = '';
       const storedDualSnapshot = (liveItem && liveItem.dualSnapshot) ? liveItem.dualSnapshot : null;
       const globalDualActive = dualVersionModeEnabled && !!dualVersionSecondaryId && !useCustomStyle &&
@@ -1938,189 +1937,23 @@
         ? resolveDualSecondaryRawForMeasurement(storedDualSnapshot, dualVersionSecondaryId, livePointer, liveLineCursor, liveItem)
         : '';
       const prefitDualSecondaryRaw = dualMeasurementRaw || (storedDualSnapshot ? (storedDualSnapshot.raw || '') : '');
-      const singleBibleFullMaxFont = (typeof SINGLE_BIBLE_FULL_MAX_FONT === 'number') ? SINGLE_BIBLE_FULL_MAX_FONT : 60;
-      const singleBibleLtMaxFont = (typeof SINGLE_BIBLE_LT_MAX_FONT === 'number') ? SINGLE_BIBLE_LT_MAX_FONT : 30;
-      const dualBibleFullMaxFont = (typeof DUAL_BIBLE_FULL_MAX_FONT === 'number') ? DUAL_BIBLE_FULL_MAX_FONT : 37;
-      const dualBibleLtMaxFont = (typeof DUAL_BIBLE_LT_MAX_FONT === 'number') ? DUAL_BIBLE_LT_MAX_FONT : 23;
       const ltRefSize = ltRefFontSize || refFontSize;
       const allowLtRefBg = true;
       const ltRefAlignValue = (ltHAlignBible === 'justify')
         ? 'left'
         : (['left', 'right', 'center'].includes(ltHAlignBible) ? ltHAlignBible : 'center');
       
-      /* The display now measures the drawn verse and fits it to the frame, in both
-         directions, so the panel must send the size that was chosen rather than
-         shrinking it first. Fitting twice made the verse far smaller than asked,
-         and the old floors here capped a lower third at 30pt. */
-      const panelFitsBeforeDisplay = false;
-
-      if (panelFitsBeforeDisplay && autoResize !== 'none' && mode !== 'full') {
-        const lines = (p.raw || "").split('\n').length;
-        if (autoResize === 'shrink' && lines > 2) {
-          fontSizeAdjusted = Math.max(24, fontSizeLT - (lines - 2) * 3);
-          lineHeightAdjusted = Math.max(1.0, lineHeightLT - (lines - 2) * 0.1);
-        } else if (autoResize === 'grow' && lines < 2) {
-          fontSizeAdjusted = Math.min(80, fontSizeLT + (2 - lines) * 5);
-        }
-      }
-
-      if (mode !== 'full' && livePointer.kind === 'bible') {
-        const bibleLtMaxFont = dualActive ? dualBibleLtMaxFont : singleBibleLtMaxFont;
-        fontSizeAdjusted = Math.min(fontSizeAdjusted, bibleLtMaxFont);
-      }
-
-      const isBibleLtVerse = livePointer && livePointer.kind === 'bible';
-      const activeBibleContent = getIsBibleItem(currentItem) || (livePointer && livePointer.kind === 'bible');
-      const shouldAutoExpandBibleLtHeight = !useCustomStyle &&
-        mode !== 'full' &&
-        effectiveLiveLinesPerPage <= 4 &&
-        isBibleLtVerse &&
-        activeBibleContent;
-      if (shouldAutoExpandBibleLtHeight) {
-        const baseWidth = (styleCanvasBaseSize && styleCanvasBaseSize.width) ? styleCanvasBaseSize.width : 1920;
-        const padValue = Number.isFinite(ui.padLRLT) ? ui.padLRLT : ui.padLR;
-        const sidePadPct = Math.max(0, Math.min(45, padValue));
-        const textWidthPx = Math.max(240, (baseWidth * (1 - (2 * (sidePadPct / 100)))) - 20);
-        const displayLines = estimateWrappedLineCount(getAutoResizeMeasureText(p.raw, true), textWidthPx, fontSizeAdjusted, fontFamily, fontWeight);
-        const targetLines = Math.max(effectiveLiveLinesPerPage, displayLines);
-        dynamicHeight = Math.max(dynamicHeight, calculateLtHeightPctFromLines(targetLines));
-      }
-      if (dualActive && mode !== 'full' && prefitDualSecondaryRaw) {
-        const dualLines = getDualModeLineTarget(primaryRawText, prefitDualSecondaryRaw);
-        const dualHeightPct = calculateLtHeightPctFromLines(dualLines, 2);
-        dynamicHeight = Math.max(dynamicHeight, dualHeightPct);
-      }
-      if (panelFitsBeforeDisplay && !useCustomStyle && mode !== 'full' && autoResizeLT !== 'none') {
-        const baseWidth = (styleCanvasBaseSize && styleCanvasBaseSize.width) ? styleCanvasBaseSize.width : 1920;
-        const baseHeight = (styleCanvasBaseSize && styleCanvasBaseSize.height) ? styleCanvasBaseSize.height : 1080;
-        const isBibleLT = livePointer.kind === 'bible';
-        const ltText = getAutoResizeMeasureText(p.raw, isBibleLT);
-        const sidePadPct = isBibleLT ? (padLRLT || 0) : (padLRLT || 5);
-        const maxWidthPx = Math.max(240, (baseWidth * (1 - (2 * sidePadPct / 100))) - 20);
-        const ltHeightPx = Math.max(120, baseHeight * (dynamicHeight / 100));
-        const availableHeightPx = Math.max(120, ltHeightPx - 20);
-        const minSize = 18;
-        const maxSize = isBibleLT
-          ? (dualActive ? dualBibleLtMaxFont : singleBibleLtMaxFont)
-          : 120;
-        const fitsAt = (sizePt) => {
-          const lines = estimateWrappedLineCount(ltText, maxWidthPx, sizePt, fontFamily, fontWeight);
-          const height = estimateFullTextHeightPx(lines, sizePt, lineHeightAdjusted, isBibleLT, refFontSize);
-          return height <= availableHeightPx;
-        };
-        if (autoResizeLT === 'shrink') {
-          if (!fitsAt(fontSizeAdjusted)) {
-            let lo = minSize;
-            let hi = Math.max(minSize, Math.floor(fontSizeAdjusted));
-            let best = null;
-            while (lo <= hi) {
-              const mid = Math.floor((lo + hi) / 2);
-              if (fitsAt(mid)) {
-                best = mid;
-                lo = mid + 1;
-              } else {
-                hi = mid - 1;
-              }
-            }
-            fontSizeAdjusted = Math.max(minSize, best != null ? best : minSize);
-          }
-        } else if (autoResizeLT === 'grow') {
-          let lo = minSize;
-          let hi = Math.floor(maxSize);
-          let best = null;
-          while (lo <= hi) {
-            const mid = Math.floor((lo + hi) / 2);
-            if (fitsAt(mid)) {
-              best = mid;
-              lo = mid + 1;
-            } else {
-              hi = mid - 1;
-            }
-          }
-          if (best != null) {
-            fontSizeAdjusted = Math.max(minSize, best);
-          } else {
-            fontSizeAdjusted = minSize;
-          }
-        }
-      }
-      
       const isBibleFull = (mode === 'full') && livePointer.kind === 'bible';
       const longVerseFullKey = isBibleFull ? `${livePointer.version}#${liveLineCursor}` : null;
       if (mode === 'full') {
-        const baseWidth = (styleCanvasBaseSize && styleCanvasBaseSize.width) ? styleCanvasBaseSize.width : 1920;
-        const baseHeight = (styleCanvasBaseSize && styleCanvasBaseSize.height) ? styleCanvasBaseSize.height : 1080;
         const baseFullFontSize = (isBibleFull && typeof getLongVerseFullFontBaseSize === 'function')
           ? getLongVerseFullFontBaseSize(fontSizeFull)
           : Number(fontSizeFull || DEFAULT_BIBLE_FULL_FONT);
-        const fullText = getAutoResizeMeasureText(p.raw, isBibleFull);
-        const dualFullText = dualMeasurementRaw
-          || ((storedDualSnapshot && storedDualSnapshot.raw) ? getAutoResizeMeasureText(storedDualSnapshot.raw, true) : '');
-        // Match the 20px horizontal margins used in full-screen HTML.
-        const maxWidthPx = Math.max(320, baseWidth - 40);
         handleLongVerseFullFontState(false, longVerseFullKey, 0.8, baseFullFontSize);
         fontSizeFull = baseFullFontSize;
-        if (isBibleFull) {
-          const bibleFullMaxFont = dualActive ? dualBibleFullMaxFont : singleBibleFullMaxFont;
-          fontSizeFull = Math.min(fontSizeFull, bibleFullMaxFont);
-        }
+        /* The surface measures the drawn verse and fits it to the frame, so the
+           size chosen here is sent untouched: no estimate can shrink it first. */
         fontSizeFullAdjusted = fontSizeFull;
-        const availableHeightPx = Math.max(200, baseHeight - 40);
-        const minSize = 24;
-        const maxSize = isBibleFull
-          ? (dualActive ? dualBibleFullMaxFont : singleBibleFullMaxFont)
-          : 200;
-        const isDualFull = !!(dualActive && dualFullText);
-        const measureFullHeightAt = (sizePt) => {
-          const primaryLines = estimateWrappedLineCount(fullText, maxWidthPx, sizePt, fontFamily, fontWeight);
-          const primaryHeight = estimateFullTextHeightPx(primaryLines, sizePt, lineHeightFull, isBibleFull, refFontSize);
-          if (!isDualFull) return primaryHeight;
-          const secondaryLines = estimateWrappedLineCount(dualFullText, maxWidthPx, sizePt, fontFamily, fontWeight);
-          const secondaryHeight = estimateFullTextHeightPx(secondaryLines, sizePt, lineHeightFull, true, refFontSize);
-          const dualSeparatorHeightPx = Math.max(24, sizePt * (96 / 72) * 0.9);
-          return primaryHeight + secondaryHeight + dualSeparatorHeightPx;
-        };
-        if (autoResizeFull === 'shrink') {
-          const fitsAt = (sizePt) => {
-            return measureFullHeightAt(sizePt) <= availableHeightPx;
-          };
-          if (!fitsAt(fontSizeFull)) {
-            let lo = minSize;
-            let hi = Math.floor(fontSizeFull);
-            let best = null;
-            while (lo <= hi) {
-              const mid = Math.floor((lo + hi) / 2);
-              if (fitsAt(mid)) {
-                best = mid;
-                lo = mid + 1;
-              } else {
-                hi = mid - 1;
-              }
-            }
-            fontSizeFullAdjusted = Math.max(minSize, best != null ? best : minSize);
-          }
-        } else if (autoResizeFull === 'grow') {
-          const fitsAt = (sizePt) => {
-            return measureFullHeightAt(sizePt) <= availableHeightPx;
-          };
-          let lo = minSize;
-          let hi = Math.floor(maxSize);
-          let best = null;
-          while (lo <= hi) {
-            const mid = Math.floor((lo + hi) / 2);
-            if (fitsAt(mid)) {
-              best = mid;
-              lo = mid + 1;
-            } else {
-              hi = mid - 1;
-            }
-          }
-          if (best != null) {
-            fontSizeFullAdjusted = Math.max(minSize, best);
-          } else {
-            fontSizeFullAdjusted = minSize;
-          }
-        }
       } else {
         handleLongVerseFullFontState(false, longVerseFullKey);
       }
@@ -2301,7 +2134,6 @@
         ltOffsetY: ui.ltOffsetY,
         ltBorderRadius: ui.ltBorderRadius,
         linesPerPage: effectiveLiveLinesPerPage,
-        ltBgHeightPct: dynamicHeight,
         bgEnabled,
         bgType,
         bgColor,
@@ -2336,7 +2168,6 @@
         bibleVersion: (showVersion && livePointer.kind === 'bible') ? bibleVer : '',
         verseCount: p.verseCount || 0,
         lineCount: (p.raw || "").split('\n').length,
-        autoAdjustLtHeight: autoAdjustLtHeight,
         hAlignFull: fullHAlign,
         vAlignFull: fullVAlign,
         // Lower third alignment (songs and bible variants)
@@ -2346,9 +2177,7 @@
         hAlignLTBible: ltHAlignBible,
         vAlignLTBible: ltVAlignBible,
         hAlignLTBibleVerse: ltHAlignBibleVerse,
-        autoResizeFull: ui.autoResizeFull || 'none',
         refPositionFull: refPositionFull,
-        autoResizeLT: autoResizeLT,
         dualVersionMode: !!dualSectionHtml,
         dualVersionSecondaryId: dualVersionSecondaryId || null,
         dualVersionPrimaryId: (livePointer.kind === 'bible') ? livePointer.version : null,

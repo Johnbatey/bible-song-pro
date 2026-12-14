@@ -867,12 +867,8 @@
       fullRefHAlign = ui.hAlignFullRef || fullRefHAlign || 'center';
       fullVAlign = ui.vAlignFull || fullVAlign || 'middle';
       updateFullAlignButtons();
-      if (ui.autoResizeFull) document.getElementById('auto-resize-full').value = ui.autoResizeFull;
-      if (ui.autoResizeLT && document.getElementById('auto-resize-lt')) document.getElementById('auto-resize-lt').value = ui.autoResizeLT;
       if (ui.refPositionFull && document.getElementById('ref-position-full')) document.getElementById('ref-position-full').value = ui.refPositionFull;
       ltStyle = ui.ltStyle || ltStyle;
-      autoAdjustLtHeight = ui.autoAdjustLtHeight !== undefined ? ui.autoAdjustLtHeight : autoAdjustLtHeight;
-      document.getElementById('auto-adjust-lt-height').checked = autoAdjustLtHeight;
       if (ui.showVersion != null) document.getElementById('show-version').checked = ui.showVersion;
       if (ui.shortenBibleVersions != null) {
         document.getElementById('shorten-bible-versions').checked = ui.shortenBibleVersions;
@@ -1066,7 +1062,7 @@
       handleBgTypeChange();
       handleBgImageSourceChange();
       renderLtStylePicker();
-      document.querySelectorAll('#line-picker .seg-btn').forEach(b => b.classList.toggle('active', b.id === 'line-' + linesPerPage));
+      syncLinePickerButtons();
       document.getElementById('ratio-full').classList.toggle('active', activeRatio === 'full');
       document.getElementById('ratio-lt').classList.toggle('active', activeRatio === '16-9');
       document.getElementById('ratio-custom').classList.toggle('active', activeRatio === 'custom');
@@ -3716,7 +3712,7 @@
       function getNarrowSidebarDefaultHeight() {
         const topbar = document.getElementById('app-topbar');
         const footer = document.getElementById('page-nav-bar');
-        const topbarHeight = topbar ? topbar.offsetHeight : 36;
+        const topbarHeight = topbar ? topbar.offsetHeight : 0;
         const footerHeight = footer ? footer.offsetHeight : 36;
         const available = Math.max(100, window.innerHeight - topbarHeight - footerHeight);
         return available;
@@ -4657,7 +4653,7 @@
       renderFontFamilyOptions();
       renderLtStylePicker();
       updateBgModeUi();
-      document.querySelectorAll('#line-picker .seg-btn').forEach(b => b.classList.toggle('active', b.id === 'line-' + linesPerPage));
+      syncLinePickerButtons();
       document.getElementById('ratio-full').classList.toggle('active', activeRatio === 'full');
       document.getElementById('ratio-lt').classList.toggle('active', activeRatio === '16-9');
       document.getElementById('ratio-custom').classList.toggle('active', activeRatio === 'custom');
@@ -4720,9 +4716,10 @@
         switchAppPage(appState.currentAppPage);
       }
 
-      // Sidebar startup state depends on selected layout.
-      if (isSidebarDockedLayoutActive()) setSidebarPopupOpen(true);
-      else setSidebarPopupOpen(false);
+      // The sidebar starts closed unless it was open when the app was last used.
+      let sidebarStartOpen = false;
+      try { sidebarStartOpen = localStorage.getItem('sidebarOpen') === '1'; } catch (e) {}
+      setSidebarPopupOpen(sidebarStartOpen);
 
       if (runInit && !hasInitialized) hasInitialized = true;
     }

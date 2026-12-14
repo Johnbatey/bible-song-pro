@@ -199,14 +199,19 @@
     const rest = completion.slice(common);
     if (!rest) { hideGhost(); return; }
 
-    node.style.display = 'block';
+    // The box centres its single line of text vertically; a block-level copy
+    // would set that line at the top edge and read as a superscript, so the
+    // preview is a flex line centred in the box instead.
+    node.style.display = 'flex';
+    node.style.alignItems = 'center';
     node.style.left = rect.left + 'px';
     node.style.top = rect.top + 'px';
     node.style.width = Math.max(0, Math.min(rect.width, input.clientWidth || rect.width)) + 'px';
     node.style.height = rect.height + 'px';
     node.style.font = style.font || (style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily);
-    node.style.paddingTop = style.paddingTop;
+    node.style.paddingTop = '0';
     node.style.paddingLeft = style.paddingLeft;
+    node.style.paddingRight = style.paddingRight;
     node.style.lineHeight = style.lineHeight;
     node.querySelector('.bsp-book-ghost-typed').textContent = typed;
     node.querySelector('.bsp-book-ghost-rest').textContent = rest;

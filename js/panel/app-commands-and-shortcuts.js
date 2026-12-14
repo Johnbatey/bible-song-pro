@@ -287,11 +287,10 @@
         if (e.key === 'ArrowDown') { e.preventDefault(); navigateSidebar(1); }
         if (e.key === 'ArrowUp') { e.preventDefault(); navigateSidebar(-1); }
         if (e.key === 'Enter') { e.preventDefault(); projectLive(true); }
-        // Number keys 1-6: set lines in main panel
+        // Number keys pick the offered line count (1, 2, 4); A is the picker.
         const num = parseInt(e.key, 10);
-        if (num >= 1 && num <= 6 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          const max = getMaxLinesForCurrentTab(sidebarTab);
-          if (num <= max) {
+        if ([1, 2, 4].includes(num) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (linesAllowedForKind(getCurrentPanelContentKind()).includes(num)) {
             e.preventDefault();
             setLines(num);
           }

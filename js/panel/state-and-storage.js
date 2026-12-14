@@ -42,9 +42,15 @@
       }));
     }
 
-    function idbPut(storeName, value) {
-      if (storeName === STORE_SONGS) queueRelayStatePush({ includeSongs: true });
-      if (storeName === STORE_BIBLES) queueRelayStatePush({ includeBibles: true });
+    /* quiet: the write lands in IndexedDB but the whole library is not pushed
+       to the relay. Highlight strokes use it, because pushing every bible
+       version takes about a second and would stall the frame the mark is drawn
+       on; displays still receive the page text on the live update. */
+    function idbPut(storeName, value, opts = {}) {
+      if (!opts.quiet) {
+        if (storeName === STORE_SONGS) queueRelayStatePush({ includeSongs: true });
+        if (storeName === STORE_BIBLES) queueRelayStatePush({ includeBibles: true });
+      }
       return openDb().then(db => new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
@@ -373,10 +379,10 @@
       };
     }
 
-    function persistBibleVersion(name) {
+    function persistBibleVersion(name, opts = {}) {
       const data = bibles[name] || [];
       const record = buildBibleRecord(name, data);
-      return idbPut(STORE_BIBLES, record);
+      return idbPut(STORE_BIBLES, record, opts);
     }
 
     function schedulePersistAppState() {
@@ -563,8 +569,6 @@
         fontSizeFull: fullSizeEl.value,
         lineHeightFull: document.getElementById('line-height-full')?.value,
         fullTextTransform: document.getElementById('full-text-transform')?.value || fullTextTransform,
-        autoResizeFull: document.getElementById('auto-resize-full')?.value,
-        autoResizeLT: document.getElementById('auto-resize-lt')?.value,
         refPositionFull: document.getElementById('ref-position-full')?.value,
         hAlignFullRef: fullRefHAlign,
         hAlignFull: fullHAlign,
@@ -579,7 +583,6 @@
         hAlignLTBible: ltHAlignBible,
         vAlignLTBible: ltVAlignBible,
         hAlignLTBibleVerse: ltHAlignBibleVerse,
-        autoAdjustLtHeight: document.getElementById('auto-adjust-lt-height')?.checked,
         refBgColor: document.getElementById('ref-bg-color')?.value,
         refBgEnabled: refBgEnabled,
         ltRefFontSize: document.getElementById('ref-font-size-lt-val')?.value,
@@ -662,9 +665,6 @@
       'showVerseNos',
       'shortenBibleVersions',
       'shortenBibleBooks',
-      'autoAdjustLtHeight',
-      'autoResizeFull',
-      'autoResizeLT',
       'refPositionFull',
       'ltWidthPct',
       'ltScalePct',
@@ -728,9 +728,6 @@
         showVerseNos: document.getElementById('show-verse-nos')?.checked,
         shortenBibleVersions: document.getElementById('shorten-bible-versions')?.checked,
         shortenBibleBooks: document.getElementById('shorten-bible-books')?.checked,
-        autoAdjustLtHeight: document.getElementById('auto-adjust-lt-height')?.checked,
-        autoResizeFull: document.getElementById('auto-resize-full')?.value,
-        autoResizeLT: document.getElementById('auto-resize-lt')?.value,
         refPositionFull: document.getElementById('ref-position-full')?.value,
         ltPresetSelection: document.getElementById('lt-preset-select')?.value || 'default',
         ltPresetUpdatesLive: document.getElementById('lt-preset-update-live')?.value !== 'false',
@@ -765,7 +762,6 @@
         bible: {
           ...base,
           ltPresetSelection: 'rounded-card',
-          autoResizeLT: 'shrink',
           lineHeightLT: 1.1,
           padLRLT: 5,
           ltWidthPct: 75,
@@ -773,7 +769,6 @@
           ltOffsetX: 0,
           ltOffsetY: 0,
           ltBorderRadius: 6,
-          autoAdjustLtHeight: true,
           hAlignLTBible: 'center',
           vAlignLTBible: 'middle',
           hAlignLTBibleVerse: 'center',
@@ -839,9 +834,8 @@
       if (next.ltFontBible != null) ltFontBible = Number(next.ltFontBible);
       if (next.ltFontCustom != null) ltFontCustom = Number(next.ltFontCustom);
       if (next.ltRefFontSize != null) ltRefFontSize = Number(next.ltRefFontSize);
-      if (next.linesPerPage != null) linesPerPage = Math.max(1, Math.min(getMaxLinesForCurrentTab(sidebarTab), Number(next.linesPerPage) || 1));
+      if (next.linesPerPage != null) linesPerPage = normalizeLinesPerPage(Number(next.linesPerPage) || 1, sidebarTab === 'bible' ? 'bible' : 'songs');
       if (next.activeRatio) activeRatio = next.activeRatio === '16-9' ? '16-9' : 'full';
-      if (next.autoAdjustLtHeight != null) autoAdjustLtHeight = !!next.autoAdjustLtHeight;
       fullRefHAlign = next.hAlignFullRef || fullRefHAlign;
       fullHAlign = next.hAlignFull || fullHAlign;
       fullVAlign = next.vAlignFull || fullVAlign;
@@ -871,6 +865,46 @@
       if (typeof refreshSettingsTabVisibility === 'function') {
         refreshSettingsTabVisibility(getEffectiveSettingsTargetTab());
       }
+      syncSettingsTargetThumb();
+    }
+
+    // The settings tab control is one pill that slides to the active tab, so the
+    // tracker has to be re-measured whenever the labels or the modal resized.
+    function syncSettingsTargetThumb() {
+      const wrap = document.getElementById('settings-target-switch');
+      if (!wrap) return;
+      const thumb = wrap.querySelector('.settings-tabs-thumb');
+      const active = wrap.querySelector('.seg-btn.active');
+      if (!thumb || !active) return;
+      if (!active.offsetWidth) return;
+      const firstPaint = !wrap.classList.contains('is-thumb-ready');
+      if (firstPaint) thumb.style.transition = 'none';
+      thumb.style.width = `${active.offsetWidth}px`;
+      thumb.style.transform = `translateX(${active.offsetLeft}px)`;
+      if (firstPaint) {
+        void thumb.offsetWidth;
+        thumb.style.transition = '';
+        const markReady = () => wrap.classList.add('is-thumb-ready');
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(markReady);
+        setTimeout(markReady, 60);
+      }
+    }
+
+    function watchSettingsTargetThumb() {
+      const wrap = document.getElementById('settings-target-switch');
+      if (!wrap || wrap.dataset.thumbWatched === '1') return;
+      wrap.dataset.thumbWatched = '1';
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => syncSettingsTargetThumb()).observe(wrap);
+      }
+      window.addEventListener('resize', syncSettingsTargetThumb);
+      syncSettingsTargetThumb();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', watchSettingsTargetThumb, { once: true });
+    } else {
+      setTimeout(watchSettingsTargetThumb, 0);
     }
 
     function refreshMediaSettingsTabVisibility() {
@@ -987,7 +1021,7 @@
       if (next.refColor && document.getElementById('ref-color-hex')) document.getElementById('ref-color-hex').value = String(next.refColor).toUpperCase();
       if (next.refBgColor && document.getElementById('ref-bg-color')) document.getElementById('ref-bg-color').value = next.refBgColor;
       if (next.refBgColor && document.getElementById('ref-bg-color-hex')) document.getElementById('ref-bg-color-hex').value = String(next.refBgColor).toUpperCase();
-      if (next.linesPerPage != null) linesPerPage = Math.max(1, Math.min(getMaxLinesForCurrentTab(targetTab), Number(next.linesPerPage) || 1));
+      if (next.linesPerPage != null) linesPerPage = normalizeLinesPerPage(Number(next.linesPerPage) || 1, targetTab === 'bible' ? 'bible' : 'songs');
       if (next.activeRatio) activeRatio = next.activeRatio === '16-9' ? '16-9' : 'full';
       if (typeof next.ltTextTransform !== 'undefined') updateLtTextTransformValue(next.ltTextTransform, { markUser: true });
       if (typeof next.ltRefTextTransform !== 'undefined') updateReferenceTextTransformValue('lt', next.ltRefTextTransform);
@@ -995,10 +1029,6 @@
       if (next.showVerseNos != null && document.getElementById('show-verse-nos')) document.getElementById('show-verse-nos').checked = !!next.showVerseNos;
       if (next.shortenBibleVersions != null && document.getElementById('shorten-bible-versions')) document.getElementById('shorten-bible-versions').checked = !!next.shortenBibleVersions;
       if (next.shortenBibleBooks != null && document.getElementById('shorten-bible-books')) document.getElementById('shorten-bible-books').checked = !!next.shortenBibleBooks;
-      autoAdjustLtHeight = next.autoAdjustLtHeight != null ? !!next.autoAdjustLtHeight : autoAdjustLtHeight;
-      if (document.getElementById('auto-adjust-lt-height')) document.getElementById('auto-adjust-lt-height').checked = autoAdjustLtHeight;
-      if (next.autoResizeFull && document.getElementById('auto-resize-full')) document.getElementById('auto-resize-full').value = next.autoResizeFull;
-      if (next.autoResizeLT && document.getElementById('auto-resize-lt')) document.getElementById('auto-resize-lt').value = next.autoResizeLT;
       if (next.refPositionFull && document.getElementById('ref-position-full')) document.getElementById('ref-position-full').value = next.refPositionFull;
       if (typeof renderLtPresetOptions === 'function') renderLtPresetOptions(next.ltPresetSelection || 'default', targetTab);
       if (typeof updateLtPresetUpdateLiveState === 'function') {
@@ -1089,7 +1119,7 @@
       if (typeof syncLtPresetSelectionToCurrentValues === 'function') {
         syncLtPresetSelectionToCurrentValues(targetTab);
       }
-      document.querySelectorAll('#line-picker .seg-btn').forEach((b) => b.classList.toggle('active', b.id === 'line-' + linesPerPage));
+      syncLinePickerButtons();
       document.getElementById('ratio-full')?.classList.toggle('active', activeRatio === 'full');
       document.getElementById('ratio-lt')?.classList.toggle('active', activeRatio === '16-9');
       document.getElementById('ratio-custom')?.classList.toggle('active', false);
@@ -1171,7 +1201,6 @@
         ltFontSongs, ltFontBible, ltFontCustom,
         refFontSize: document.getElementById('ref-font-size-val').value,
         refBgColor: document.getElementById('ref-bg-color').value,
-        autoAdjustLtHeight: document.getElementById('auto-adjust-lt-height').checked,
         ltStyle,
         songTransitionType: document.getElementById('song-transition-type').value,
         songTransitionDuration: document.getElementById('song-transition-duration').value,
@@ -1247,8 +1276,6 @@
         hAlignLTBible: ltHAlignBible,
         vAlignLTBible: ltVAlignBible,
         hAlignLTBibleVerse: ltHAlignBibleVerse,
-        autoResizeFull: document.getElementById('auto-resize-full').value,
-        autoResizeLT: document.getElementById('auto-resize-lt')?.value,
         refPositionFull: document.getElementById('ref-position-full')?.value,
         remoteShowEnabled: document.getElementById('remote-show-toggle')?.checked,
         remoteShowUseHostname: document.getElementById('remote-show-use-hostname')?.checked,

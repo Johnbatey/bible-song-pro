@@ -12,18 +12,6 @@
   <link rel="stylesheet" href="css/panel/91-live-scripture-hud.css">
 </head>
 <body>
-  <div id="app-topbar">
-    <div id="app-topbar-title">
-      <svg id="app-topbar-logo" viewBox="0 0 32 32" width="22" height="22" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bible Song Pro Verse Mark">
-        <rect x="4" y="11" width="2.5" height="10" fill="#FFFFFF"/>
-        <rect x="8.5" y="5" width="2.5" height="22" fill="#FFFFFF"/>
-        <rect x="13" y="9.5" width="2.5" height="13" fill="#FFFFFF"/>
-        <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="#FFFFFF"/>
-        <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="#FF5500"/>
-        <rect x="17.5" y="21" width="6.5" height="2.5" fill="#FFFFFF"/>
-      </svg>
-      <span class="settings-footer-plugin">Bible Song<span class="settings-footer-pro">PRO</span></span>
-    </div>
   </div>
   <script>
     function bspIsDesktopMode() {
@@ -298,47 +286,61 @@
 
     <div id="main">
       <div class="header-toolbar">
+        <div class="toolbar-brand" id="app-topbar-title">
+          <svg id="app-topbar-logo" viewBox="0 0 32 32" width="22" height="22" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bible Song Pro Verse Mark">
+            <rect x="4" y="11" width="2.5" height="10" fill="#FFFFFF"/>
+            <rect x="8.5" y="5" width="2.5" height="22" fill="#FFFFFF"/>
+            <rect x="13" y="9.5" width="2.5" height="13" fill="#FFFFFF"/>
+            <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="#FFFFFF"/>
+            <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="#FF5500"/>
+            <rect x="17.5" y="21" width="6.5" height="2.5" fill="#FFFFFF"/>
+          </svg>
+          <span class="settings-footer-plugin">Bible Song<span class="settings-footer-pro">PRO</span></span>
+        </div>
         <button class="add-btn" id="btn-toolbar-add" onclick="handleToolbarAddClick()" title="Add">+</button>
         <div id="media-toolbar-tools">
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.undo()" title="Undo" aria-label="Undo">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/></svg>
           </button>
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.redo()" title="Redo" aria-label="Redo">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 14 20 9l-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h1"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 14 20 9l-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h1"/></svg>
           </button>
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.exportDeck()" title="Save deck" aria-label="Save deck">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
           </button>
           <button class="btn toolbar-icon-btn" type="button" onclick="document.getElementById('media-deck-input').click()" title="Open deck" aria-label="Open deck">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           </button>
           <button class="btn toolbar-icon-btn media-toolbar-danger" type="button" onclick="bspMedia.clearAll()" title="Clear media list" aria-label="Clear media list">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           </button>
           <button class="btn toolbar-icon-btn" id="btn-media-fx" type="button" onclick="bspMedia.toggleFxPopover(event)" title="Transitions" aria-label="Transitions">
-            <span style="font-family:'Georgia',serif;font-style:italic;font-size:16px;font-weight:900;line-height:1">fx</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
           </button>
           <button class="btn toolbar-icon-btn media-toolbar-text-btn" id="btn-media-fit" type="button" onclick="bspMedia.toggleFitPopover(event)" title="Fit and output" aria-label="Fit and output">Fit</button>
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.resetCoverPosition()" title="Reset output fill" aria-label="Reset output fill">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
           </button>
         </div>
-        <div class="toolbar-mode-switch">
-          <button class="t-btn" id="mode-text" onclick="setEditorMode('text')"><span data-i18n="ui_mode_text">Text</span></button>
-          <button class="t-btn active" id="mode-btn" onclick="setEditorMode('btn')"><span data-i18n="ui_mode_buttons">Buttons</span></button>
+        <div class="toolbar-mode-switch" id="toolbar-mode-switch">
+          <span class="t-mode-glow" aria-hidden="true"></span>
+          <span class="t-mode-thumb" aria-hidden="true"></span>
+          <button class="t-btn" id="mode-text" onclick="setEditorMode('text')" title="Text" data-i18n-title="ui_mode_text" aria-label="Text">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="13" y2="17"/></svg>
+          </button>
+          <button class="t-btn active" id="mode-btn" onclick="setEditorMode('btn')" title="Buttons" data-i18n-title="ui_mode_buttons" aria-label="Buttons">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="5.5" rx="2"/><rect x="4" y="13.5" width="16" height="5.5" rx="2"/></svg>
+          </button>
         </div>
-        <button class="btn toolbar-icon-btn" id="btn-import" onclick="triggerImport()" title="Import" data-i18n-title="common_import"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
-        <button class="btn toolbar-icon-btn" id="btn-preset" style="position:relative" onclick="togglePresetPopover()" title="Animation" data-i18n-title="ui_animation"><span style="font-family:'Georgia',serif;font-style:italic;font-size:16px;font-weight:900;line-height:1">fx</span></button>
+        <button class="btn toolbar-icon-btn" id="btn-import" onclick="triggerImport()" title="Import" data-i18n-title="common_import"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:block"><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.35 3.6v10.5"/><path d="M9.3 10.4 12.35 14.2 15.4 10.4"/><path d="M4.2 11a7.95 7.95 0 0 0 15.9 0"/></g></svg></button>
+        <button class="btn toolbar-icon-btn" id="btn-preset" style="position:relative" onclick="togglePresetPopover()" title="Animation" data-i18n-title="ui_animation"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:block"><path d="M2.7 8.2c2-.9 3.7-.4 4.9 1.8 1.1 2 1.9 4.6 2.7 7 .5 1.5 1.1 2 1.8 1.4 1.5-1.3 2.6-4.6 3.4-8.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.6" cy="6.6" r="4.2" fill="currentColor"/></svg></button>
         <div class="annotate-wrap">
-          <button class="btn toolbar-icon-btn" id="btn-annotate" title="Annotate" data-i18n-title="ui_annotate">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block">
-              <path d="M12 20h9"/>
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
-            </svg>
+          <button class="btn toolbar-icon-btn" id="btn-annotate" title="Highlight text" data-i18n-title="ui_annotate">
+            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" style="display:block"><g fill="currentColor" transform="rotate(-40 12 12) translate(12 12) scale(1.07) translate(-12 -12)"><path d="M10.5 0.9h3a2 2 0 0 1 2 2v7.9H8.5V2.9a2 2 0 0 1 2-2Z"/><path d="M8.2 11.8h8.1l-1.6 4.9-7.1 1.05a1.25 1.25 0 0 1-1.4-1.55Z"/><path d="M6.6 19.6l3.7-.75.9 1.7a1.15 1.15 0 0 1-.95 1.7H6.4a1.15 1.15 0 0 1-.95-1.7Z"/></g></svg>
           </button>
           <div class="bible-tool-wrap">
           <button class="btn toolbar-icon-btn" id="btn-bible-tool" title="Dual Bible version" data-i18n-title="ui_dual_bible_versions" onclick="toggleBibleToolPanel(event)">
-              <svg width="18" height="18" viewBox="2 1 17 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block">
+              <svg width="18" height="18" viewBox="2 1 17 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block">
                 <path d="M4 3h12a2 2 0 0 1 2 2v14l-7-3-7 3V5a2 2 0 0 1 2-2z"/>
                 <path d="M8 6h8M12 10v10" stroke-linecap="round"/>
                 <path d="M9 12h6"/>
@@ -395,13 +397,13 @@
         <div class="ai-tool-group">
         <button class="btn toolbar-icon-btn ai-stopped" id="btn-ai-summon" onclick="bspSummonAi()" title="AI Helper stopped (click to start)" aria-label="Start AI Helper">
           <span class="ai-helper-indicator" aria-hidden="true"></span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="M5.6 5.6l2.1 2.1"/><path d="M16.3 16.3l2.1 2.1"/><path d="M5.6 18.4l2.1-2.1"/><path d="M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="M5.6 5.6l2.1 2.1"/><path d="M16.3 16.3l2.1 2.1"/><path d="M5.6 18.4l2.1-2.1"/><path d="M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         <button class="btn toolbar-icon-btn" id="btn-ai-panel" title="Live Scripture HUD" onclick="bspToggleLiveScriptureHud()">
-          <span class="ai-toolbar-label" aria-hidden="true">AI</span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block"><g transform="translate(12.25 11.3) scale(1.15) translate(-12.25 -11.3)"><path d="M10 6.4c.55 3.9 2.4 5.75 6.3 6.3-3.9.55-5.75 2.4-6.3 6.3-.55-3.9-2.4-5.75-6.3-6.3 3.9-.55 5.75-2.4 6.3-6.3Z"/><path d="M18 3.6c.25 1.7 1.1 2.55 2.8 2.8-1.7.25-2.55 1.1-2.8 2.8-.25-1.7-1.1-2.55-2.8-2.8 1.7-.25 2.55-1.1 2.8-2.8Z"/></g></svg>
         </button>
         <button class="btn toolbar-icon-btn" id="btn-ai-control" title="Live Scripture settings (engine, model, mic)" aria-label="Live Scripture settings" onclick="bspToggleAiControlPanel(event)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         </div>
         <div class="workspace-font-size-control" id="workspace-font-size-control" title="Verse font size" aria-label="Verse font size">
@@ -409,7 +411,6 @@
           <button class="workspace-font-size-value" id="workspace-font-size-value" type="button" onclick="stepWorkspaceFontSize(1)" title="Click to increase verse font size">50pt</button>
           <button class="workspace-font-size-step" type="button" onclick="stepWorkspaceFontSize(1)" aria-label="Increase verse font size">+</button>
         </div>
-        <button class="btn toolbar-icon-btn" id="btn-settings" onclick="openModal('settingsModal')" title="Settings" data-i18n-title="common_settings"><svg width="16" height="16" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
       <div id="preset-popover" class="preset-popover">
         <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:8px">
@@ -614,13 +615,11 @@
         <div class="main-panel-stacks" style="display:flex;justify-content:space-between;align-items:flex-start;border-top:1px solid var(--border);padding-top:16px;flex-wrap:wrap;gap:6px">
           <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1 1 68px;min-width:0">
             <span style="font-size:11px;color:var(--text-secondary)"><span data-i18n="common_lines">Lines</span></span>
-          <div class="segmented-picker" id="line-picker" style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:100%;min-width:0">
+          <div class="segmented-picker" id="line-picker" style="display:grid;grid-template-columns:repeat(2,1fr);gap:2px;width:100%;min-width:0">
+            <button class="seg-btn" id="line-all" onclick="setLines('all')" title="All lines in this section">A</button>
             <button class="seg-btn" id="line-1" onclick="setLines(1)">1</button>
             <button class="seg-btn active" id="line-2" onclick="setLines(2)">2</button>
-            <button class="seg-btn" id="line-3" onclick="setLines(3)">3</button>
             <button class="seg-btn" id="line-4" onclick="setLines(4)">4</button>
-            <button class="seg-btn" id="line-5" onclick="setLines(5)">5</button>
-            <button class="seg-btn" id="line-6" onclick="setLines(6)">6</button>
           </div>
           </div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1 1 60px;min-width:0">
@@ -673,6 +672,44 @@
     <aside id="program-display-panel" style="display:none;" aria-hidden="true">
       <div class="program-display-header">
         <span class="program-display-title" data-i18n="ui_program_display">Program Display</span>
+        <button type="button" id="btn-highlight-text" class="hl-toggle" aria-pressed="false" title="Highlight text">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l-6 6v3h3l6-6"/>
+            <path d="M13 3l8 8-6.5 6.5-8-8z"/>
+          </svg>
+          <span>Highlight text</span>
+        </button>
+      </div>
+      <div id="highlight-bar" class="hl-bar" hidden>
+        <button type="button" id="hl-undo" class="hl-icon-btn" title="Undo last highlight" aria-label="Undo last highlight">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        </button>
+        <button type="button" id="hl-close" class="hl-icon-btn" title="Clear highlights on this verse" aria-label="Clear highlights on this verse">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
+        </button>
+        <span class="hl-divider" aria-hidden="true"></span>
+        <span class="hl-tools" role="group" aria-label="Highlight style">
+          <button type="button" class="hl-tool active" data-hl-tool="hl" title="Highlighter" aria-label="Highlighter" aria-pressed="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l-5 5v3h3l5-5"/><path d="M12 3l6 6-6 6-6-6z" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button type="button" class="hl-tool" data-hl-tool="ul" title="Underline" aria-label="Underline" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v7a5 5 0 0 0 10 0V4"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
+          </button>
+          <button type="button" class="hl-tool" data-hl-tool="box" title="Box" aria-label="Box" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2"/></svg>
+          </button>
+        </span>
+        <span class="hl-swatches" role="group" aria-label="Highlight colour">
+          <button type="button" class="hl-swatch" data-slot="0" draggable="true" title="Yellow" aria-label="Yellow"></button>
+          <button type="button" class="hl-swatch" data-slot="1" draggable="true" title="Teal" aria-label="Teal"></button>
+          <button type="button" class="hl-swatch" data-slot="2" draggable="true" title="Green" aria-label="Green"></button>
+          <button type="button" class="hl-swatch active" data-slot="3" draggable="true" title="Orange" aria-label="Orange"></button>
+          <button type="button" class="hl-swatch" data-slot="4" draggable="true" title="Pink" aria-label="Pink"></button>
+          <button type="button" class="hl-swatch hl-swatch-custom is-empty" id="hl-custom" data-slot="custom" draggable="true" title="Custom colour — pick one, or drop a colour here" aria-label="Custom colour">
+            <input type="color" id="hl-custom-input" value="#FF9F43" aria-label="Custom highlight colour">
+          </button>
+        </span>
+        <span id="hl-bar-hint" class="hl-bar-hint" hidden>Tap or drag to highlight</span>
       </div>
       <div id="program-scale-controls">
         <div class="program-scale-left">
@@ -698,6 +735,7 @@
           <span>Output</span>
         </button>
       </div>
+      <div id="hl-stage-hint" class="hl-stage-hint" hidden>Tap or drag to highlight</div>
       <div id="program-display-stage">
         <div id="program-display-shell" data-aspect="16:9">
           <div id="source-compositor"></div>
@@ -1186,6 +1224,9 @@
       <button class="page-nav-btn" data-side-tab="schedule" onclick="switchBottomNavSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</button>
       <button class="page-nav-btn" data-side-tab="media" onclick="switchBottomNavSidebarTab('media')">Media</button>
     </div>
+    <div class="page-nav-tool-right">
+      <button class="page-nav-btn page-nav-settings-btn" id="btn-settings" onclick="openModal('settingsModal')" title="Settings" data-i18n-title="common_settings" aria-label="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="display:block"><path fill="currentColor" fill-rule="evenodd" d="M22.16,7.79 22.82,10 22.67,10.36 22.22,10.74 21.61,11.12 20.98,11.45 20.5,11.74 20.3,12 20.3,12 20.12,13.73 20.26,14.02 20.67,14.41 21.22,14.86 21.74,15.35 22.1,15.83 22.16,16.21 22.16,16.21 21.07,18.23 20.71,18.39 20.12,18.34 19.42,18.17 18.74,17.96 18.19,17.82 17.87,17.87 17.87,17.87 16.52,18.96 16.41,19.27 16.43,19.83 16.49,20.54 16.52,21.26 16.44,21.85 16.21,22.16 16.21,22.16 14,22.82 13.64,22.67 13.26,22.22 12.88,21.61 12.55,20.98 12.26,20.5 12,20.3 12,20.3 10.27,20.12 9.98,20.26 9.59,20.67 9.14,21.22 8.65,21.74 8.17,22.1 7.79,22.16 7.79,22.16 5.77,21.07 5.61,20.71 5.66,20.12 5.83,19.42 6.04,18.74 6.18,18.19 6.13,17.87 6.13,17.87 5.04,16.52 4.73,16.41 4.17,16.43 3.46,16.49 2.74,16.52 2.15,16.44 1.84,16.21 1.84,16.21 1.18,14 1.33,13.64 1.78,13.26 2.39,12.88 3.02,12.55 3.5,12.26 3.7,12 3.7,12 3.88,10.27 3.74,9.98 3.33,9.59 2.78,9.14 2.26,8.65 1.9,8.17 1.84,7.79 1.84,7.79 2.93,5.77 3.29,5.61 3.88,5.66 4.58,5.83 5.26,6.04 5.81,6.18 6.13,6.13 6.13,6.13 7.48,5.04 7.59,4.73 7.57,4.17 7.51,3.46 7.48,2.74 7.56,2.15 7.79,1.84 7.79,1.84 10,1.18 10.36,1.33 10.74,1.78 11.12,2.39 11.45,3.02 11.74,3.5 12,3.7 12,3.7 13.73,3.88 14.02,3.74 14.41,3.33 14.86,2.78 15.35,2.26 15.83,1.9 16.21,1.84 16.21,1.84 18.23,2.93 18.39,3.29 18.34,3.88 18.17,4.58 17.96,5.26 17.82,5.81 17.87,6.13 17.87,6.13 18.96,7.48 19.27,7.59 19.83,7.57 20.54,7.51 21.26,7.48 21.85,7.56 22.16,7.79ZM15.4,12a3.4,3.4 0 1,0 -6.8,0a3.4,3.4 0 1,0 6.8,0Z"/></svg></button>
+    </div>
   </div>
   <div id="footer-bible-version-popover" aria-hidden="true"></div>
 
@@ -1220,14 +1261,13 @@
       <!-- Title bar -->
       <div class="settings-modal-title" style="display:flex;align-items:center;gap:10px;flex-shrink:0">
         <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span data-i18n="settings_display_settings">General Settings</span>
-        <div class="segmented-picker" id="settings-target-switch" style="margin-left:10px;max-width:320px">
-           <button class="seg-btn active" id="settings-target-bible" type="button" onclick="handleSettingsTargetChange('bible')">Bible</button>
+        <div class="segmented-picker" id="settings-target-switch">
+          <span class="settings-tabs-thumb" aria-hidden="true"></span>
+          <button class="seg-btn active" id="settings-target-bible" type="button" onclick="handleSettingsTargetChange('bible')">Bible</button>
           <button class="seg-btn" id="settings-target-songs" type="button" onclick="handleSettingsTargetChange('songs')">Songs</button>
           <button class="seg-btn" id="settings-target-schedule" type="button" onclick="handleSettingsTargetChange('schedule')">Setlist</button>
           <button class="seg-btn" id="settings-target-media" type="button" onclick="handleSettingsTargetChange('media')">Media</button>
         </div>
-        <span style="flex:1"></span>
         <button class="btn settings-close-btn" onclick="closeModal('settingsModal')">✕</button>
       </div>
       <!-- Two-pane body -->
@@ -1307,7 +1347,7 @@
                   <label class="settings-label" data-i18n="settings_reference_font_size">Ref. Font Size (pt)</label>
                   <div class="numeric-stepper-wrap">
                     <div class="numeric-stepper-input-wrap">
-                      <input type="number" id="ref-font-size-val" class="numeric-stepper-input" min="10" max="200" step="1" value="32" oninput="onAnyControlChange()">
+                      <input type="number" id="ref-font-size-val" class="numeric-stepper-input" step="1" value="32" oninput="onAnyControlChange()">
                       <span class="numeric-stepper-unit">pt</span>
                     </div>
                     <div class="numeric-stepper-buttons">
@@ -1331,7 +1371,7 @@
                 </div>
               </div>
             </div>
-            <div class="settings-row keep-two-cols" style="margin-top:12px">
+            <div class="settings-row keep-two-cols">
               <div class="settings-field" style="flex:1" id="full-song-transform-field">
                 <label class="settings-label" data-i18n="settings_song_text_transform">Song Text Transform</label>
                 <select id="full-text-transform" class="settings-select" onchange="handleFullTextTransformChange()">
@@ -1350,16 +1390,8 @@
                   <option value="capitalize" data-i18n="common_capitalize">Capitalize</option>
                 </select>
               </div>
-              <div class="settings-field" style="flex:1">
-                <label class="settings-label" data-i18n="settings_auto_resize">Auto-Resize</label>
-                <select id="auto-resize-full" class="settings-select" onchange="onAnyControlChange()">
-                  <option value="none" data-i18n="settings_auto_resize_none">None</option>
-                  <option value="shrink" selected data-i18n="settings_auto_resize_shrink">Shrink to fit</option>
-                  <option value="grow" data-i18n="settings_auto_resize_grow">Grow to fit</option>
-                </select>
-              </div>
             </div>
-            <div class="settings-row compact-three" style="margin-top:12px">
+            <div class="settings-row compact-three">
               <div class="settings-field" style="flex:1" id="full-ref-align-field">
                 <label class="settings-label" data-i18n="settings_reference_horizontal_align">Ref. X Align</label>
                 <div class="segmented-picker" id="full-ref-h-align-picker">
@@ -1409,21 +1441,21 @@
                 </div>
               </div>
             </div>
-            <div class="slider-container" style="margin-top:12px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label" data-i18n="settings_line_spacing">Line Spacing</label>
                 <span class="slider-value" id="line-height-full-value">1.1</span>
               </div>
               <input type="range" id="line-height-full" min="0.8" max="2.2" step="0.05" value="1.1" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
             </div>
-            <div class="slider-container" style="margin-top:12px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label">Padding LR</label>
                 <span class="slider-value" id="pad-lr-full-value">5%</span>
               </div>
               <input type="range" id="pad-lr-full" min="0" max="20" step="1" value="5" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
             </div>
-            <div class="settings-row" style="margin-top:12px">
+            <div class="settings-row">
               <div class="settings-field" style="flex:1" id="full-ref-position-field">
                 <label class="settings-label" data-i18n="settings_reference_position">Ref. Position</label>
                 <select id="ref-position-full" class="settings-select" onchange="onAnyControlChange()">
@@ -1445,7 +1477,7 @@
               <label class="settings-label" data-i18n="settings_reference_font_size">Ref. Font Size (pt)</label>
               <div class="numeric-stepper-wrap">
                 <div class="numeric-stepper-input-wrap">
-                  <input type="number" id="ref-font-size-lt-val" value="30" class="numeric-stepper-input" min="10" max="200" step="1" oninput="handleLtReferenceFontInput()">
+                  <input type="number" id="ref-font-size-lt-val" value="30" class="numeric-stepper-input" step="1" oninput="handleLtReferenceFontInput()">
                   <span class="numeric-stepper-unit">pt</span>
                 </div>
                 <div class="numeric-stepper-buttons">
@@ -1469,7 +1501,7 @@
             </div>
           </div>
         </div>
-          <div class="settings-row keep-two-cols" style="margin-top:12px">
+          <div class="settings-row keep-two-cols">
             <div class="settings-field" style="flex:1" id="lt-song-transform-field">
               <label class="settings-label" data-i18n="settings_song_text_transform">Song Text Transform</label>
               <select id="lt-text-transform" class="settings-select" onchange="handleLtTextTransformChange()">
@@ -1488,16 +1520,8 @@
                 <option value="capitalize" data-i18n="common_capitalize">Capitalize</option>
               </select>
             </div>
-            <div class="settings-field" style="flex:1">
-              <label class="settings-label" data-i18n="settings_auto_resize">Auto-Resize</label>
-              <select id="auto-resize-lt" class="settings-select" onchange="onAnyControlChange()">
-                <option value="none" data-i18n="settings_auto_resize_none">None</option>
-                <option value="shrink" selected data-i18n="settings_auto_resize_shrink">Shrink to fit</option>
-                <option value="grow" data-i18n="settings_auto_resize_grow">Grow to fit</option>
-              </select>
-            </div>
           </div>
-          <div class="settings-row compact-three" style="margin-top:12px">
+          <div class="settings-row compact-three">
             <div class="settings-field" style="flex:1">
               <label class="settings-label" id="lt-primary-align-label" data-i18n="settings_reference_horizontal_align">Ref. X Align</label>
               <div class="segmented-picker" id="lt-h-align-picker">
@@ -1547,42 +1571,42 @@
               </div>
             </div>
           </div>
-        <div class="slider-container" style="margin-top:12px">
+        <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label" data-i18n="settings_line_spacing">Line Spacing</label>
             <span class="slider-value" id="line-height-lt-value">1.1</span>
           </div>
           <input type="range" id="line-height-lt" min="0.8" max="2.2" step="0.05" value="1.1" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
         </div>
-        <div class="slider-container" style="margin-top:12px">
+        <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">Padding LR</label>
             <span class="slider-value" id="pad-lr-lt-value">5%</span>
           </div>
           <input type="range" id="pad-lr-lt" min="0" max="20" step="1" value="5" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
         </div>
-        <div class="slider-container" style="margin-top:12px">
+        <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">LT Width</label>
             <span class="slider-value" id="lt-width-pct-value">78%</span>
           </div>
           <input type="range" id="lt-width-pct" min="50" max="100" step="1" value="78" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
         </div>
-        <div class="slider-container" style="margin-top:12px">
+        <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">Scale</label>
             <span class="slider-value" id="lt-scale-pct-value">100%</span>
           </div>
           <input type="range" id="lt-scale-pct" min="0" max="100" step="1" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
         </div>
-        <div class="slider-container" style="margin-top:12px">
+        <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">LT Border Radius</label>
             <span class="slider-value" id="lt-border-radius-value">0px</span>
           </div>
           <input type="range" id="lt-border-radius" min="0" max="120" step="1" value="0" class="settings-slider" oninput="updateSliderValue(this,'px');onAnyControlChange()">
         </div>
-        <div class="settings-field" style="margin-top:12px">
+        <div class="settings-field">
           <label class="settings-label">Position</label>
           <div class="position-offset-group">
             <div class="position-offset-row">
@@ -1621,7 +1645,7 @@
             </div>
           </div>
         </div>
-          <div class="settings-row" style="margin-top:12px">
+          <div class="settings-row">
             <div class="settings-field" style="flex:1">
               <label class="settings-label">LT Anchor</label>
               <div class="segmented-picker" id="lt-anchor-picker">
@@ -1635,7 +1659,7 @@
             </div>
             <div class="settings-field"></div>
           </div>
-          <div class="settings-row" style="margin-top:12px">
+          <div class="settings-row">
             <div class="settings-field" style="flex:1;min-width:0">
               <div style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(260px,0.9fr);column-gap:20px;row-gap:12px;align-items:end">
                 <div style="min-width:0">
@@ -1662,11 +1686,7 @@
             </div>
           </div>
           
-            <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:center;">
-              <label class="mini-toggle">
-                <input type="checkbox" id="auto-adjust-lt-height" checked onchange="onAnyControlChange()">
-                <span data-i18n="settings_auto_adjust_height">Auto Adjust Height</span>
-              </label>
+            <div style="display:flex;justify-content:flex-end;align-items:center">
               <button class="btn btn-small" onclick="resetLTPosition()" style="background:var(--warning);color:#111;padding:8px 16px;font-size:11px;font-weight:700;text-shadow:none" data-i18n="settings_reset_position">Reset Position</button>
             </div>
           </div>
@@ -1679,7 +1699,7 @@
               <label class="settings-label" data-i18n="settings_custom_font_size_pt">Custom Font Size (pt)</label>
               <div class="numeric-stepper-wrap">
                 <div class="numeric-stepper-input-wrap">
-                  <input type="number" id="font-size-custom-val" value="38" class="numeric-stepper-input" min="10" max="200" step="1" oninput="handleCustomFontInput()">
+                  <input type="number" id="font-size-custom-val" value="38" class="numeric-stepper-input" step="1" oninput="handleCustomFontInput()">
                   <span class="numeric-stepper-unit">pt</span>
                 </div>
                 <div class="numeric-stepper-buttons">
@@ -1691,7 +1711,7 @@
             <div class="settings-field">
               <label class="settings-label" data-i18n="settings_custom_lt_style_picker">Custom / LT Style Picker</label>
               <div class="lt-style-picker" id="lt-style-container"></div>
-              <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap">
+              <div style="display:flex;gap:12px;flex-wrap:wrap">
                 <button class="btn" style="flex:1;background:var(--bg-dark)" onclick="const inp = document.getElementById('import-style-file'); inp.value = ''; inp.click();">📥 <span data-i18n="common_import">Import</span></button>
                 <button class="btn" style="flex:1;background:var(--bg-dark)" onclick="exportCurrentStyle()">📤 <span data-i18n="common_export">Export</span></button>
                 <button class="btn" style="flex:1;background:linear-gradient(135deg, var(--accent-dark), var(--accent))" onclick="openCurrentStyleEditor()">🎛 <span data-i18n="settings_style_editor">Style Editor</span></button>
@@ -1756,8 +1776,8 @@
               <label class="settings-label" data-i18n="settings_upload_custom_font">Upload Custom Font (.ttf, .otf)</label>
               <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('custom-font-upload').click()">📁 <span data-i18n="settings_choose_font_file">Choose Font File</span></button>
               <input type="file" id="custom-font-upload" hidden accept=".ttf,.otf" multiple onchange="handleFontUpload(this)">
-              <div id="font-upload-hint" style="font-size:11px;color:var(--text-secondary);margin-top:10px;text-align:center">No custom font loaded</div>
-              <div id="custom-font-list" style="margin-top:10px;border:1px dashed var(--border);border-radius:8px;padding:10px;max-height:140px;overflow:auto"></div>
+              <div id="font-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No custom font loaded</div>
+              <div id="custom-font-list" style="border:1px dashed var(--border);border-radius:8px;padding:10px;max-height:140px;overflow:auto"></div>
             </div>
             
             <div class="settings-row">
@@ -1776,7 +1796,7 @@
                 </div>
               </div>
             </div>
-            <div class="settings-row" style="margin-top:12px">
+            <div class="settings-row">
               <div class="settings-field" id="ref-shadow-field">
                 <label class="settings-label" data-i18n="settings_reference_shadow">Ref. Shadow</label>
                 <div class="segmented-picker" id="ref-shadow-toggle">
@@ -1818,15 +1838,15 @@
                 </select>
               </div>
               
-              <div id="bg-url-row" style="display:block;margin-top:16px">
+              <div id="bg-url-row" style="display:block">
                 <div class="url-input-row">
                   <input type="text" id="bg-image-url" placeholder="Paste image URL..." data-i18n-placeholder="settings_paste_image_url" class="settings-input" oninput="onAnyControlChange()">
                   <button type="button" class="url-clear-btn" onclick="clearBgUrl('bg-image-url')" data-i18n-title="common_clear">x</button>
                 </div>
               </div>
               
-              <div id="bg-upload-row" style="display:none;margin-top:16px">
-                <button class="btn" style="width:100%;background:var(--bg-dark);margin-bottom:12px" onclick="document.getElementById('bg-image-upload').click()">📁 <span data-i18n="settings_upload_image">Upload Image</span></button>
+              <div id="bg-upload-row" style="display:none">
+                <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-image-upload').click()">📁 <span data-i18n="settings_upload_image">Upload Image</span></button>
                 <input type="file" id="bg-image-upload" hidden accept="image/*" onchange="handleBgUpload(this)">
                 <div id="bg-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No image selected</div>
               </div>
@@ -1841,27 +1861,27 @@
                 </select>
               </div>
 
-              <div id="bg-video-url-row" style="display:block;margin-top:16px">
+              <div id="bg-video-url-row" style="display:block">
                 <div class="url-input-row">
                   <input type="text" id="bg-video-url" placeholder="Paste video URL..." data-i18n-placeholder="settings_paste_video_url" class="settings-input" oninput="onAnyControlChange()">
                   <button type="button" class="url-clear-btn" onclick="clearBgUrl('bg-video-url')" data-i18n-title="common_clear">x</button>
                 </div>
               </div>
 
-              <div id="bg-video-upload-row" style="display:none;margin-top:16px">
-                <button class="btn" style="width:100%;background:var(--bg-dark);margin-bottom:12px" onclick="document.getElementById('bg-video-upload').click()">📁 <span data-i18n="settings_upload_video">Upload Video</span></button>
+              <div id="bg-video-upload-row" style="display:none">
+                <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-video-upload').click()">📁 <span data-i18n="settings_upload_video">Upload Video</span></button>
                 <input type="file" id="bg-video-upload" hidden accept="video/*,.mp4,.mpeg,.mpg,.mov,.m4v,.avi,.webm,.ogv,.mkv,.gif" onchange="handleBgVideoUpload(this)">
                 <div id="bg-video-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No video selected</div>
               </div>
 
-              <div style="margin-top:16px">
+              <div >
                 <label class="mini-toggle" style="width:100%;justify-content:space-between">
                   <span data-i18n="settings_video_loop">Loop Video</span>
                   <input type="checkbox" id="bg-video-loop" checked onchange="onAnyControlChange()">
                 </label>
               </div>
 
-              <div class="slider-container" style="margin-top:16px">
+              <div class="slider-container">
                 <div class="slider-header">
                   <label class="settings-label" data-i18n="settings_video_speed">Playback Speed</label>
                   <span class="slider-value" id="bg-video-speed-value">1x</span>
@@ -1871,7 +1891,7 @@
 
             </div>
 
-            <div id="bg-media-effects" style="display:none;margin-top:24px">
+            <div id="bg-media-effects" style="display:none">
               <div class="slider-container">
                 <div class="slider-header">
                   <label class="settings-label" data-i18n="settings_blur">Blur</label>
@@ -1879,7 +1899,7 @@
                 </div>
                 <input type="range" id="bg-blur" min="0" max="40" value="0" class="settings-slider" oninput="updateSliderValue(this,'px');onAnyControlChange()">
               </div>
-              <div class="settings-field" style="margin-top:12px">
+              <div class="settings-field">
                 <label class="settings-label" data-i18n="settings_edge_fix">Edge Fix</label>
                 <select id="bg-edge-fix" class="settings-select" onchange="onAnyControlChange()">
                   <option value="off" data-i18n="common_off">Off</option>
@@ -1888,7 +1908,7 @@
               </div>
             </div>
             
-            <div class="slider-container" style="margin-top:12px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label">FS Opacity</label>
                 <span class="slider-value" id="bg-opacity-full-value">100%</span>
@@ -1896,7 +1916,7 @@
               <input type="range" id="bg-opacity-full" min="0" max="100" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
             </div>
 
-            <div class="slider-container" style="margin-top:12px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label">LT Opacity</label>
                 <span class="slider-value" id="bg-opacity-lt-value">100%</span>
@@ -1904,7 +1924,7 @@
               <input type="range" id="bg-opacity-lt" min="0" max="100" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
             </div>
 
-            <div class="slider-container" style="margin-top:12px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label" data-i18n="settings_y_alignment">Y-Alignment</label>
                 <span class="slider-value" id="bg-y-value">0</span>
@@ -1912,14 +1932,14 @@
               <input type="range" id="bg-y" min="-50" max="50" value="0" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
             </div>
 
-            <div class="slider-container" style="margin-top:12px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label" data-i18n="settings_gradient_angle">GB(Gradient) Angle</label>
                 <span class="slider-value" id="bg-gradient-angle-value">135°</span>
               </div>
               <input type="range" id="bg-gradient-angle" min="0" max="360" value="135" class="settings-slider" oninput="updateSliderValue(this,'°');onAnyControlChange()">
             </div>
-            <div class="settings-row" id="ref-bg-toggle-row" style="margin-top:12px">
+            <div class="settings-row" id="ref-bg-toggle-row">
               <div class="settings-field">
                 <label class="settings-label" data-i18n="settings_reference_background">Ref. Background</label>
                 <div class="segmented-picker" id="ref-bg-toggle">
@@ -1929,7 +1949,7 @@
               </div>
               <div class="settings-field"></div>
             </div>
-            <div class="settings-row" id="ref-bg-color-row" style="margin-top:12px">
+            <div class="settings-row" id="ref-bg-color-row">
               <div class="settings-field">
                 <label class="settings-label" data-i18n="settings_reference_bg_color">Ref. background colour</label>
                 <div class="color-row">
@@ -2009,7 +2029,7 @@
                 </div>
                 <details id="song-translation-advanced" style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:rgba(255,255,255,0.01)">
                   <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text)">Advanced</summary>
-                  <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+                  <div style="display:flex;flex-direction:column;gap:10px">
                     <div id="song-translation-free-fields" style="display:flex;flex-direction:column;gap:10px">
                       <div class="settings-field" style="margin-bottom:0">
                         <label class="settings-label">Free Translation URL</label>
@@ -2080,19 +2100,19 @@
               <span>Auto-Go Live on Select</span>
               <input type="checkbox" id="setlist-auto-go-live" onchange="onAnyControlChange()">
             </label>
-            <div style="font-size:11px;color:var(--text-secondary);margin-top:8px">
+            <div style="font-size:11px;color:var(--text-secondary)">
               Single-clicking a setlist item can take it live immediately instead of only loading it into preview.
             </div>
 
-            <label class="mini-toggle" style="width:100%;justify-content:space-between;margin-top:20px">
+            <label class="mini-toggle" style="width:100%;justify-content:space-between">
               <span>Advance Preview After Go Live</span>
               <input type="checkbox" id="setlist-advance-preview" checked onchange="onAnyControlChange()">
             </label>
-            <div style="font-size:11px;color:var(--text-secondary);margin-top:8px">
+            <div style="font-size:11px;color:var(--text-secondary)">
               After a setlist item goes live, preview jumps to the next item so the next cue is ready.
             </div>
 
-            <div style="margin-top:20px;padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.03);font-size:11px;color:var(--text-secondary);line-height:1.45">
+            <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.03);font-size:11px;color:var(--text-secondary);line-height:1.45">
               Setlist uses the source item’s presentation style. Bible entries still use Bible settings, and song entries still use Song settings. These controls only change setlist workflow behavior.
             </div>
           </div>
@@ -2121,7 +2141,7 @@
               </div>
             </div>
 
-            <div class="settings-row" style="margin-top:16px">
+            <div class="settings-row">
               <div class="settings-field" style="flex:1;min-width:180px">
                 <label class="settings-label" for="media-set-easing">Default Easing</label>
                 <select id="media-set-easing" class="settings-select" onchange="bspMedia.onSettingsChange()">
@@ -2137,7 +2157,7 @@
               </div>
             </div>
 
-            <div class="slider-container" style="margin-top:16px">
+            <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label" for="media-set-volume">Default Output Volume</label>
                 <span class="slider-value" id="media-set-volume-value">80%</span>
@@ -2145,23 +2165,23 @@
               <input type="range" id="media-set-volume" class="settings-slider" min="0" max="1" step="0.05" value="0.8" oninput="bspMedia.onSettingsChange()">
             </div>
 
-            <label class="mini-toggle" style="width:100%;justify-content:space-between;margin-top:20px">
+            <label class="mini-toggle" style="width:100%;justify-content:space-between">
               <span>Loop Media By Default</span>
               <input type="checkbox" id="media-set-loop" onchange="bspMedia.onSettingsChange()">
             </label>
-            <div style="font-size:11px;color:var(--text-secondary);margin-top:8px">
+            <div style="font-size:11px;color:var(--text-secondary)">
               New media plays on repeat until you turn looping off from the preview transport controls.
             </div>
 
-            <label class="mini-toggle" style="width:100%;justify-content:space-between;margin-top:20px">
+            <label class="mini-toggle" style="width:100%;justify-content:space-between">
               <span>Restore Last Media Deck</span>
               <input type="checkbox" id="media-set-restore-session" checked onchange="bspMedia.onSettingsChange()">
             </label>
-            <div style="font-size:11px;color:var(--text-secondary);margin-top:8px">
+            <div style="font-size:11px;color:var(--text-secondary)">
               Reopen the media list from your last session when Bible Song Pro starts. Turn this off to always begin with an empty media workspace.
             </div>
 
-            <div style="margin-top:20px;padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.03);font-size:11px;color:var(--text-secondary);line-height:1.45">
+            <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.03);font-size:11px;color:var(--text-secondary);line-height:1.45">
               These defaults apply to the Media workspace only. They seed the toolbar FX and Fit popovers each time Bible Song Pro starts, and leave Bible, Song, and Setlist typography untouched.
             </div>
           </div>
@@ -2170,25 +2190,25 @@
         <div class="sm-tab-panel" data-sm-panel="presets">
           <div class="sm-panel-title" data-i18n="settings_presets">Plugin Settings</div>
           <div class="settings-category-content">
-            <div class="settings-field" style="margin-bottom:12px">
+            <div class="settings-field">
               <label class="settings-label" data-i18n="settings_language">Language</label>
               <select id="language-select" class="settings-select" onchange="handleLanguageChange()"></select>
             </div>
-            <div class="settings-field" style="margin-bottom:12px">
+            <div class="settings-field">
               <label class="settings-label" data-i18n="settings_layout">Layout</label>
               <select id="sidebar-layout-select" class="settings-select" onchange="handleSidebarLayoutChange()">
                 <option value="layout1" data-i18n="settings_layout_1">Layout 1</option>
                 <option value="layout2" data-i18n="settings_layout_2">Layout 2</option>
               </select>
             </div>
-            <div class="settings-field" style="margin-bottom:12px">
+            <div class="settings-field">
               <label class="settings-label">Workspace Layout</label>
               <select id="workspace-layout-mode-select" class="settings-select" onchange="handleWorkspaceLayoutModeChange()">
                 <option value="classic">Classic</option>
                 <option value="focused" selected>Focused</option>
               </select>
             </div>
-            <div class="settings-field" style="margin-bottom:12px">
+            <div class="settings-field">
               <label class="settings-label">Host Mode</label>
               <select id="host-mode-select" class="settings-select">
                 <option value="obs">OBS</option>
@@ -2266,20 +2286,20 @@
                 </label>
               </div>
             </div>
-            <div class="settings-field" style="margin-bottom:12px">
+            <div class="settings-field">
               <button class="btn" style="width:100%;" onclick="promptSavePreset()">💾 <span data-i18n="settings_save_preset">Save Current as Preset</span></button>
             </div>
             <div id="preset-list" style="border:1px solid var(--border);border-radius:10px;max-height:260px;overflow:auto;background:rgba(255,255,255,0.02);padding:6px"></div>
-            <div class="settings-field" style="margin-top:16px">
+            <div class="settings-field">
               <label class="settings-label" data-i18n="settings_backup_restore">Backup / Restore</label>
               <div style="display:flex;flex-direction:column;gap:8px">
                 <button class="btn" style="width:100%;" onclick="exportBackup()">📦 <span data-i18n="settings_backup_export">Export Backup</span></button>
                 <button class="btn" style="width:100%;" onclick="triggerBackupImport()">⬆️ <span data-i18n="settings_backup_import">Import Backup</span></button>
               </div>
             </div>
-            <div class="settings-field" style="margin-top:16px">
+            <div class="settings-field">
               <label class="settings-label" data-i18n="settings_reset_plugin">Reset Plugin</label>
-              <div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px" data-i18n="settings_reset_plugin_note">
+              <div style="font-size:11px;color:var(--text-secondary)" data-i18n="settings_reset_plugin_note">
                 Clears all saved songs, bibles, presets, UI preferences, and restores defaults.
               </div>
               <button class="btn" style="width:100%;background:var(--danger);" onclick="confirmReset()">⚠️ <span data-i18n="settings_reset_plugin">Reset Plugin</span></button>
@@ -2291,7 +2311,7 @@
         <div class="sm-tab-panel" data-sm-panel="themes">
           <div class="sm-panel-title" data-i18n="settings_themes">Themes</div>
           <div class="settings-category-content">
-            <div class="settings-field" style="margin-bottom:12px">
+            <div class="settings-field">
               <label class="settings-label" data-i18n="settings_themes">Themes</label>
               <select id="theme-select" class="settings-select" onchange="handleThemeChange()">
                 <option value="skyline" selected data-i18n="theme_skyline">Skyline</option>
@@ -2312,13 +2332,13 @@
           <div class="settings-category-content">
             <div style="display:flex;flex-direction:column;gap:16px">
               <div style="padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;border:1px solid rgba(107,122,148,0.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
                   <div style="font-weight:600;font-size:13px;color:var(--text)">Application Updates</div>
                   <span style="font-size:11px;color:#6b7a94">v2.1.0</span>
                 </div>
-                <div style="font-size:12px;color:#6b7a94;line-height:1.5;margin-bottom:12px">Keep Bible Song Pro up to date with the latest features, improvements, and bug fixes. Updates are automatically checked periodically.</div>
-                <div id="settings-update-status" style="font-size:12px;color:var(--text);padding:8px;background:rgba(107,122,148,0.15);border-radius:4px;margin-bottom:12px;text-align:center">Update status: idle</div>
-                <div id="settings-update-notes" style="font-size:11px;color:#6b7a94;padding:10px;background:rgba(107,122,148,0.08);border-left:3px solid var(--accent);border-radius:4px;line-height:1.5;display:none;white-space:pre-wrap;word-break:break-word;margin-bottom:12px;max-height:150px;overflow-y:auto"></div>
+                <div style="font-size:12px;color:#6b7a94;line-height:1.5">Keep Bible Song Pro up to date with the latest features, improvements, and bug fixes. Updates are automatically checked periodically.</div>
+                <div id="settings-update-status" style="font-size:12px;color:var(--text);padding:8px;background:rgba(107,122,148,0.15);border-radius:4px;text-align:center">Update status: idle</div>
+                <div id="settings-update-notes" style="font-size:11px;color:#6b7a94;padding:10px;background:rgba(107,122,148,0.08);border-left:3px solid var(--accent);border-radius:4px;line-height:1.5;display:none;white-space:pre-wrap;word-break:break-word;max-height:150px;overflow-y:auto"></div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <button class="btn" id="settings-update-check-btn" type="button" style="padding:8px 14px;font-size:11px">Check for Updates</button>
                   <button class="btn" id="settings-update-download-btn" type="button" style="padding:8px 14px;font-size:11px;display:none;background:var(--accent)">Download Update</button>
@@ -2326,10 +2346,10 @@
                 </div>
               </div>
               <div style="padding:12px;background:rgba(255,255,255,0.02);border-radius:8px;border:1px solid rgba(107,122,148,0.2)">
-                <div style="font-weight:600;font-size:13px;color:var(--text);margin-bottom:8px">More Information</div>
+                <div style="font-weight:600;font-size:13px;color:var(--text)">More Information</div>
                 <div style="font-size:12px;color:#6b7a94;line-height:1.6;display:flex;flex-direction:column;gap:8px">
                   <div>Updates are released regularly on GitHub with detailed release notes about what's new and improved.</div>
-                  <div style="display:flex;gap:8px;margin-top:4px">
+                  <div style="display:flex;gap:8px">
                     <a href="https://github.com/Johnbatey/bible-song-pro-obs/releases" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:none;font-size:11px">View Release History →</a>
                   </div>
                 </div>
@@ -3542,6 +3562,7 @@
   <script src="js/panel/program-display-and-transform.js"></script>
   <script src="js/panel/recording-and-livestream-tools.js"></script>
   <script src="js/panel/workspace-and-editor-tools.js"></script>
+  <script src="js/panel/highlight-text.js"></script>
   <script src="js/panel/app-commands-and-shortcuts.js"></script>
   <script src="js/panel/settings-and-controls.js"></script>
   <script src="js/panel/sidebar-and-workspace.js"></script>

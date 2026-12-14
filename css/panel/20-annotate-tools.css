@@ -178,3 +178,250 @@
             user-select: text;
             -webkit-user-select: text;
           }
+
+/* ===== Highlight text (docked above the live display) =====
+   Matches the studio's highlight bar: a dark pill bar of icon buttons and
+   colour dots that appears directly under the live display header. */
+.program-display-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: #141313;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.hl-toggle:hover {
+  background: #1d1b1b;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.hl-toggle.active {
+  background: #201d1c;
+  border-color: rgba(255, 159, 67, 0.55);
+  color: #fff;
+}
+
+.hl-toggle svg {
+  flex: 0 0 auto;
+  opacity: 0.9;
+}
+
+.hl-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 5px 7px;
+  background: #141313;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  min-height: 40px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hl-bar::-webkit-scrollbar { display: none; }
+.hl-bar[hidden] { display: none; }
+
+.hl-icon-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hl-icon-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.hl-icon-btn:disabled { color: rgba(255, 255, 255, 0.28); cursor: default; background: transparent; }
+.hl-icon-btn:active { transform: none; }
+
+.hl-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: rgba(255, 255, 255, 0.12);
+  flex: 0 0 auto;
+}
+
+.hl-tools { display: inline-flex; gap: 2px; flex: 0 0 auto; }
+
+.hl-tool {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.hl-tool:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+
+.hl-tool.active {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.hl-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  flex: 0 0 auto;
+}
+
+.hl-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: var(--sw, #fff);
+  cursor: pointer;
+  position: relative;
+  flex: 0 0 auto;
+  transition: transform 100ms ease, box-shadow 120ms ease;
+}
+
+.hl-swatch:hover { transform: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22); }
+
+/* Selected dot gets the tick the studio draws, not a ring. */
+.hl-swatch.active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: no-repeat center/11px 11px url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23201c11' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='5 12.5 10 17.5 19 7'/></svg>");
+}
+
+.hl-swatch-custom {
+  background: conic-gradient(#ff5f6d, #ffc371, #7bd88f, #5bc8d8, #8b7bff, #ff5f6d);
+  overflow: hidden;
+}
+
+.hl-swatch-custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.hl-stage-hint {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 6;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(20, 19, 19, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+}
+
+.hl-stage-hint[hidden] { display: none; }
+
+/* Floating placement when the Program Display pane is hidden (OBS layout). */
+.hl-bar--floating {
+  position: fixed;
+  z-index: 9450;
+  margin: 0;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55);
+  animation: hl-bar-in 140ms ease-out;
+}
+
+@keyframes hl-bar-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.hl-bar-hint {
+  margin-left: auto;
+  padding-left: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.hl-bar-hint[hidden] { display: none; }
+
+/* While the mode is on, verses are a canvas: crosshair, no text selection. */
+body.hl-mode #lyric-buttons .lyric-btn {
+  cursor: crosshair;
+}
+
+body.hl-mode #lyric-buttons {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Palette: six circles, the last one empty until a colour is picked, and any
+   of them can take a colour dropped onto it. */
+.hl-swatch { background: var(--sw, #fff); }
+
+.hl-swatch.is-empty {
+  background: #141313;
+  border: 1.5px dashed rgba(255, 255, 255, 0.34);
+  box-shadow: none;
+}
+
+.hl-swatch.is-empty::after { display: none; }
+
+.hl-swatch-custom:not(.is-empty) {
+  background: var(--sw);
+  border: 0;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.22);
+}
+
+.hl-swatch.is-dragging { opacity: 0.45; }
+
+.hl-swatch.is-drop-target {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
+  transform: scale(1.08);
+}
+
+.hl-swatch[data-slot="custom"] input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}

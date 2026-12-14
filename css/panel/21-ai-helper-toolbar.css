@@ -1,5 +1,6 @@
           #btn-ai-summon { position: relative; }
-          #btn-ai-summon.ai-stopped { border-color: rgba(220, 53, 69, 0.45); color: #f8a1aa; }
+          #btn-ai-summon.ai-stopped { border-color: transparent; color: #ffffff; }
+          #btn-ai-summon.ai-stopped .ai-helper-indicator { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
           #btn-ai-summon.ai-running { border-color: rgba(22, 163, 74, 0.55); color: #86efac; }
           #btn-ai-summon .ai-helper-indicator {
             position: absolute;

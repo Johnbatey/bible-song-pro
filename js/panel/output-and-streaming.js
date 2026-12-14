@@ -769,7 +769,7 @@
           stage.style.justifyContent = (hAlign === 'left') ? 'flex-start' : (hAlign === 'right') ? 'flex-end' : 'center';
           stage.style.alignItems = mapVAlign(vAlign);
           fullText.style.textAlign = (hAlign === 'justify') ? 'left' : hAlign;
-          fullText.style.fontSize = String(Math.max(10, Number(data.fontSizeFull || 40))) + 'pt';
+          fullText.style.fontSize = String(Math.max(1, Number(data.fontSizeFull || 40))) + 'pt';
           fullText.style.textTransform = String(data.fullTextTransform || 'none');
           setTypography(data, fullText);
         } else {
@@ -814,7 +814,7 @@
           ltWrap.style.alignItems = mapVAlign(vAlign);
           ltWrap.style.justifyContent = (hAlign === 'left') ? 'flex-start' : (hAlign === 'right') ? 'flex-end' : 'center';
           ltText.style.textAlign = (hAlign === 'justify') ? 'left' : hAlign;
-          ltText.style.fontSize = String(Math.max(10, Number(data.fontSizeLT || 42))) + 'pt';
+          ltText.style.fontSize = String(Math.max(1, Number(data.fontSizeLT || 42))) + 'pt';
           ltText.style.textTransform = String(data.ltTextTransform || 'none');
           setTypography(data, ltText);
         }

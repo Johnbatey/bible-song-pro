@@ -16,6 +16,10 @@
     const STORE_SONGS = 'songs';
     const STORE_BIBLES = 'bibles';
     const STORE_STATE = 'state';
+    // The Lines picker offers A / 1 / 2 / 4. A is not a count but the whole
+    // section, kept as a large number so every places that measures lines
+    // (page building, fit checks) can keep treating it arithmetically.
+    const LINES_ALL = 99;
     const REMOTE_SHOW_PROTOCOL_VERSION = 1;
     const REMOTE_SHOW_PAIR_CODE_LENGTH = 6;
     const REMOTE_SHOW_DEFAULT_PORT = 5510;
@@ -56,8 +60,6 @@
       'fontSizeFull',
       'lineHeightFull',
       'fullTextTransform',
-      'autoResizeFull',
-      'autoResizeLT',
       'refPositionFull',
       'hAlignFullRef',
       'hAlignFull',
@@ -73,7 +75,6 @@
       'hAlignLTBible',
       'vAlignLTBible',
       'hAlignLTBibleVerse',
-      'autoAdjustLtHeight',
       'refBgColor',
       'refBgEnabled',
       'ltRefFontSize',
@@ -239,12 +240,8 @@
     let ltRefTextTransform = 'uppercase';
     const DEFAULT_SONG_FULL_FONT = 40;
     const DEFAULT_BIBLE_FULL_FONT = 55;
-    // A church may choose the size it wants; the display's measured fit is what
-    // keeps it on screen, so these are only guards against a mistyped number.
-    const SINGLE_BIBLE_FULL_MAX_FONT = 400;
-    const SINGLE_BIBLE_LT_MAX_FONT = 300;
-    const DUAL_BIBLE_FULL_MAX_FONT = 320;
-    const DUAL_BIBLE_LT_MAX_FONT = 260;
+    // No ceiling on the size a church can ask for: the operator's number is
+    // rendered as given, and only the display's own fit may bring it down.
     const DEFAULT_SONG_FULL_LINE_HEIGHT = 1.2;
     const DEFAULT_BIBLE_FULL_LINE_HEIGHT = 1.1;
 
@@ -272,7 +269,6 @@
     let ltHAlignBibleVerse = 'center';
     let ltStyle = 'custom';
     let ltModeUserPresets = [];
-    let autoAdjustLtHeight = true;
     let versionSwitchUpdatesLive = true;
     let ltRefBgColor = '#FFD500';
     let refBgEnabled = true;
@@ -558,7 +554,7 @@
         ui_quick_actions_short: "Quick",
         ui_pin_current_reference: "Pin current reference",
         ui_pinned_recent_references: "Pinned and recent references",
-        ui_annotate: "Annotate",
+        ui_annotate: "Highlight text",
         common_custom_color: "Custom Color",
         annotate_clear_current: "Clear verse highlight",
         annotate_clear_all: "Clear all highlights",

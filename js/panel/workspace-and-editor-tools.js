@@ -309,7 +309,7 @@
         backgroundByRatio.lt = { ...activeBackground };
       }
       return {
-        linesPerPage: Math.max(1, Math.min(maxLines, Number.isFinite(rawLines) ? rawLines : base.linesPerPage)),
+        linesPerPage: normalizeLinesPerPage(Number.isFinite(rawLines) ? rawLines : base.linesPerPage, tab === 'bible' ? 'bible' : 'songs'),
         activeRatio: rawRatio,
         bgToggle: activeBackground.bgToggle,
         bgMode: activeBackground.bgMode,
@@ -418,7 +418,7 @@
       const animateBgToggle = document.getElementById('animate-bg-transitions');
       if (animateBgToggle) animateBgToggle.checked = !!next.animateBgTransitions;
 
-      document.querySelectorAll('#line-picker .seg-btn').forEach((b) => b.classList.toggle('active', b.id === 'line-' + linesPerPage));
+      syncLinePickerButtons();
       const ratioFullBtn = document.getElementById('ratio-full');
       const ratioLtBtn = document.getElementById('ratio-lt');
       const ratioCustomBtn = document.getElementById('ratio-custom');
@@ -577,17 +577,58 @@
     }
 
     function getMaxLinesForCurrentTab(tab = sidebarTab) {
-      return (tab === 'songs') ? 6 : 3;
+      return (tab === 'songs') ? LINES_ALL : 2;
+    }
+
+    /* Line choices are A / 1 / 2 / 4. A is the whole section — every line of
+       the chorus, verse or block the cursor is in — so it only exists where
+       sections do: songs. Bible verses project one or two at a time. A setlist
+       entry follows whatever it was built from. */
+    function linesAllowedForKind(kind) {
+      return kind === 'bible' ? [1, 2] : [LINES_ALL, 1, 2, 4];
+    }
+
+    function isAllLinesMode(value = linesPerPage) {
+      return Number(value) >= LINES_ALL;
+    }
+
+    function linePickerButtonId(value = linesPerPage) {
+      return 'line-' + (isAllLinesMode(value) ? 'all' : String(Number(value) || 1));
+    }
+
+    function syncLinePickerButtons() {
+      document.querySelectorAll('#line-picker .seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.id === linePickerButtonId(linesPerPage));
+      });
+    }
+
+    /* Values that are no longer offered (the old 3, 5 and 6) fold into the
+       nearest choice that still exists. */
+    function normalizeLinesPerPage(value, kind = getCurrentPanelContentKind()) {
+      const allowed = linesAllowedForKind(kind);
+      const raw = Number(value);
+      if (isAllLinesMode(raw)) return allowed.includes(LINES_ALL) ? LINES_ALL : 2;
+      if (allowed.includes(raw)) return raw;
+      if (raw === 3) return 2;
+      if (raw === 5 || raw === 6) return 4;
+      return allowed.filter((n) => n !== LINES_ALL)
+        .reduce((best, n) => (Math.abs(n - raw) < Math.abs(best - raw) ? n : best), 1);
     }
 
     function updateLinePickerAvailability() {
-      const isSongs = (sidebarTab === 'songs');
-      const btn4 = document.getElementById('line-4');
-      const btn5 = document.getElementById('line-5');
-      const btn6 = document.getElementById('line-6');
-      if (btn4) btn4.disabled = !isSongs;
-      if (btn5) btn5.disabled = !isSongs;
-      if (btn6) btn6.disabled = !isSongs;
+      const allowed = linesAllowedForKind(getCurrentPanelContentKind());
+      document.querySelectorAll('#line-picker .seg-btn').forEach((btn) => {
+        const value = btn.id === 'line-all' ? LINES_ALL : Number(String(btn.id).replace('line-', ''));
+        const offered = allowed.includes(value);
+        btn.disabled = !offered;
+        btn.hidden = !offered;
+      });
+      const settled = normalizeLinesPerPage(linesPerPage);
+      if (settled !== linesPerPage) {
+        linesPerPage = settled;
+        if (typeof updateButtonView === 'function') updateButtonView({ preserveScroll: true });
+      }
+      syncLinePickerButtons();
     }
 
     function isCustomModeAllowed() {
@@ -618,10 +659,10 @@
       }
     }
 
-    function setLines(n, opts = {}) {
-      const maxLines = getMaxLinesForCurrentTab(sidebarTab);
-      const targetLines = Math.max(1, Math.min(n, maxLines));
-      if (targetLines !== n) n = targetLines;
+    function setLines(requested, opts = {}) {
+      const wantsAll = requested === 'all' || isAllLinesMode(requested);
+      const kind = getCurrentPanelContentKind();
+      const n = normalizeLinesPerPage(wantsAll ? LINES_ALL : Number(requested) || 1, kind);
       if (n > 1 && linesPerPage === 1) {
         captureSingleLineFontBaseline();
       }
@@ -651,7 +692,7 @@
         const targetIdx = pages.findIndex(p => matchesVerseStart(p.raw, anchorVerse));
         if (targetIdx !== -1) lineCursor = targetIdx;
       }
-      document.querySelectorAll('#line-picker .seg-btn').forEach(b => b.classList.toggle('active', b.id === 'line-' + n));
+      syncLinePickerButtons();
       updateButtonView();
       if (isLive && livePointer && livePointer.kind === 'bible' && currentItem && currentItem.version === livePointer.version && currentIndex === livePointer.index) {
         liveLineCursor = lineCursor;
@@ -1065,12 +1106,10 @@
     }
 
     function shouldApplyDualFontOverride() {
-      const autoResizeFull = document.getElementById('auto-resize-full')?.value || 'none';
       return dualVersionModeEnabled &&
         !!dualVersionSecondaryId &&
         activeRatio === 'full' &&
-        sidebarTab === 'bible' &&
-        autoResizeFull !== 'none';
+        sidebarTab === 'bible';
     }
 
     function captureDualFontSizes() {
@@ -1126,12 +1165,10 @@
     function captureDualLtSettings() {
       const verseInput = document.getElementById('font-size-lt-val');
       const refInput = document.getElementById('ref-font-size-lt-val');
-      const autoResize = document.getElementById('auto-resize-lt');
       if (!verseInput || !refInput) return null;
       return {
         verse: Number(verseInput.value || 36),
-        ref: Number(refInput.value || 26),
-        autoResize: autoResize ? autoResize.value : null
+        ref: Number(refInput.value || 26)
       };
     }
 
@@ -1139,20 +1176,19 @@
       if (dualModeLtActive) return;
       const verseInput = document.getElementById('font-size-lt-val');
       const refInput = document.getElementById('ref-font-size-lt-val');
-      const autoResize = document.getElementById('auto-resize-lt');
-      if (!verseInput || !refInput || !autoResize) return;
+      if (!verseInput || !refInput) return;
       if (!dualModeLtSnapshot) {
         const snapshot = captureDualLtSettings();
         if (!snapshot) return;
         dualModeLtSnapshot = snapshot;
       }
-      const dualBibleLtMaxFont = (typeof DUAL_BIBLE_LT_MAX_FONT === 'number') ? DUAL_BIBLE_LT_MAX_FONT : 23;
-      const nextVerseSize = Math.min(Number(verseInput.value || dualBibleLtMaxFont), dualBibleLtMaxFont);
+      /* Dual version keeps the sizes the operator chose: no ceiling, and no
+         silent switch to shrink-to-fit. */
+      const nextVerseSize = Number(verseInput.value || ltFontBible || 30);
       ltFontBible = nextVerseSize;
       verseInput.value = String(nextVerseSize);
-      refInput.value = String(Math.min(Number(refInput.value || 22), 22));
-      ltRefFontSize = Number(refInput.value || 22);
-      autoResize.value = 'shrink';
+      refInput.value = String(Number(refInput.value || ltRefFontSize || 30));
+      ltRefFontSize = Number(refInput.value || 30);
       dualModeLtActive = true;
       if (!opts.suppressLiveUpdate && typeof onAnyControlChange === 'function') onAnyControlChange();
     }
@@ -1166,7 +1202,6 @@
       }
       const verseInput = document.getElementById('font-size-lt-val');
       const refInput = document.getElementById('ref-font-size-lt-val');
-      const autoResize = document.getElementById('auto-resize-lt');
       if (verseInput) {
         verseInput.value = String(snapshot.verse);
         ltFontBible = snapshot.verse;
@@ -1174,9 +1209,6 @@
       if (refInput) {
         refInput.value = String(snapshot.ref);
         ltRefFontSize = snapshot.ref;
-      }
-      if (autoResize && snapshot.autoResize != null) {
-        autoResize.value = snapshot.autoResize;
       }
       dualModeLtActive = false;
       dualModeLtSnapshot = null;
@@ -1499,6 +1531,21 @@
       return !!(currentItem && getIsBibleItem(currentItem));
     }
     
+    /* Slides the Text / Buttons thumb (and its glow) under the active label. */
+    function syncModeSwitch() {
+      const wrap = document.getElementById('toolbar-mode-switch');
+      if (!wrap) return;
+      const thumb = wrap.querySelector('.t-mode-thumb');
+      const glow = wrap.querySelector('.t-mode-glow');
+      const active = wrap.querySelector('.t-btn.active');
+      if (!thumb || !active) return;
+      const pad = 3;
+      const size = 34;
+      const x = active.offsetLeft - pad + (active.offsetWidth - size) / 2;
+      thumb.style.transform = `translate3d(${x}px, 0, 0)`;
+      if (glow) glow.style.transform = `translate3d(${x + size / 2}px, -50%, 0)`;
+    }
+
     function setEditorMode(m) {
       if (isBibleContentActive() && m === 'text') return;
       document.getElementById('lyric-editor').style.display = m === 'text' ? 'block' : 'none';
@@ -1511,6 +1558,7 @@
       document.getElementById('mode-text').classList.toggle('active', m === 'text');
       document.getElementById('mode-btn').classList.toggle('active', m === 'btn');
       editorMode = m;
+      syncModeSwitch();
       refreshWorkspaceLayoutUi();
       saveToStorageDebounced();
     }
@@ -2583,10 +2631,10 @@
       const sidebar = document.getElementById('sidebar');
       if (shouldDock) {
         if (sidebar) {
-          let shouldOpen = true;
+          let shouldOpen = false;
           try {
             const savedOpen = localStorage.getItem('sidebarOpen');
-            if (savedOpen === '0') shouldOpen = false;
+            if (savedOpen === '1') shouldOpen = true;
           } catch (_) {}
           sidebar.classList.toggle('sidebar-open', shouldOpen);
           sidebar.style.left = '';
@@ -2629,7 +2677,7 @@
       const sidebar = document.getElementById('sidebar');
       const host = document.getElementById('left-workspace');
       const activityBar = document.getElementById('activity-bar');
-      const topbar = document.getElementById('app-topbar');
+      const topbar = document.querySelector('.header-toolbar') || document.getElementById('app-topbar');
       if (!sidebar) return;
       if (isSidebarDockedLayoutActive()) {
         sidebar.style.left = '';
@@ -2745,7 +2793,14 @@
       positionSidebarPopup();
       positionFooterPrimaryTabs();
       positionSidebarQuickActions();
+      requestAnimationFrame(syncModeSwitch);
     });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(syncModeSwitch));
+    } else {
+      requestAnimationFrame(syncModeSwitch);
+    }
     window.addEventListener('scroll', () => {
       positionSidebarPopup();
       positionSidebarQuickActions();

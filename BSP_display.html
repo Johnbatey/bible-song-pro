@@ -54,6 +54,39 @@
     const SYNC_MIRROR_LAST_KEY = 'last';
     const channel = (typeof BroadcastChannel === 'function') ? new BroadcastChannel(CHANNEL_NAME) : null;
     const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+    /* Highlights change the markup but not the words, so the transition key
+       ignores them: adding or recolouring a mark never replays the slide
+       transition, the mark itself just draws on. */
+    function plainTextKey(html) {
+      return String(html || '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/\[(?:hl|ul|box)=#[0-9a-fA-F]{6}\]|\[\/(?:hl|ul|box)\]/g, '');
+    }
+
+    /* A highlight changes the markup but not the words. When that is all that
+       changed, the marks are updated where they sit instead of rebuilding the
+       verse, so nothing on screen is replaced and no transition replays. */
+    let lastRenderedTextKey = null;
+
+    function patchMarksInPlace(contentEl, wantedHtml) {
+      if (!contentEl) return false;
+      const holder = document.createElement('div');
+      holder.innerHTML = wantedHtml;
+      const wanted = [...holder.querySelectorAll('.jo-mark')];
+      const current = [...contentEl.querySelectorAll('.jo-mark')];
+      if (wanted.length !== current.length) return false;
+      for (let i = 0; i < wanted.length; i += 1) {
+        if ((wanted[i].textContent || '') !== (current[i].textContent || '')) return false;
+      }
+      wanted.forEach((mark, i) => {
+        const live = current[i];
+        if (live.className !== mark.className) live.className = mark.className;
+        const style = mark.getAttribute('style') || '';
+        if ((live.getAttribute('style') || '') !== style) live.setAttribute('style', style);
+      });
+      return true;
+    }
+
     const typeAnim = { textKey: null, startTime: 0, duration: 0, rafId: null, words: [] };
     const transitionState = { textKey: null, type: null, startTime: 0, duration: 0 };
     let clearTimer = null;
@@ -719,14 +752,62 @@
       };
     }
     
-    function computeLtHeight(d) {
-      let ltHeight = Number(d.ltBgHeightPct || 20);
-      if (d.autoAdjustLtHeight) {
-        const lineCount = d.lineCount || d.verseCount || 2;
-        const extraPerLine = d.isBible ? 4 : 2.5;
-        ltHeight = ltHeight + Math.max(0, (lineCount - 2) * extraPerLine);
+    /* The band is only ever as tall as the verse it holds, and never taller than
+       60% of the frame. That is how the studio sizes its lower third: the band
+       grows with its text, and the ceiling is what gives the fitter a finite box
+       to shrink into once a passage is longer than the frame allows. */
+    const LT_BAND_MAX_RATIO = 0.6;
+    const LT_BAND_FALLBACK_RATIO = 0.2;
+
+    function ltBandCeilingPx() {
+      return Math.max(1, Math.round(window.innerHeight * LT_BAND_MAX_RATIO));
+    }
+
+    /* Measured at the configured size, never at a fitted one: a band measured
+       from the shrunk size would shrink the type again on the next frame. The
+       caller resets to base first, then fits into the band this returns. */
+    function applyLtBandHeight() {
+      const txt = elements.txt;
+      const ceilingPx = ltBandCeilingPx();
+      const measure = () => {
+        const prevHeight = txt.style.height;
+        const prevMaxHeight = txt.style.maxHeight;
+        const prevOverflow = txt.style.overflow;
+        txt.style.height = 'auto';
+        txt.style.maxHeight = 'none';
+        txt.style.overflow = 'visible';
+        const height = Math.ceil(txt.getBoundingClientRect().height || 0);
+        txt.style.height = prevHeight;
+        txt.style.maxHeight = prevMaxHeight;
+        txt.style.overflow = prevOverflow;
+        return height;
+      };
+      /* Read without the verse's font-size transition in flight, or the band is
+         measured at whatever size the text was passing through. */
+      const guard = window.bspDisplayAutoFit && window.bspDisplayAutoFit.measureWithoutTransitions;
+      const measured = guard ? guard(measure) : measure();
+
+      const fallbackPx = Math.round(window.innerHeight * LT_BAND_FALLBACK_RATIO);
+      const bandPx = Math.max(1, Math.min(measured > 0 ? measured : fallbackPx, ceilingPx));
+      txt.style.height = `${bandPx}px`;
+      txt.style.maxHeight = `${ceilingPx}px`;
+      txt.style.overflow = 'hidden';
+      elements.ltWrap.style.height = `${bandPx}px`;
+      return bandPx;
+    }
+
+    /* The band is sized from its content, so the frame it is in has to be read
+       at the configured size before it is measured. */
+    function resetToConfiguredSize() {
+      if (window.bspDisplayAutoFit && typeof window.bspDisplayAutoFit.sizeAtBase === 'function') {
+        window.bspDisplayAutoFit.sizeAtBase();
       }
-      return clamp(ltHeight, d.isBible ? 12 : 10, d.isBible ? 50 : 40);
+    }
+
+    function fitFrame() {
+      if (window.bspDisplayAutoFit && typeof window.bspDisplayAutoFit.refitNow === 'function') {
+        window.bspDisplayAutoFit.refitNow();
+      }
     }
 
     function getLtAnchorMode(d) {
@@ -859,67 +940,42 @@
       txt.style.maxHeight = '';
     }
 
-    function applySongLtVerticalLayout(d, ltHeight, sidePad, vAlignLT, anchorMode) {
+    function applySongLtVerticalLayout(d, sidePad, vAlignLT, anchorMode) {
       const isTopAnchor = anchorMode === 'top';
-      const requestedHeightPx = (ltHeight / 100) * window.innerHeight;
+      const edgePadPx = Math.max(14, Math.round(0.016 * window.innerHeight));
       elements.txt.style.top = isTopAnchor ? '0' : 'auto';
       elements.txt.style.bottom = isTopAnchor ? 'auto' : '0';
       elements.txt.style.paddingLeft = sidePad;
       elements.txt.style.paddingRight = sidePad;
-      elements.txt.style.paddingTop = '0px';
-      elements.txt.style.paddingBottom = '0px';
+      elements.txt.style.paddingTop = `${edgePadPx}px`;
+      elements.txt.style.paddingBottom = `${edgePadPx}px`;
+      elements.txt.style.justifyContent = (vAlignLT === 'top')
+        ? 'flex-start'
+        : (vAlignLT === 'bottom' ? 'flex-end' : 'center');
       elements.txt.style.height = 'auto';
       elements.txt.style.overflow = 'visible';
 
-      const txtHeight = elements.txt.scrollHeight || elements.txt.getBoundingClientRect().height || 0;
-      const edgePadPx = Math.max(14, Math.round(0.016 * window.innerHeight));
-      const fittedHeightPx = Math.max(txtHeight + (edgePadPx * 2), 64);
-      const actualHeightPx = d.autoAdjustLtHeight ? Math.min(requestedHeightPx, fittedHeightPx) : requestedHeightPx;
-      const actualHeightVh = (actualHeightPx / window.innerHeight) * 100;
+      applyLtCard(d);
+      resetToConfiguredSize();
+      const bandPx = applyLtBandHeight();
+      fitFrame();
 
-      elements.ltWrap.style.height = `${actualHeightVh}vh`;
-      elements.txt.style.height = `${actualHeightVh}vh`;
-      elements.txt.style.overflow = 'hidden';
-
-      let topPad = edgePadPx;
-      let bottomPad = edgePadPx;
-      let justifyContent = 'center';
-
-      if (vAlignLT === 'top') {
-        justifyContent = 'flex-start';
-      } else if (vAlignLT === 'bottom') {
-        justifyContent = 'flex-end';
-      } else {
-        const available = Math.max(0, actualHeightPx - (edgePadPx * 2));
-        if (txtHeight <= available) {
-          const extra = available - txtHeight;
-          topPad = edgePadPx + Math.floor(extra / 2);
-          bottomPad = edgePadPx + Math.ceil(extra / 2);
-        }
-      }
-
-      elements.txt.style.paddingTop = `${topPad}px`;
-      elements.txt.style.paddingBottom = `${bottomPad}px`;
-      elements.txt.style.justifyContent = justifyContent;
-
-      lastSongLtLayout.padTopPx = topPad;
-      lastSongLtLayout.padBottomPx = bottomPad;
+      lastSongLtLayout.padTopPx = edgePadPx;
+      lastSongLtLayout.padBottomPx = edgePadPx;
       lastSongLtLayout.sidePad = sidePad;
-      lastSongLtLayout.heightVh = actualHeightVh;
+      lastSongLtLayout.heightVh = (bandPx / window.innerHeight) * 100;
       lastSongLtLayout.anchor = anchorMode;
 
       const textRect = elements.txt.getBoundingClientRect();
       lastSongLtLayout.visualTop = Math.round(textRect.top || 0);
       lastSongLtLayout.visualBottom = Math.round(window.innerHeight - (textRect.bottom || 0));
-      lastSongLtLayout.padTopNorm = actualHeightPx > 0 ? (topPad / actualHeightPx) : null;
-      lastSongLtLayout.padBottomNorm = actualHeightPx > 0 ? (bottomPad / actualHeightPx) : null;
+      lastSongLtLayout.padTopNorm = bandPx > 0 ? (edgePadPx / bandPx) : null;
+      lastSongLtLayout.padBottomNorm = bandPx > 0 ? (edgePadPx / bandPx) : null;
       lastSongLtLayout.visualTopNorm = (lastSongLtLayout.visualTop != null) ? (lastSongLtLayout.visualTop / window.innerHeight) : null;
       lastSongLtLayout.visualBottomNorm = (lastSongLtLayout.visualBottom != null) ? (lastSongLtLayout.visualBottom / window.innerHeight) : null;
-
-      applyLtCard(d);
     }
 
-    function applyBibleLtLayout(d, ltHeight, anchorMode) {
+    function applyBibleLtLayout(d, anchorMode) {
       const isTopAnchor = anchorMode === 'top';
       const padLR = Math.max(0, d.padLRLT ?? d.padLR ?? 0);
       const bodyInset = 'clamp(24px, 2vw, 40px)';
@@ -927,8 +983,8 @@
       const vAlignLT = d.vAlignLTBible || 'middle';
       const verseAlign = d.hAlignLTBibleVerse || hAlignLT;
 
-      elements.txt.style.height = `${ltHeight}vh`;
-      elements.txt.style.overflow = 'hidden';
+      elements.txt.style.height = 'auto';
+      elements.txt.style.overflow = 'visible';
       elements.txt.style.top = isTopAnchor ? '0' : 'auto';
       elements.txt.style.bottom = isTopAnchor ? 'auto' : '0';
       elements.txt.style.padding = isTopAnchor ? `2vh ${padLR}% 0` : `0 ${padLR}% 2vh`;
@@ -955,6 +1011,9 @@
       });
 
       applyLtCard(d);
+      resetToConfiguredSize();
+      applyLtBandHeight();
+      fitFrame();
     }
 
     function applyLtAnchorMode(anchorMode) {
@@ -1234,7 +1293,7 @@
       const effectiveTarget = (mode === 'custom' && customBgWasActive && elements.customMainText) ? elements.customMainText : target;
       if (!target) return;
       
-      const textKey = d.text || '';
+      const textKey = plainTextKey(d.text);
       const sameText = typeAnim.textKey === textKey && typeAnim.startTime > 0;
       const now = performance.now();
       const durationSec = clamp(Number(d.transitionDuration || 1), 0.1, 10);
@@ -1310,7 +1369,7 @@
           // When Animate Background is enabled, fade the background in alongside the type-on text
           if (animateBgTransitions && mode !== 'custom') {
             const bgEl = (mode === 'full') ? elements.bg : elements.ltWrap;
-            const textKey = d.text || '';
+            const textKey = plainTextKey(d.text);
             const sameBg = transitionState.textKey === textKey && transitionState.type === t && transitionState.startTime > 0;
             if (bgEl && !sameBg) {
               transitionState.textKey = textKey;
@@ -1334,7 +1393,7 @@
         clearTypeTimers();
       }
       
-      const textKey = d.text || '';
+      const textKey = plainTextKey(d.text);
       const now = performance.now();
       const sameTransition = transitionState.textKey === textKey && transitionState.type === t && transitionState.duration === zoomDuration && transitionState.startTime > 0;
       const startTime = sameTransition ? transitionState.startTime : now;
@@ -1437,11 +1496,20 @@
       }
       
       // Set text content based on mode
+      const incomingTextKey = plainTextKey(d.text);
+      const wordsUnchanged = lastRenderedTextKey !== null && incomingTextKey === lastRenderedTextKey;
       if (mode === 'custom') {
         elements.txt.innerHTML = '';
         elements.txt.style.display = 'none';
       } else {
-        elements.txt.innerHTML = `<div class="text-anim-content">${d.text || ''}</div>`;
+        const wantedHtml = window.bspMarkTags ? window.bspMarkTags(d.text || '') : (d.text || '');
+        const existing = elements.txt.querySelector('.text-anim-content');
+        const marksBefore = window.bspMarkCounts ? window.bspMarkCounts(elements.txt) : new Map();
+        const patched = wordsUnchanged && patchMarksInPlace(existing, wantedHtml);
+        if (!patched) {
+          elements.txt.innerHTML = `<div class="text-anim-content">${wantedHtml}</div>`;
+        }
+        if (window.bspAnimateMarks) window.bspAnimateMarks(elements.txt, marksBefore);
         const isDualMode = !!d.dualVersionMode;
         elements.txt.classList.toggle('dual-mode', isDualMode);
         elements.cont.classList.toggle('dual-mode', isDualMode);
@@ -1460,8 +1528,11 @@
       // Handle background
       handleBackground(d, mode, isBible);
       
-      // Apply configured transition
-      applyTransitionEffects(d, mode, isBible);
+      // Apply configured transition. A highlight edit leaves the words alone,
+      // so it must not fade or move the verse again — only the mark draws.
+      if (wordsUnchanged) clearTypeTimers();
+      else applyTransitionEffects(d, mode, isBible);
+      lastRenderedTextKey = incomingTextKey;
 
       // Log applied font info for diagnostics
       try {
@@ -1538,7 +1609,8 @@
       elements.customVersionText = document.getElementById('custom-version-text');
       
       // Set main bar content
-      elements.customMainBar.innerHTML = `<div id="custom-main-text" class="custom-main-text">${d.text || ''}</div>`;
+      elements.customMainBar.innerHTML = `<div id="custom-main-text" class="custom-main-text">${window.bspMarkTags ? window.bspMarkTags(d.text || '') : (d.text || '')}</div>`;
+      if (window.bspAnimateMarks) window.bspAnimateMarks(elements.customMainBar, window.bspMarkCounts ? window.bspMarkCounts(elements.customMainBar) : null);
       elements.customMainText = document.getElementById('custom-main-text');
       
       // Apply style data
@@ -2053,6 +2125,12 @@
           });
         }
       }
+
+      /* Full screen has no band to measure, so the frame is fitted here; the
+         lower third fits inside the band it has just been given instead (see
+         applyBibleLtLayout / applySongLtVerticalLayout), because that band is
+         only knowable once the verse has been measured. */
+      if (mode === 'full') fitFrame();
     }
 
     function isGifSource(src) {
@@ -2475,8 +2553,6 @@
           applyLtContentWidth(d);
           applyLtBandOffset(d);
           applyLtBorderRadius(d);
-          const ltHeight = computeLtHeight(d);
-          elements.ltWrap.style.height = `${ltHeight}vh`;
           applyLtAnchorMode(ltAnchorMode);
           const textY = Number(d.textY || 1080);
           const bottomOffset = Math.max(0, window.innerHeight - textY);
@@ -2490,14 +2566,14 @@
           const ltBgTypeChanged = ltBgTypeRequested !== lastLtBgType;
           
           if (isBible) {
-            applyBibleLtLayout(d, ltHeight, ltAnchorMode);
+            applyBibleLtLayout(d, ltAnchorMode);
           } else {
             // Song LT mode
             const vAlignLT = d.vAlignLT || 'middle';
             const sidePad = `${d.padLRLT || d.padLR || 5}%`;
             elements.txt.style.alignItems = 'center';
             applyLtAnchorMode(ltAnchorMode);
-            applySongLtVerticalLayout(d, ltHeight, sidePad, vAlignLT, ltAnchorMode);
+            applySongLtVerticalLayout(d, sidePad, vAlignLT, ltAnchorMode);
           }
           elements.txt.style.zIndex = '4';
           elements.ltWrap.style.zIndex = '-2';
@@ -2804,29 +2880,25 @@
           // Recompute LT height (auto-resize by line count) and centering after layout so measurements are accurate
           applyLtBandOffset(d);
           applyLtBorderRadius(d);
-          const ltHeight = computeLtHeight(d);
-          elements.ltWrap.style.height = `${ltHeight}vh`;
           applyLtAnchorMode(ltAnchorMode);
 
           if (!isBible) {
             applyLtTextOffset(d);
             const sidePad = `${d.padLRLT || d.padLR || 5}%`;
             const vAlignLT = d.vAlignLT || 'middle';
-            applySongLtVerticalLayout(d, ltHeight, sidePad, vAlignLT, ltAnchorMode);
+            applySongLtVerticalLayout(d, sidePad, vAlignLT, ltAnchorMode);
           } else {
-            applyBibleLtLayout(d, ltHeight, ltAnchorMode);
+            applyBibleLtLayout(d, ltAnchorMode);
           }
         } else if (mode === 'lt' && !d.bgEnabled && isBible) {
           const ltAnchorMode = getLtAnchorMode(d);
-          const ltHeight = computeLtHeight(d);
           applyLtAnchorMode(ltAnchorMode);
-          applyBibleLtLayout(d, ltHeight, ltAnchorMode);
+          applyBibleLtLayout(d, ltAnchorMode);
         } else if (mode === 'lt' && !d.bgEnabled && !isBible) {
           const ltAnchorMode = getLtAnchorMode(d);
-          const ltHeight = computeLtHeight(d);
           const sidePad = `${d.padLRLT || d.padLR || 5}%`;
           const vAlignLT = d.vAlignLT || 'middle';
-          applySongLtVerticalLayout(d, ltHeight, sidePad, vAlignLT, ltAnchorMode);
+          applySongLtVerticalLayout(d, sidePad, vAlignLT, ltAnchorMode);
         }
         if (mode === 'full' && d.bgEnabled) {
           elements.bg.style.opacity = bgOpacity;
@@ -2916,8 +2988,24 @@
     }
     
     // Handle window resize
+    /* The band is measured from its text, so a new viewport means a new band and
+       a new ceiling. Without this the card keeps the height of the old frame and
+       the media behind it keeps another. */
+    function relayoutLtBand() {
+      if (!currentState || currentState.mode !== 'lt') return;
+      const d = currentState;
+      const ltAnchorMode = getLtAnchorMode(d);
+      applyLtAnchorMode(ltAnchorMode);
+      if (d.isBible) {
+        applyBibleLtLayout(d, ltAnchorMode);
+      } else {
+        applySongLtVerticalLayout(d, `${d.padLRLT || d.padLR || 5}%`, d.vAlignLT || 'middle', ltAnchorMode);
+      }
+    }
+
     function handleResize() {
       resizeYoutubeFrames();
+      relayoutLtBand();
       if (currentState.mode === 'lt' && currentState.isBible) {
         // Recalculate positioning for Bible LT mode
         const textX = Number(currentState.textX || 0);
@@ -2986,6 +3074,7 @@
     console.log('Bible Song Pro Display loaded successfully');
 
   </script>
-  <script src="js/display/display-autofit.js?v=2"></script>
+  <script src="js/display/display-autofit.js?v=3"></script>
+  <script src="js/display/highlight-select.js?v=1"></script>
 </body>
 </html>

@@ -1,8 +1,20 @@
-        // Annotate tool + highlight tags
-        const ANNOTATE_TAG_RE = /\[hl=#[0-9a-fA-F]{6}\]|\[\/hl\]/g;
+        // Highlight tags. Three marks share one syntax, so a verse can be
+        // marked with a highlighter pen, an underline or a box outline and each
+        // range keeps its own colour:
+        //   [hl=#RRGGBB]…[/hl]   highlighter (background wash)
+        //   [ul=#RRGGBB]…[/ul]   underline
+        //   [box=#RRGGBB]…[/box] outline
+        const MARK_KINDS = ['hl', 'ul', 'box'];
+        const ANNOTATE_TAG_RE = /\[\/?(?:hl|ul|box)(?:=#[0-9a-fA-F]{6})?\]/g;
         let annotateMode = false;
         let annotateSelection = null;
         let annotateColor = null;
+        let annotateMark = 'hl';
+
+        function setAnnotateMark(kind, color) {
+          annotateMark = MARK_KINDS.includes(kind) ? kind : 'hl';
+          if (color) annotateColor = color;
+        }
         const btnAnnotate = document.getElementById('btn-annotate');
         const annotateToolbar = document.getElementById('annotate-toolbar');
         const lyricEditor = document.getElementById('lyric-editor');
@@ -32,67 +44,106 @@
           return String(text || '').replace(ANNOTATE_TAG_RE, '');
         }
 
+        /* A mark hugs the text: the highlighter is a soft-edged band that sits
+           on the baseline instead of filling the whole line box, the underline
+           is a hairline, and the box is a rounded ring. */
+function markCssFor(kind, color) {
+  if (kind === 'ul') {
+    return `background-image:linear-gradient(${color},${color});background-size:100% 2px;background-position:0 88%;background-repeat:no-repeat;`;
+  }
+  if (kind === 'box') {
+    return `box-shadow:inset 0 0 0 2px ${color};border-radius:6px;`;
+  }
+  const r = parseInt(String(color).slice(1, 3), 16) || 255;
+  const g = parseInt(String(color).slice(3, 5), 16) || 255;
+  const b = parseInt(String(color).slice(5, 7), 16) || 255;
+  const ink = `rgba(${r},${g},${b},0.85)`;
+  const clear = `rgba(${r},${g},${b},0)`;
+  return `background-image:linear-gradient(to right,${clear},${ink} 6%,${ink} 94%,${clear});background-size:100% 76%;background-position:0 50%;background-repeat:no-repeat;`;
+}
+
         function convertHighlightsToHtml(text) {
-          return String(text || '').replace(/\[hl=(#[0-9a-fA-F]{6})\]|\[\/hl\]/g, (m, color) => {
-            if (color) return `<span style="background:${color};border-radius:4px;padding:0 2px;">`;
-            return `</span>`;
+          return String(text || '').replace(/\[(hl|ul|box)=(#[0-9a-fA-F]{6})\]|\[\/(hl|ul|box)\]/g, (m, kind, color) => {
+            if (kind && color) {
+              return `<span class="jo-mark jo-mark-${kind}" style="${markCssFor(kind, color)}">`;
+            }
+            return '</span>';
           });
         }
 
         function parseTaggedText(taggedText) {
           const input = String(taggedText || '');
           let clean = '';
-          const colors = [];
+          const marks = [];
           const stack = [];
           let i = 0;
+          const opener = /^\[(hl|ul|box)=(#[0-9a-fA-F]{6})\]/;
+          const closer = /^\[\/(hl|ul|box)\]/;
           while (i < input.length) {
-            if (input.startsWith('[hl=', i)) {
-              const end = input.indexOf(']', i);
-              if (end !== -1) {
-                const token = input.slice(i + 4, end).trim();
-                if (/^#[0-9a-fA-F]{6}$/.test(token)) stack.push(token);
-                i = end + 1;
-                continue;
-              }
+            const open = input.slice(i).match(opener);
+            if (open) {
+              stack.push({ kind: open[1], color: open[2] });
+              i += open[0].length;
+              continue;
             }
-            if (input.startsWith('[/hl]', i)) {
-              if (stack.length) stack.pop();
-              i += 5;
+            const close = input.slice(i).match(closer);
+            if (close) {
+              for (let k = stack.length - 1; k >= 0; k -= 1) {
+                if (stack[k].kind === close[1]) { stack.splice(k, 1); break; }
+              }
+              i += close[0].length;
               continue;
             }
             clean += input[i];
-            colors.push(stack.length ? stack[stack.length - 1] : null);
+            marks.push(stack.length ? stack[stack.length - 1] : null);
             i += 1;
           }
-          return { clean, colors };
+          return { clean, marks, colors: marks.map(m => (m && m.kind === 'hl') ? m.color : null) };
         }
 
-        function buildTaggedFromColors(clean, colors) {
+        function markKey(mark) {
+          return mark ? `${mark.kind}:${String(mark.color).toLowerCase()}` : '';
+        }
+
+        function buildTaggedFromMarks(clean, marks) {
           let out = '';
           let current = null;
           for (let i = 0; i < clean.length; i += 1) {
-            const next = colors[i] || null;
-            if (next !== current) {
-              if (current) out += '[/hl]';
-              if (next) out += `[hl=${next}]`;
+            const next = marks[i] || null;
+            if (markKey(next) !== markKey(current)) {
+              if (current) out += `[/${current.kind}]`;
+              if (next) out += `[${next.kind}=${next.color}]`;
               current = next;
             }
             out += clean[i];
           }
-          if (current) out += '[/hl]';
+          if (current) out += `[/${current.kind}]`;
           return out;
         }
 
-        function applyHighlightToTaggedText(taggedText, start, end, color) {
+        /* Painting over a range replaces whatever mark was there, the way a real
+           highlighter covers what it is drawn over. */
+        function applyHighlightToTaggedText(taggedText, start, end, color, kind = 'hl') {
           const parsed = parseTaggedText(taggedText);
           const cleanLen = parsed.clean.length;
           const s = Math.max(0, Math.min(start, cleanLen));
           const e = Math.max(0, Math.min(end, cleanLen));
           if (e <= s) return taggedText;
+          const mark = { kind: MARK_KINDS.includes(kind) ? kind : 'hl', color };
           for (let i = s; i < e; i += 1) {
-            parsed.colors[i] = color;
+            parsed.marks[i] = mark;
           }
-          return buildTaggedFromColors(parsed.clean, parsed.colors);
+          return buildTaggedFromMarks(parsed.clean, parsed.marks);
+        }
+
+        function clearMarkRangeInTaggedText(taggedText, start, end) {
+          const parsed = parseTaggedText(taggedText);
+          const cleanLen = parsed.clean.length;
+          const s = Math.max(0, Math.min(start, cleanLen));
+          const e = Math.max(0, Math.min(end, cleanLen));
+          if (e <= s) return taggedText;
+          for (let i = s; i < e; i += 1) parsed.marks[i] = null;
+          return buildTaggedFromMarks(parsed.clean, parsed.marks);
         }
 
         function normalizeHexColor(raw) {
@@ -150,7 +201,9 @@
         function setAnnotateMode(next, opts = {}) {
           annotateMode = !!next;
           if (!annotateToolbar || !btnAnnotate) return;
-          annotateToolbar.style.display = annotateMode ? 'flex' : 'none';
+          // The docked bar above the live display now owns this mode; the old
+          // floating popover stays in the DOM but never opens.
+          annotateToolbar.style.display = 'none';
           if (annotateMode) positionAnnotateToolbar();
           btnAnnotate.classList.toggle('active', annotateMode);
           document.body.classList.toggle('annotate-active', annotateMode);
@@ -326,6 +379,21 @@
 
         document.addEventListener('selectionchange', captureAnnotateSelection);
 
+        /* Deep-copying every song and bible for the app's undo history takes
+           the best part of a second, so a run of highlight edits takes one
+           snapshot once the user has stopped, while the machine is idle. */
+        let historySnapshotTimer = null;
+
+        function scheduleHistorySnapshot() {
+          if (historySnapshotTimer) return;
+          historySnapshotTimer = setTimeout(() => {
+            historySnapshotTimer = null;
+            if (typeof saveState !== 'function') return;
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(() => saveState(), { timeout: 2500 });
+            else saveState();
+          }, 900);
+        }
+
         function updateItemContentFromPage(item, pageLines, updatedLines, isBible) {
           const allLines = String(item.content || '').split('\n');
           if (!Array.isArray(pageLines) || pageLines.length === 0) {
@@ -341,9 +409,12 @@
             if (!isBible && typeof scheduleSongPersist === 'function') {
               scheduleSongPersist(item);
             } else if (isBible && typeof persistBibleVersion === 'function' && typeof activeBibleVersion !== 'undefined' && activeBibleVersion) {
-              persistBibleVersion(activeBibleVersion).catch(() => {});
+              persistBibleVersion(activeBibleVersion, { quiet: true }).catch(() => {});
             }
-            if (typeof saveState === 'function') saveState();
+            // The history snapshot deep-copies every song and bible, which
+            // takes about half a second; taking it after the stroke has been
+            // drawn keeps the highlight itself instant.
+            scheduleHistorySnapshot();
             if (typeof saveToStorageDebounced === 'function') saveToStorageDebounced();
             return true;
           }
@@ -393,14 +464,14 @@
           if (!isBible && typeof scheduleSongPersist === 'function') {
             scheduleSongPersist(item);
           } else if (isBible && typeof persistBibleVersion === 'function' && typeof activeBibleVersion !== 'undefined' && activeBibleVersion) {
-            persistBibleVersion(activeBibleVersion).catch(() => {});
+            persistBibleVersion(activeBibleVersion, { quiet: true }).catch(() => {});
           }
-          if (typeof saveState === 'function') saveState();
+          scheduleHistorySnapshot();
           if (typeof saveToStorageDebounced === 'function') saveToStorageDebounced();
           return true;
         }
 
-        function applyHighlightToCurrentPage(selectionText, color, pageIndexOverride, selectionOffsets) {
+        function applyHighlightToCurrentPage(selectionText, color, pageIndexOverride, selectionOffsets, kind = annotateMark) {
           if (!currentItem) return false;
           const isBible = typeof getIsBibleItem === 'function' ? getIsBibleItem(currentItem) : false;
           const pages = typeof getPagesFromItem === 'function' ? getPagesFromItem(currentItem, isBible) : [];
@@ -467,7 +538,7 @@
               const localStart = Math.max(startOrig, start) - start;
               const localEnd = Math.min(endOrig, end) - start;
               if (localStart < localEnd) {
-                nextText = applyHighlightToTaggedText(nextText, localStart, localEnd, color);
+                nextText = applyHighlightToTaggedText(nextText, localStart, localEnd, color, kind);
               }
             }
             updatedLines.push(info.number ? `${info.number} ${nextText}` : nextText);
@@ -575,7 +646,7 @@
             if (typeof updateButtonView === 'function') updateButtonView();
           }
           if (typeof persistBibleVersion === 'function') {
-            persistBibleVersion(activeBibleVersion).catch(() => {});
+            persistBibleVersion(activeBibleVersion, { quiet: true }).catch(() => {});
           }
           if (typeof saveState === 'function') saveState();
           if (typeof saveToStorageDebounced === 'function') saveToStorageDebounced();
