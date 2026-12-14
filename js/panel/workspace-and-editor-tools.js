@@ -2494,6 +2494,7 @@
       const subtitleEl = document.getElementById('focused-editor-banner-subtitle');
       const sectionNavEl = document.getElementById('focused-editor-section-nav');
       if (!titleEl || !subtitleEl || !sectionNavEl) return;
+      subtitleEl.classList.toggle('is-pickable', isFocusedWorkspaceMode() && sidebarTab === 'bible');
       const renderSectionNav = (items = []) => {
         const list = Array.isArray(items) ? items : [];
         if (!list.length) {
