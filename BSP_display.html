@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <title>Bible Song Pro - Display</title>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Noto fonts: improve Arabic and CJK coverage -->
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
@@ -118,6 +117,9 @@
     // ===== TYPOGRAPHY =====
     function loadGoogleFontIfNeeded(family) {
       if (!family) return;
+      // System stacks are not on Google Fonts; requesting one comes back as a
+      // 400 HTML page and a refused stylesheet, so skip them outright.
+      if (/^(segoe ui|arial|helvetica|tahoma|verdana|calibri|cambria|georgia|times|times new roman|system-ui|-apple-system|blinkmacsystemfont)$/i.test(String(family).trim())) return;
       try {
         if (loadedGoogleFonts.has(family)) return;
         // family may include weight spec like 'Noto Sans Devanagari:wght@400;700'
