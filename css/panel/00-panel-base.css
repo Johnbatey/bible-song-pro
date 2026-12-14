@@ -5044,39 +5044,6 @@
       margin: 4px 0;
     }
 
-    #app-topbar {
-      height: 36px;
-      display: flex;
-      align-items: center;
-      padding: 0 14px;
-      background: var(--header-toolbar-bg, linear-gradient(180deg, #141a24, #101621));
-      border-bottom: 1px solid var(--border);
-      flex-shrink: 0;
-      transition: background 0.25s ease;
-    }
-
-    #app-topbar-settings {
-      margin-left: auto;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-secondary, #d9e2f1);
-      padding: 4px 12px;
-      border-radius: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      letter-spacing: 0.3px;
-      transition: background 0.15s, border-color 0.15s;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    #app-topbar-settings:hover {
-      background: rgba(14, 165, 233, 0.15);
-      border-color: var(--accent);
-    }
-
     #app-topbar-title {
       font-family: 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
       font-size: 13px;
@@ -17433,4 +17400,69 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 #sidebar-popup-backdrop,
 #footer-sidebar-btn {
   display: none !important;
+}
+
+/* Book and chapter picker. The selects themselves moved out of the hidden
+   sidebar and into a popover anchored to the banner subtitle, so the panel
+   keeps one visible way to choose a book and a chapter. */
+#focused-editor-banner-subtitle.is-pickable {
+  cursor: pointer;
+  padding: 2px 8px;
+  margin-right: -8px;
+  border-radius: 6px;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+#focused-editor-banner-subtitle.is-pickable::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 7px;
+  margin-bottom: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.7;
+}
+
+#focused-editor-banner-subtitle.is-pickable:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--bsp-text, #fff);
+}
+
+.workspace-bible-picker {
+  position: fixed;
+  z-index: 9000;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--bsp-border, #252323);
+  border-radius: 10px;
+  background: var(--bsp-surface, #161414);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.workspace-bible-picker.open {
+  display: flex;
+}
+
+.workspace-bible-picker-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--bsp-muted, #b6b3b0);
+}
+
+.workspace-bible-picker #bible-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.workspace-bible-picker .nav-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
 }
