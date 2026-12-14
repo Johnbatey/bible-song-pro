@@ -6674,6 +6674,7 @@
     }
 
     #focused-editor-banner {
+      position: relative;
       display: none;
       align-items: center;
       justify-content: space-between;
@@ -17432,8 +17433,11 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 }
 
 .workspace-bible-picker {
-  position: fixed;
+  position: absolute;
+  right: 16px;
+  top: calc(100% + 8px);
   z-index: 9000;
+  width: min(360px, calc(100vw - 32px));
   display: none;
   flex-direction: column;
   gap: 10px;
