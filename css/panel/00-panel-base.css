@@ -17420,3 +17420,17 @@ html:not([data-theme-mode="light"]) .main-panel-stacks > div > span {
 html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   padding-right: 16px !important;
 }
+
+/* The left sidebar rests hidden: the workspace owns the whole window and the
+   book/setlist rail is not in use for now. Hidden rather than removed so the
+   markup and its handlers stay for a later decision. Remove this block to
+   bring the rail and its footer toggle back. */
+#sidebar,
+#sidebar-width-handle,
+#sidebar-resize-handle,
+#sidebar-quick-actions-btn,
+#sidebar-quick-actions-panel,
+#sidebar-popup-backdrop,
+#footer-sidebar-btn {
+  display: none !important;
+}
