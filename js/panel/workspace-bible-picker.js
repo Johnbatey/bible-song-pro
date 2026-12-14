@@ -25,23 +25,11 @@
     return !!el && el.classList.contains('open');
   }
 
-  function position(el) {
-    const anchor = subtitle();
-    if (!anchor) return;
-    const rect = anchor.getBoundingClientRect();
-    const width = Math.max(260, Math.min(360, window.innerWidth - 24));
-    el.style.width = width + 'px';
-    const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
-    el.style.left = Math.round(left) + 'px';
-    el.style.top = Math.round(rect.bottom + 8) + 'px';
-  }
-
   function open() {
     const el = picker();
     if (!el) return;
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
-    position(el);
     const bookSelect = document.getElementById('bible-book-select');
     if (bookSelect) bookSelect.focus({ preventScroll: true });
   }
@@ -80,10 +68,6 @@
 
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && isOpen()) close();
-    });
-
-    window.addEventListener('resize', () => {
-      if (isOpen()) position(el);
     });
   }
 
