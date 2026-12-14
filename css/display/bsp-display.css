@@ -416,9 +416,12 @@
     }
     
     .jo-verse-sup {
+      display: inline-block;
+      min-width: 1.6em;
+      text-align: right;
       font-size: 0.5em !important;
       vertical-align: super !important;
-      margin-right: 4px !important;
+      margin-right: 0.45em !important;
       line-height: 0 !important;
       background: rgba(56, 189, 248, 0.2);
       padding: 1px 4px;
