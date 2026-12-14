@@ -1902,6 +1902,8 @@
     [data-theme="liquid-glass"] .seg-btn.active {
       background: rgba(255, 255, 255, 0.55) !important;
       box-shadow: 0 1px 4px rgba(0,0,0,0.06), var(--lg-border-inner) !important;
+      /* The active capsule is pale glass, so its label has to be ink, not white. */
+      color: var(--text, #1c1c1e) !important;
     }
 
     /* ── Toolbar Mode Switch — glass capsule ── */
@@ -17442,10 +17444,13 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--bsp-border, #252323);
+  border: 1px solid var(--border, #252323);
   border-radius: 10px;
-  background: var(--bsp-surface, #161414);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  background: var(--bg-panel, #161414);
+  color: var(--text, #edf2ff);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
 .workspace-bible-picker.open {
@@ -17457,7 +17462,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--bsp-muted, #b6b3b0);
+  color: var(--text-secondary, #b6b3b0);
 }
 
 .workspace-bible-picker #bible-nav {
@@ -17469,4 +17474,33 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   flex: 1 1 auto;
   min-width: 0;
   height: 32px;
+  background: var(--bg-dark, #201e1e);
+  color: var(--text, #edf2ff);
+  border: 1px solid var(--border, #252323);
+  border-radius: 7px;
+  padding: 0 8px;
+}
+
+/* Light themes: the footer's version button was white on a pale background. */
+[data-theme-mode="light"] #footer-bible-version-btn {
+  color: var(--text);
+}
+
+/* Light themes keep the same resting verse numbers as the dark ones: plain
+   accent type in a fixed gutter, not the old filled pill. */
+[data-theme-mode="light"] .lyric-btn .jo-verse-sup {
+  display: inline-block;
+  min-width: 1.5em;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  vertical-align: baseline;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: inherit;
+  color: var(--accent);
+  text-shadow: none;
+  flex: 0 0 auto;
 }
