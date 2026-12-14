@@ -484,7 +484,11 @@
     }
     [data-theme-mode="light"] .sm-sidebar::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.08) !important; }
     [data-theme-mode="light"] .sm-sidebar-item {
-      color: #6e6e73 !important;
+      --sm-sidebar-label: #1c1c1e;
+      --sm-sidebar-label-active: #1c1c1e;
+      --sm-sidebar-icon: #8e8e93;
+      --sm-sidebar-icon-active: #5f5f64;
+      color: #1c1c1e !important;
     }
     [data-theme-mode="light"] .sm-sidebar-item:hover {
       background: rgba(0, 0, 0, 0.05) !important;
@@ -662,7 +666,8 @@
       background: rgba(0, 0, 0, 0.04) !important;
     }
     [data-theme-mode="light"] .song-item.active {
-      background: rgba(0, 122, 255, 0.08) !important;
+      background: color-mix(in srgb, var(--accent, #0A84FF) 14%, rgba(0, 0, 0, 0.05)) !important;
+      color: var(--text) !important;
     }
     [data-theme-mode="light"] #song-list {
       scrollbar-color: rgba(0, 0, 0, 0.10) transparent !important;
@@ -1839,7 +1844,10 @@
       border-radius: 10px !important;
     }
     [data-theme="liquid-glass"] .song-item.active {
-      background: linear-gradient(180deg, rgba(0,122,255,0.15) 0%, rgba(0,122,255,0.06) 100%) !important;
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--accent, #0A84FF) 22%, rgba(255, 255, 255, 0.08)) 0%,
+        color-mix(in srgb, var(--accent, #0A84FF) 10%, rgba(255, 255, 255, 0.04)) 100%) !important;
+      border-left-color: var(--accent, #0A84FF) !important;
       border-radius: 10px !important;
       box-shadow: var(--lg-border-inner) !important;
     }
@@ -2192,15 +2200,19 @@
       background: rgba(255, 255, 255, 0.12) !important;
     }
     [data-theme="apple-music"] .sm-sidebar-item {
-      color: #a5a5ab !important;
+      --sm-sidebar-label: #ededef;
+      --sm-sidebar-label-active: #ffffff;
+      --sm-sidebar-icon: #7c7c81;
+      --sm-sidebar-icon-active: #a8a8ad;
+      color: #ededef !important;
     }
     [data-theme="apple-music"] .sm-sidebar-item:hover {
       background: rgba(252, 60, 68, 0.10) !important;
-      color: #ffd9db !important;
+      color: #ffffff !important;
     }
     [data-theme="apple-music"] .sm-sidebar-item.active {
       background: rgba(252, 60, 68, 0.16) !important;
-      color: #fff2f3 !important;
+      color: #ffffff !important;
     }
     [data-theme="apple-music"] .sm-sidebar-item.active::before {
       background: rgba(252, 60, 68, 0.95) !important;
@@ -5232,7 +5244,7 @@
        synced or expose them as CSS variables if they ever change. */
     :root {
       --activity-bar-width: 0px;
-      --app-topbar-height: 36px;
+      --app-topbar-height: 0px;
     }
 
     #sidebar {
@@ -6088,10 +6100,19 @@
       transform: none;
     }
     
+    /* The row the panel is sitting on: a wash of the theme's accent over a
+       lifted surface, so it reads as chosen at a glance and still looks like
+       part of the list rather than a button. The left edge is the same accent,
+       which is what separates it from a hover. */
     .song-item.active {
-      background: rgba(10, 132, 255, 0.12);
-      border-left: 3px solid var(--accent);
+      background: color-mix(in srgb, var(--accent, #0A84FF) 18%, rgba(255, 255, 255, 0.06));
+      border-left: 3px solid var(--accent, #0A84FF);
+      color: var(--text);
       box-shadow: none;
+    }
+
+    .song-item.active:hover {
+      background: color-mix(in srgb, var(--accent, #0A84FF) 24%, rgba(255, 255, 255, 0.08));
     }
 
     .song-item .search-title {
@@ -6238,9 +6259,10 @@
     }
 
     .header-toolbar {
-      padding: 5px var(--space-md);
+      padding: 0 14px;
+      min-height: 66px;
       display: flex;
-      gap: var(--space-sm);
+      gap: 8px;
       border-bottom: 1px solid var(--border);
       align-items: center;
       background: var(--material-thick);
@@ -6259,93 +6281,278 @@
     }
     .header-toolbar .btn,
     .header-toolbar .btn-live {
-      background: rgba(255, 255, 255, 0.06);
-      border-color: rgba(255, 255, 255, 0.1);
-      color: white;
+      background: transparent;
+      border-color: transparent;
+      /* The reference design paints toolbar glyphs pure white at rest. */
+      color: #ffffff;
       box-shadow: none;
+      border-radius: 10px;
+      transition: background 140ms ease, color 140ms ease,
+                  transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    .header-toolbar .btn:not(:disabled):hover,
+    .header-toolbar .btn-live:not(:disabled):hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+    }
+
+    .header-toolbar .btn:not(:disabled):active,
+    .header-toolbar .btn-live:not(:disabled):active {
+      transform: scale(0.93);
+    }
+
+    /* Unavailable toolbar glyphs dim to a warm grey rather than fading. */
+    .header-toolbar .btn:disabled,
+    .header-toolbar .btn-live:disabled {
+      color: #4a4846;
+      opacity: 1;
+    }
+
+    .header-toolbar .btn.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
     }
 
     .toolbar-icon-btn {
-      height: 30px;
-      padding: 0 10px !important;
+      height: 40px;
+      min-width: 40px;
+      padding: 0 7px !important;
       display: inline-flex !important;
       align-items: center;
       justify-content: center;
       box-sizing: border-box;
     }
-    #btn-ai-panel .ai-toolbar-label {
+
+    .toolbar-icon-btn svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* Filled chisel-marker art already fills its viewBox; a smaller box keeps
+       its painted glyph the same 18px as the line icons beside it. */
+    #btn-annotate svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Brand mark lives in the top toolbar so the window keeps one row of chrome. */
+    .toolbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 12px;
+      margin-right: 2px;
+      align-self: stretch;
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      flex-shrink: 0;
+    }
+
+    .toolbar-brand .settings-footer-plugin {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 900px) {
+      .toolbar-brand .settings-footer-plugin {
+        display: none;
+      }
+      .toolbar-brand {
+        padding-right: 8px;
+      }
+    }
+
+    [data-theme-mode="light"] .toolbar-brand {
+      border-right-color: rgba(0, 0, 0, 0.08);
+    }
+
+    [data-theme-mode="light"] .header-toolbar .btn,
+    [data-theme-mode="light"] .header-toolbar .btn-live {
+      color: #6f6a65 !important;
+    }
+
+    [data-theme-mode="light"] .header-toolbar .btn:not(:disabled):hover,
+    [data-theme-mode="light"] .header-toolbar .btn-live:not(:disabled):hover {
+      background: rgba(0, 0, 0, 0.05);
+      color: #1c1a18 !important;
+    }
+
+    .media-toolbar-text-btn {
       font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      line-height: 1;
-      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.01em;
     }
     
+    /* Neutral like the other toolbar buttons, so the mode switch is the only
+       colour in the top bar. */
     .add-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: var(--radius-sm);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
       border: none;
-      background: var(--accent);
-      color: white;
+      background: transparent;
+      color: #ffffff;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 600;
-      font-size: 16px;
+      font-size: 17px;
+      line-height: 1;
       transition: transform var(--duration-fast) var(--ease-spring),
-                  background var(--duration-instant) var(--ease-out);
+                  background var(--duration-instant) var(--ease-out),
+                  color var(--duration-instant) var(--ease-out);
       box-shadow: none;
     }
-    
+
     .add-btn:hover {
-      background: var(--accent-hover);
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
     }
     .add-btn:active {
       transform: scale(0.92);
     }
 
-    .toolbar-mode-switch {
-      display: flex;
-      background: rgba(255, 255, 255, 0.04);
-      padding: 2px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      flex-wrap: wrap;
+    [data-theme-mode="light"] .add-btn {
+      color: #6f6a65;
     }
-    
+    [data-theme-mode="light"] .add-btn:hover {
+      background: rgba(0, 0, 0, 0.05);
+      color: #1c1a18;
+    }
+
+    /* Text / Buttons switch: a dark pill with a warm thumb that slides over
+       the labels and throws its light into the track, as in the reference. */
+    .toolbar-mode-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: stretch;
+      background: #111010;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.035),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      isolation: isolate;
+      flex-wrap: nowrap;
+    }
+
+    /* The light the thumb throws: it travels with the thumb and is clipped by
+       the pill, so only the part inside the track shows. */
+    .t-mode-glow {
+      position: absolute;
+      top: 50%;
+      left: 3px;
+      width: 220px;
+      height: 170px;
+      margin-left: -110px;
+      transform: translate3d(0, -50%, 0);
+      background: radial-gradient(closest-side,
+        rgba(240, 106, 30, 0.5),
+        rgba(226, 87, 0, 0.28) 44%,
+        rgba(226, 87, 0, 0.08) 68%,
+        rgba(226, 87, 0, 0) 86%);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform 420ms cubic-bezier(0.68, -0.25, 0.3, 1.25);
+    }
+
+    .t-mode-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(to right, #e06735, #d44900);
+      box-shadow:
+        0 0 0 1px #e35200,
+        0 1px 2px rgba(0, 0, 0, 0.45),
+        0 2px 12px rgba(226, 87, 0, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.26);
+      pointer-events: none;
+      z-index: 1;
+      transition: transform 420ms cubic-bezier(0.68, -0.25, 0.3, 1.25);
+    }
+
     .t-btn {
-      padding: 6px 12px;
-      font-size: 11px;
+      position: relative;
+      z-index: 2;
+      width: 46px;
+      height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
       border: none;
       background: transparent;
-      color: var(--text-secondary);
-      text-transform: none;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      transition: color var(--duration-instant) var(--ease-out),
-                  background var(--duration-instant) var(--ease-out);
-      border-radius: calc(var(--settings-control-radius) - 1px);
-      min-width: 74px;
-      text-align: center;
+      /* Unselected segment label, kept dimmer than the active glyph. */
+      color: #d3d0ce;
+      transition: color 180ms ease-in-out;
+      border-radius: 50%;
     }
-    
+
+    .t-btn svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+
     .t-btn.active {
-      background: var(--accent);
-      color: white;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      background: transparent;
+      color: #ffffff;
+      box-shadow: none;
     }
-    
+
     .t-btn:disabled {
-      opacity: 0.35;
+      color: #4a4846;
+      opacity: 1;
       cursor: not-allowed;
     }
-    
+
     .t-btn:not(:disabled):hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      background: transparent;
+    }
+
+    .t-btn.active:not(:disabled):hover {
+      color: #ffffff;
+    }
+
+    [data-theme-mode="light"] .toolbar-mode-switch {
+      background: #f0eeec !important;
+      border-color: rgba(0, 0, 0, 0.08) !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+    }
+
+    [data-theme-mode="light"] .t-mode-glow {
+      background: radial-gradient(closest-side,
+        rgba(240, 106, 30, 0.34),
+        rgba(226, 87, 0, 0.2) 42%,
+        rgba(226, 87, 0, 0.06) 66%,
+        rgba(226, 87, 0, 0) 82%);
+    }
+
+    [data-theme-mode="light"] .t-btn {
+      color: #a5a09b !important;
+    }
+
+    [data-theme-mode="light"] .t-btn.active {
+      color: #ffffff !important;
+    }
+
+    [data-theme-mode="light"] .t-btn:not(:disabled):hover {
+      background: transparent !important;
+      color: #7c7772 !important;
+    }
+
+    [data-theme-mode="light"] .t-btn.active:not(:disabled):hover {
+      color: #ffffff !important;
     }
 
     #editor-container {
@@ -9395,7 +9602,36 @@
       white-space: nowrap;
     }
     .page-nav-tool-right {
-      left: calc(50% + 176px);
+      left: auto;
+      right: 12px;
+    }
+
+    #page-nav-bar .page-nav-settings-btn {
+      width: 30px;
+      min-width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 9px;
+      color: #8b98ae;
+      transition: color 0.15s, background 0.15s, transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    #page-nav-bar .page-nav-settings-btn:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #eef2f7;
+    }
+
+    #page-nav-bar .page-nav-settings-btn:active {
+      transform: translateY(-50%) scale(0.92);
+    }
+
+    #page-nav-bar .page-nav-settings-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    [data-theme-mode="light"] #page-nav-bar .page-nav-settings-btn {
+      color: #8a857f !important;
     }
 
     .page-nav-primary {
@@ -11376,6 +11612,90 @@
       cursor: not-allowed;
     }
 
+    /* Settings target switch — one filled pill that glides between the four
+       docking tabs, sized to the reference's 76x50 tab with a 16px gutter. */
+    #settings-target-switch {
+      /* Centred on the bar itself, so the gear on the left and the close button
+         on the right no longer pull the tabs off centre. */
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 50px;
+      min-height: 50px;
+      padding: 0 !important;
+      border: none !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      overflow: visible !important;
+    }
+
+    #settings-target-switch .settings-tabs-thumb {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 76px;
+      height: 50px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #settings-target-switch.is-thumb-ready .settings-tabs-thumb {
+      transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+                  width 300ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    #settings-target-switch .seg-btn {
+      position: relative;
+      z-index: 1;
+      flex: 0 0 auto;
+      height: 50px;
+      min-height: 50px;
+      min-width: 76px;
+      padding: 0 16px;
+      border-radius: 999px !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: #d3d0ce;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      transition: color 160ms ease;
+    }
+
+    #settings-target-switch .seg-btn.active {
+      background: transparent !important;
+      color: #ffffff !important;
+      box-shadow: none !important;
+    }
+
+    #settings-target-switch .seg-btn:hover:not(.active) {
+      color: #ffffff;
+      background: transparent !important;
+    }
+
+    [data-theme-mode="light"] #settings-target-switch .settings-tabs-thumb {
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    [data-theme-mode="light"] #settings-target-switch .seg-btn {
+      color: #55524f;
+    }
+
+    [data-theme-mode="light"] #settings-target-switch .seg-btn.active,
+    [data-theme-mode="light"] #settings-target-switch .seg-btn:hover:not(.active) {
+      color: #1c1c1e !important;
+    }
+
     .main-panel-stacks {
       display: grid !important;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -12263,10 +12583,11 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 7px 14px;
+      padding: 8px 14px;
       cursor: pointer;
       font-size: 13px;
-      color: var(--text);
+      /* Labels stay bright while the glyph beside them stays muted. */
+      color: var(--sm-sidebar-label, #ededef);
       white-space: nowrap;
       transition: background 0.1s, color 0.1s;
       border-radius: 0;
@@ -12274,10 +12595,10 @@
     }
     .sm-sidebar-item:hover {
       background: rgba(255,255,255,0.05);
-      color: var(--text);
+      color: var(--sm-sidebar-label-active, #ffffff);
     }
     .sm-sidebar-item.active {
-      color: var(--text);
+      color: var(--sm-sidebar-label-active, #ffffff);
       background: rgba(74,134,255,0.12);
     }
     .sm-sidebar-item.active::before {
@@ -12290,11 +12611,14 @@
     .sm-sidebar-item .cat-icon {
       width: 16px;
       height: 16px;
-      opacity: 0.6;
+      color: var(--sm-sidebar-icon, #78787a);
+      opacity: 1;
       flex-shrink: 0;
     }
     .sm-sidebar-item:hover .cat-icon,
-    .sm-sidebar-item.active .cat-icon { opacity: 1; }
+    .sm-sidebar-item.active .cat-icon {
+      color: var(--sm-sidebar-icon-active, #a3a3a7);
+    }
     .sm-content {
       flex: 1;
       overflow-y: auto;
@@ -12389,11 +12713,15 @@
       cursor: default;
       position: sticky;
       top: 0;
+      /* The title is the tabs and nothing else: the switch is centred in the
+         bar, so the bar keeps the height the switch needs. */
+      min-height: 64px;
       z-index: 5;
-      font-size: 13px;
-      font-weight: 400;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
       color: var(--text);
-      padding: 8px 18px;
+      padding: 7px 18px;
       background: var(--bg-panel, #1e1e2e);
       border-bottom: 1px solid rgba(255,255,255,0.08);
       letter-spacing: 0;
@@ -12882,6 +13210,424 @@
       letter-spacing: 0.5px;
     }
     
+    /* ── Settings pages: one layout system ───────────────────────────────
+       Scoped to the modal so the same field classes stay compact elsewhere.
+       Everything below is spacing, alignment and surface — no field changes. */
+    #settingsModal .sm-tab-panel {
+      padding-bottom: 28px;
+    }
+
+    #settingsModal .sm-panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #f2f2f4;
+      padding: 20px 24px 14px;
+      margin: 0;
+    }
+
+    #settingsModal .sm-tab-panel .settings-category-content,
+    #settingsModal .settings-category-content {
+      padding: 0 24px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    #settingsModal .settings-category-content > * {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    #settingsModal .settings-category-content > * + * {
+      margin-top: 20px;
+    }
+
+    /* Switch rows: label on the left, control on the right, note underneath. */
+    #settingsModal .mini-toggle {
+      width: 100%;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0;
+      padding: 0;
+      min-height: 34px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    #settingsModal .mini-toggle:hover {
+      color: #ffffff;
+    }
+
+    #settingsModal .mini-toggle input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      position: relative;
+      flex: 0 0 auto;
+      width: 38px;
+      height: 22px;
+      margin: 0;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: background 180ms ease;
+    }
+
+    #settingsModal .mini-toggle input[type="checkbox"]::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    #settingsModal .mini-toggle input[type="checkbox"]:checked {
+      background: var(--accent, #4a86ff);
+    }
+
+    #settingsModal .mini-toggle input[type="checkbox"]:checked::after {
+      transform: translateX(16px);
+    }
+
+    /* Some switch rows put the input first in the DOM; keep the label leading. */
+    #settingsModal .mini-toggle > span { order: 1; }
+    #settingsModal .mini-toggle > input[type="checkbox"] { order: 2; }
+
+    /* Secondary actions inside a page share the input surface. */
+    #settingsModal .settings-field .btn,
+    #settingsModal .settings-row .btn,
+    #settingsModal .mini-toggle + div .btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      color: rgba(255, 255, 255, 0.85) !important;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    #settingsModal .settings-textarea {
+      border-radius: 9px;
+      border-color: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.045);
+      font-size: 12.5px;
+      padding: 10px 11px;
+      line-height: 1.5;
+    }
+
+    #settingsModal .settings-textarea:focus {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+    }
+
+    #settingsModal .settings-field .btn:hover,
+    #settingsModal .settings-row .btn:hover {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: #ffffff !important;
+    }
+
+    /* Colour swatches line up with the text field beside them. */
+    #settingsModal .color-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #settingsModal .color-row input[type="text"] {
+      height: 34px;
+      border-radius: 9px;
+      border-color: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    #settingsModal .color-row input[type="color"] {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      background: transparent;
+      transition: border-color 0.15s ease;
+    }
+
+    #settingsModal .color-row input[type="color"]:hover {
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: none;
+    }
+
+    #settingsModal .color-row input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    /* Any colour picker in a settings page renders as the same small swatch. */
+    #settingsModal input[type="color"] {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    #settingsModal input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    #settingsModal input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 8px;
+    }
+
+    #settingsModal .color-row input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 8px;
+    }
+
+    #settingsModal .mini-toggle + div {
+      margin-top: 8px !important;
+      font-size: 11.5px !important;
+      line-height: 1.5 !important;
+      color: rgba(255, 255, 255, 0.42) !important;
+      max-width: 74ch;
+    }
+
+    #settingsModal .settings-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px 20px;
+      margin-bottom: 0;
+      align-items: start;
+    }
+
+    #settingsModal .settings-row.keep-two-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #settingsModal .settings-row.compact-three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #settingsModal .settings-field {
+      margin-bottom: 0;
+      min-width: 0;
+    }
+
+    #settingsModal .settings-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.035em;
+      color: rgba(255, 255, 255, 0.55);
+      margin-bottom: 7px;
+      line-height: 1.25;
+    }
+
+    #settingsModal .settings-input,
+    #settingsModal .settings-select {
+      height: 34px;
+      min-height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border-color: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.045);
+      font-size: 12.5px;
+    }
+
+    #settingsModal .settings-input:focus,
+    #settingsModal .settings-select:focus {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+    }
+
+    /* Stepper reads as one control instead of a field with a detached keypad. */
+    #settingsModal .numeric-stepper-wrap {
+      grid-template-columns: minmax(0, 1fr) 26px;
+      gap: 0;
+    }
+
+    #settingsModal .numeric-stepper-input-wrap {
+      min-height: 34px;
+      border-radius: 9px 0 0 9px;
+      border-color: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    #settingsModal .numeric-stepper-unit {
+      padding-right: 9px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    #settingsModal .numeric-stepper-buttons {
+      width: 26px;
+      padding: 0;
+      gap: 0;
+      align-self: stretch;
+      border-radius: 0 9px 9px 0;
+      border-color: rgba(255, 255, 255, 0.09);
+      border-left: 0;
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    #settingsModal .numeric-stepper-buttons button {
+      background: transparent;
+      color: rgba(255, 255, 255, 0.55);
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    #settingsModal .numeric-stepper-buttons button + button {
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    #settingsModal .numeric-stepper-buttons button:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    /* Slider rows: label and value chip share a line, thin track underneath. */
+    #settingsModal .slider-container {
+      margin-bottom: 0;
+      padding-top: 0;
+    }
+
+    #settingsModal .slider-header {
+      margin-bottom: 10px;
+    }
+
+    #settingsModal .slider-header .settings-label {
+      margin-bottom: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.035em;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    #settingsModal .slider-value {
+      min-width: 44px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    /* Icon pickers share the input surface; the selected cell is a pill, not a
+       solid accent block, so text and icon controls read as one family. */
+    #settingsModal .segmented-picker:not(#settings-target-switch) {
+      padding: 3px;
+      gap: 3px;
+      min-height: 34px;
+      border-radius: 9px;
+      border-color: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn {
+      min-height: 28px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      box-shadow: none;
+    }
+
+    #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn.align-icon.active svg {
+      stroke: #ffffff;
+      opacity: 1;
+    }
+
+    [data-theme-mode="light"] #settingsModal .settings-label,
+    [data-theme-mode="light"] #settingsModal .slider-header .settings-label {
+      color: rgba(0, 0, 0, 0.55);
+    }
+
+    [data-theme-mode="light"] #settingsModal .settings-input,
+    [data-theme-mode="light"] #settingsModal .settings-select,
+    [data-theme-mode="light"] #settingsModal .numeric-stepper-input-wrap,
+    [data-theme-mode="light"] #settingsModal .numeric-stepper-buttons,
+    [data-theme-mode="light"] #settingsModal .segmented-picker:not(#settings-target-switch) {
+      background: rgba(0, 0, 0, 0.035);
+      border-color: rgba(0, 0, 0, 0.12);
+    }
+
+    /* Feedback page: one neutral action set, one solid primary. */
+    #settingsModal .feedback-note {
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    #settingsModal .feedback-note a {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    #settingsModal .feedback-btn-outline,
+    #settingsModal .feedback-btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.85);
+      box-shadow: none;
+    }
+
+    #settingsModal .feedback-btn-outline:hover,
+    #settingsModal .feedback-btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    #settingsModal .feedback-btn-primary {
+      background: var(--accent);
+      border: 1px solid transparent;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: none;
+    }
+
+    #settingsModal .feedback-btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    [data-theme-mode="light"] #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn.active {
+      background: rgba(0, 0, 0, 0.1);
+      color: #1c1c1e;
+    }
+
+    @media (max-width: 760px) {
+      #settingsModal .settings-row,
+      #settingsModal .settings-row.keep-two-cols,
+      #settingsModal .settings-row.compact-three {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
     .settings-slider {
       width: 100%;
       height: 4px;
@@ -16213,4 +16959,464 @@
 
 #previewMainText {
   padding-left: 20px;
+}
+
+/* =====================================================================
+   Reference redesign (measured from the reference window)
+   page #111010 | surface #161414 | border #252323 | control #201e1e
+   text #ffffff | muted #b6b3b0 | accent #ed622b
+   Dark mode only: light theme keeps its own palette below upstream.
+   ===================================================================== */
+html:not([data-theme-mode="light"]) body {
+  --bsp-surface: #161414;
+  --bsp-border: #252323;
+  --bsp-control: #201e1e;
+  --bsp-text: #ffffff;
+  --bsp-muted: #b6b3b0;
+  --bsp-accent: #ed622b;
+}
+
+/* --- Media strip: each group becomes one bordered card --------------- */
+/* Docked in OBS the strip has very little room, so it runs a compact
+   scale: 10px group labels, 11px segment text, 22px segment rows. */
+/* One dial for the docked strip: raise these two values to scale the whole
+   media control block back up. */
+html:not([data-theme-mode="light"]) .main-panel-stacks {
+  --stack-label-size: 10px;
+  --stack-seg-size: 11px;
+  --stack-seg-height: 22px;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks > div {
+  background: var(--bsp-surface);
+  border: 1px solid var(--bsp-border);
+  border-radius: 10px;
+  padding: 6px 8px 7px;
+  gap: 4px !important;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks > div > span {
+  font-size: var(--stack-label-size) !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  color: var(--bsp-muted) !important;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks .segmented-picker {
+  background: var(--bsp-control);
+  border: 1px solid var(--bsp-border);
+  border-radius: 8px;
+  padding: 2px !important;
+  gap: 2px !important;
+  min-height: 30px;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks #line-picker,
+html:not([data-theme-mode="light"]) .main-panel-stacks #ratio-picker,
+html:not([data-theme-mode="light"]) .main-panel-stacks #bg-mode-picker,
+html:not([data-theme-mode="light"]) .main-panel-stacks #bg-type-picker {
+  grid-auto-rows: minmax(var(--stack-seg-height), auto) !important;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn {
+  min-height: var(--stack-seg-height) !important;
+  padding: 1px 6px !important;
+  font-size: var(--stack-seg-size) !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  color: var(--bsp-muted) !important;
+  background: transparent;
+  border-radius: 6px;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn:hover {
+  color: var(--bsp-text) !important;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn.active {
+  background: var(--bsp-accent) !important;
+  color: #ffffff !important;
+  box-shadow: none;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn:disabled {
+  color: rgba(182, 179, 176, 0.35) !important;
+  background: transparent;
+}
+
+/* Background color swatches fill the row next to BG/GB */
+html:not([data-theme-mode="light"]) .main-panel-stacks .bg-color-wrap {
+  width: 26px !important;
+  min-width: 26px !important;
+}
+
+html:not([data-theme-mode="light"]) .main-panel-stacks .bg-color-wrap input[type="color"] {
+  border-radius: 6px;
+}
+
+/* Bible Version / Get-Lyrics wide buttons under Mode */
+html:not([data-theme-mode="light"]) .main-panel-stacks #footer-bible-version-btn,
+html:not([data-theme-mode="light"]) .main-panel-stacks #footer-auto-lyrics-btn,
+html:not([data-theme-mode="light"]) .main-panel-stacks #main-get-lyrics-btn {
+  min-height: var(--stack-seg-height) !important;
+  font-size: var(--stack-seg-size) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  color: var(--bsp-text) !important;
+  background: var(--bsp-control) !important;
+  border: 1px solid var(--bsp-border);
+  border-radius: 8px;
+  padding: 0 8px !important;
+}
+
+/* --- Scripture list: reference measured type (13px body, 37px rows) --
+   Reference geometry, in CSS px at 2x: card inset 16, rows 37 tall with
+   4px between them, 8px radius, 1px #252323 hairline, number gutter 15px
+   with text starting at 28px, label 12px uppercase #b6b3b0. */
+html:not([data-theme-mode="light"]) #lyric-buttons {
+  background: var(--bsp-surface);
+  border: 1px solid var(--bsp-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+html:not([data-theme-mode="light"]) #lyric-buttons .section-block {
+  background: transparent;
+  border-left: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0 0 14px;
+  box-shadow: none;
+}
+
+html:not([data-theme-mode="light"]) #lyric-buttons .section-block:last-child {
+  margin-bottom: 0;
+}
+
+html:not([data-theme-mode="light"]) .section-label {
+  color: var(--bsp-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  margin: 0 0 10px 3px;
+}
+
+/* One verse per row, one line per verse, always clipped with an ellipsis */
+html:not([data-theme-mode="light"]) .lyric-row {
+  position: relative;
+  gap: 0 !important;
+  margin-bottom: 4px !important;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn {
+  display: flex;
+  align-items: center;
+  height: 37px;
+  min-height: 37px;
+  max-height: 37px;
+  box-sizing: border-box;
+  padding: 0 14px 0 15px !important;
+  background: var(--bsp-surface);
+  border: 1px solid var(--bsp-border);
+  border-radius: 8px;
+  color: var(--bsp-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: none;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn br {
+  display: none;
+}
+
+/* Version gradients are set inline by applyBibleActiveButtonStyle; the
+   reference list is flat, so the surface wins over the inline paint. */
+html:not([data-theme-mode="light"]) .lyric-btn,
+html:not([data-theme-mode="light"]) .lyric-btn.active {
+  background: var(--bsp-surface) !important;
+  border-color: var(--bsp-border) !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn:hover,
+html:not([data-theme-mode="light"]) .lyric-btn.active:hover {
+  background: #1b1919 !important;
+  border-color: #322f2f !important;
+  transform: none;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn.active {
+  border-color: rgba(237, 98, 43, 0.6) !important;
+  color: var(--bsp-text);
+}
+
+/* Verse number: plain accent type on the row background, on the baseline,
+   inside a fixed gutter so every verse's text starts at the same x. */
+html:not([data-theme-mode="light"]) .lyric-btn .jo-verse-sup {
+  display: inline-block;
+  min-width: 11px;
+  margin: 0 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  vertical-align: baseline;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: inherit;
+  color: var(--bsp-accent);
+  text-shadow: none;
+  flex: 0 0 auto;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn .live-indicator {
+  position: static !important;
+  margin-left: 8px;
+  flex: 0 0 auto;
+  font-size: 10px;
+}
+
+/* Search/reference highlight inside a verse row: accent tint, inline so
+   the single-line row never breaks. */
+html:not([data-theme-mode="light"]) .lyric-btn .jo-highlight {
+  display: inline;
+  margin: 0;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(237, 98, 43, 0.2) !important;
+  box-shadow: inset 0 0 0 1px rgba(237, 98, 43, 0.32);
+  color: var(--bsp-text);
+  word-break: normal;
+}
+
+/* Add-to-setlist plus: a quiet circle that only appears on row hover */
+html:not([data-theme-mode="light"]) .quick-add {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--bsp-surface);
+  color: var(--bsp-muted);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+html:not([data-theme-mode="light"]) .lyric-row:hover .quick-add,
+html:not([data-theme-mode="light"]) .quick-add:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html:not([data-theme-mode="light"]) .quick-add:hover {
+  background: rgba(237, 98, 43, 0.14);
+  border-color: rgba(237, 98, 43, 0.5);
+  color: var(--bsp-accent);
+  transform: translateY(-50%);
+}
+
+html:not([data-theme-mode="light"]) .quick-add:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+/* --- Dock row: 50px ringed chips, 13px type, round arrows ------------ */
+html:not([data-theme-mode="light"]) .nav-row {
+  gap: 8px;
+}
+
+html:not([data-theme-mode="light"]) .nav-row > .btn,
+html:not([data-theme-mode="light"]) .nav-row > button {
+  min-height: 50px;
+  padding: 0 16px !important;
+  background: var(--bsp-surface) !important;
+  border: 1px solid var(--bsp-border) !important;
+  border-radius: 12px;
+  color: var(--bsp-text) !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+
+html:not([data-theme-mode="light"]) .nav-row .btn-live {
+  background: var(--bsp-accent) !important;
+  border-color: var(--bsp-accent) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
+  background: var(--bsp-surface) !important;
+  border: 1px solid var(--bsp-border) !important;
+  border-radius: 12px !important;
+  height: 50px !important;
+  min-height: 50px;
+  padding: 0 64px 0 16px !important;
+  font-size: 13px !important;
+  color: var(--bsp-text) !important;
+}
+
+html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search::placeholder {
+  color: #6f6b69;
+}
+
+html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair {
+  gap: 8px;
+}
+
+html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button {
+  width: 50px !important;
+  min-width: 50px !important;
+  height: 50px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: var(--bsp-surface) !important;
+  border: 1px solid var(--bsp-border) !important;
+  color: var(--bsp-text) !important;
+  font-size: 15px !important;
+}
+
+/* --- Click stability -------------------------------------------------
+   The rows used to jitter: each one carried will-change: transform plus
+   translateZ(0), so hovering and clicking flipped compositing layers and
+   re-rastered the text, and the transition list animated `transform` and
+   the shorthand `background` the app rewrites inline on every click.
+   Rows now never transform and only colour changes are animated. */
+html:not([data-theme-mode="light"]) .lyric-btn,
+html:not([data-theme-mode="light"]) .lyric-btn:hover,
+html:not([data-theme-mode="light"]) .lyric-btn:active,
+html:not([data-theme-mode="light"]) .lyric-btn.active {
+  transform: none !important;
+  will-change: auto !important;
+  backface-visibility: visible !important;
+  -webkit-backface-visibility: visible !important;
+  transition: background-color 120ms var(--ease-out),
+              border-color 120ms var(--ease-out) !important;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn:focus,
+html:not([data-theme-mode="light"]) .lyric-btn:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme-mode="light"]) .lyric-row:hover .lyric-btn {
+  transform: none !important;
+}
+
+html:not([data-theme-mode="light"]) .quick-add {
+  will-change: auto !important;
+  transition: opacity 120ms ease,
+              background-color 120ms ease,
+              color 120ms ease,
+              border-color 120ms ease !important;
+}
+
+/* Live marker keeps its own slot at the row's right edge instead of being
+   pushed past the clip by the single-line text. */
+html:not([data-theme-mode="light"]) .lyric-btn.has-live,
+html:not([data-theme-mode="light"]) .lyric-btn:has(.live-indicator) {
+  padding-right: 96px !important;
+}
+
+html:not([data-theme-mode="light"]) .lyric-btn .live-indicator {
+  position: absolute !important;
+  right: 40px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 18px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--bsp-accent);
+  background: rgba(237, 98, 43, 0.16);
+}
+
+/* Strip spacing at the compact scale */
+html:not([data-theme-mode="light"]) .main-panel-stacks {
+  column-gap: 6px !important;
+  row-gap: 6px !important;
+  gap: 4px !important;
+  padding-top: 8px !important;
+}
+
+/* OBS docks are often under 560px wide: tighten once more so the four
+   groups stay on one row without clipping their labels or segments. */
+html:not([data-theme-mode="light"]) .main-panel-stacks > div > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 560px) {
+  html:not([data-theme-mode="light"]) .main-panel-stacks {
+    --stack-label-size: 9px;
+    --stack-seg-size: 10px;
+    --stack-seg-height: 20px;
+    column-gap: 4px !important;
+  }
+
+  html:not([data-theme-mode="light"]) .main-panel-stacks > div {
+    padding: 5px 6px 6px;
+  }
+
+  html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn {
+    padding: 1px 3px !important;
+    border-radius: 5px;
+  }
+
+  html:not([data-theme-mode="light"]) .main-panel-stacks .bg-color-wrap {
+    width: 22px !important;
+    min-width: 22px !important;
+  }
+}
+
+/* Book-name completion preview: one centred line inside the search box, the
+   typed text invisible in front of it so the suggestion starts exactly where
+   the typing ends, and never wrapping or shrinking. */
+.bsp-book-ghost {
+  align-items: center;
+  overflow: hidden;
+}
+
+.bsp-book-ghost-typed,
+.bsp-book-ghost-rest {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+
+.bsp-book-ghost-rest {
+  color: #8d8985;
+}
+
+/* The dock search loses the P (pin) and R (recent) chips: the setlist already
+   covers pinned/recent references, and the box needs the room. Hidden rather
+   than removed so the markup and its handlers stay for a later decision. */
+.nav-mirror-search-tool {
+  display: none !important;
+}
+
+html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
+  padding-right: 16px !important;
 }

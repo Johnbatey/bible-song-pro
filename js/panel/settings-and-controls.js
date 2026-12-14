@@ -137,7 +137,6 @@
           refFontSize: 30,
           contentFontSize: 33,
           refTextTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           bibleVerseXAlign: 'center',
@@ -149,12 +148,10 @@
           offsetX: 0,
           offsetY: 0,
           anchor: 'bottom',
-          autoAdjustHeight: true
         },
         songs: {
           contentFontSize: 30,
           textTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           lineSpacing: 1.1,
@@ -165,7 +162,6 @@
           offsetX: 0,
           offsetY: 0,
           anchor: 'bottom',
-          autoAdjustHeight: true
         }
       },
       'rounded-card': {
@@ -175,7 +171,6 @@
           refFontSize: 30,
           contentFontSize: 33,
           refTextTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           bibleVerseXAlign: 'center',
@@ -187,12 +182,10 @@
           offsetX: 0,
           offsetY: 0,
           anchor: 'bottom',
-          autoAdjustHeight: true
         },
         songs: {
           contentFontSize: 30,
           textTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           lineSpacing: 1.1,
@@ -203,7 +196,6 @@
           offsetX: 0,
           offsetY: 0,
           anchor: 'bottom',
-          autoAdjustHeight: true
         }
       },
       'square-card': {
@@ -213,7 +205,6 @@
           refFontSize: 30,
           contentFontSize: 33,
           refTextTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           bibleVerseXAlign: 'center',
@@ -225,7 +216,6 @@
           offsetX: 0,
           offsetY: 25,
           anchor: 'bottom',
-          autoAdjustHeight: true
         }
       },
       'top-anchor': {
@@ -235,7 +225,6 @@
           refFontSize: 30,
           contentFontSize: 33,
           refTextTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           bibleVerseXAlign: 'center',
@@ -247,12 +236,10 @@
           offsetX: 0,
           offsetY: 0,
           anchor: 'top',
-          autoAdjustHeight: true
         },
         songs: {
           contentFontSize: 30,
           textTransform: 'uppercase',
-          autoResize: 'shrink',
           primaryXAlign: 'center',
           yAlign: 'middle',
           lineSpacing: 1.1,
@@ -263,7 +250,6 @@
           offsetX: 0,
           offsetY: 0,
           anchor: 'top',
-          autoAdjustHeight: true
         }
       }
     };
@@ -299,7 +285,6 @@
       const presetTarget = normalizeLtPresetTarget(target);
       const source = (values && typeof values === 'object') ? values : {};
       const shared = {
-        autoResize: source.autoResize || 'shrink',
         primaryXAlign: source.primaryXAlign || 'center',
         yAlign: source.yAlign || 'middle',
         lineSpacing: Number(source.lineSpacing ?? 1.1),
@@ -309,8 +294,7 @@
         borderRadius: Number(source.borderRadius ?? 0),
         offsetX: Number(source.offsetX ?? 0),
         offsetY: Number(source.offsetY ?? 0),
-        anchor: source.anchor === 'top' ? 'top' : 'bottom',
-        autoAdjustHeight: source.autoAdjustHeight !== false
+        anchor: source.anchor === 'top' ? 'top' : 'bottom'
       };
       if (presetTarget === 'songs') {
         return {
@@ -331,7 +315,6 @@
     function getCurrentLtPresetValues(target = getEffectiveSettingsTargetTab()) {
       const presetTarget = normalizeLtPresetTarget(target);
       const base = {
-        autoResize: document.getElementById('auto-resize-lt')?.value || 'shrink',
         primaryXAlign: presetTarget === 'songs' ? (ltHAlignSongs || 'center') : (ltHAlignBible || 'center'),
         yAlign: presetTarget === 'songs' ? (ltVAlignSongs || 'middle') : (ltVAlignBible || 'middle'),
         lineSpacing: Number(document.getElementById('line-height-lt')?.value || 1.1),
@@ -341,8 +324,7 @@
         borderRadius: Number(document.getElementById('lt-border-radius')?.value || 0),
         offsetX: Number(document.getElementById('lt-offset-x')?.value || 0),
         offsetY: Number(document.getElementById('lt-offset-y')?.value || 0),
-        anchor: ltAnchorMode === 'top' ? 'top' : 'bottom',
-        autoAdjustHeight: !!document.getElementById('auto-adjust-lt-height')?.checked
+        anchor: ltAnchorMode === 'top' ? 'top' : 'bottom'
       };
       if (presetTarget === 'songs') {
         return {
@@ -364,7 +346,6 @@
       if (!a || !b) return false;
       const presetTarget = normalizeLtPresetTarget(target);
       const sharedMatch =
-        String(a.autoResize || 'shrink') === String(b.autoResize || 'shrink') &&
         String(a.primaryXAlign || 'center') === String(b.primaryXAlign || 'center') &&
         String(a.yAlign || 'middle') === String(b.yAlign || 'middle') &&
         Number(a.lineSpacing) === Number(b.lineSpacing) &&
@@ -375,7 +356,6 @@
         Number(a.offsetX) === Number(b.offsetX) &&
         Number(a.offsetY) === Number(b.offsetY) &&
         String(a.anchor || 'bottom') === String(b.anchor || 'bottom') &&
-        !!a.autoAdjustHeight === !!b.autoAdjustHeight &&
         Number(a.contentFontSize) === Number(b.contentFontSize);
       if (!sharedMatch) return false;
       if (presetTarget === 'songs') {
@@ -497,11 +477,6 @@
 
       const ltFontEl = document.getElementById('font-size-lt-val');
       if (ltFontEl) ltFontEl.value = String(presetTarget === 'songs' ? ltFontSongs : ltFontBible);
-      const autoResizeEl = document.getElementById('auto-resize-lt');
-      if (autoResizeEl) autoResizeEl.value = preset.autoResize || 'shrink';
-      const autoAdjustEl = document.getElementById('auto-adjust-lt-height');
-      if (autoAdjustEl) autoAdjustEl.checked = !!preset.autoAdjustHeight;
-      autoAdjustLtHeight = !!preset.autoAdjustHeight;
       ltAnchorMode = preset.anchor === 'top' ? 'top' : 'bottom';
 
       setSliderControlValue('line-height-lt', Number(preset.lineSpacing ?? 1.1));
@@ -698,8 +673,13 @@
       const input = document.getElementById(id);
       if (!input) return;
       const step = Number(input.step);
-      const min = Number(input.min);
-      const max = Number(input.max);
+      /* An input with no min/max is free: Number('') is 0, so an absent
+         attribute must not be read as a limit, or the arrow clamps every size
+         to 0pt. */
+      const minRaw = String(input.min ?? '').trim();
+      const maxRaw = String(input.max ?? '').trim();
+      const min = minRaw === '' ? NaN : Number(minRaw);
+      const max = maxRaw === '' ? NaN : Number(maxRaw);
       const current = Number(input.value);
       const base = Number.isFinite(current) ? current : (Number.isFinite(min) ? min : 0);
       let next = base + ((Number(direction) || 0) * (Number.isFinite(step) && step > 0 ? step : 1));
@@ -834,7 +814,6 @@
     }
 
     function onAnyControlChange(opts = {}) {
-      autoAdjustLtHeight = document.getElementById('auto-adjust-lt-height').checked;
       const versionToggle = document.getElementById('version-switch-updates-live');
       if (versionToggle) versionSwitchUpdatesLive = versionToggle.checked;
       if (isFocusedWorkspaceMode()) saveFocusedWorkspaceControlsForTab(sidebarTab);

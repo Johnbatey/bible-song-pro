@@ -144,7 +144,9 @@
       const pages = [];
       sections.forEach((section, sectionIndex) => {
         const tag = section.tag || (sectionIndex === 0 ? fallbackTag : `Verse ${sectionIndex + 1}`);
-        splitSongSectionLines(section.lines, 6).forEach((chunk) => {
+        // A projects the section whole; 1, 2 and 4 split it into pages that size.
+        const chunkSize = isAllLinesMode() ? section.lines.length : Math.max(1, Number(linesPerPage) || 1);
+        splitSongSectionLines(section.lines, chunkSize).forEach((chunk) => {
           pages.push({
             text: renderSongPageHtml(chunk),
             raw: chunk.join('\n'),
@@ -287,9 +289,14 @@
       return value;
     }
 
+    function resolveLinesPerPage(isBible, lineCountOverride = null) {
+      const requested = Math.max(1, Number(lineCountOverride) || Number(linesPerPage) || 1);
+      return isBible ? Math.min(2, requested) : requested;
+    }
+
     function getPagesCacheKey(item, isBible, lineCountOverride) {
       if (!item) return '';
-      const effectiveLinesPerPage = Math.max(1, Number(lineCountOverride) || Number(linesPerPage) || 1);
+      const effectiveLinesPerPage = resolveLinesPerPage(isBible, lineCountOverride);
       if (item.pageSnapshot && typeof item.pageSnapshot === 'object') {
         const snapshot = item.pageSnapshot;
         return [
@@ -327,7 +334,7 @@
       if (cacheKey && ITEM_PAGES_CACHE.has(cacheKey)) {
         return ITEM_PAGES_CACHE.get(cacheKey);
       }
-      const effectiveLinesPerPage = Math.max(1, Number(lineCountOverride) || Number(linesPerPage) || 1);
+      const effectiveLinesPerPage = resolveLinesPerPage(isBible, lineCountOverride);
       if (item.pageSnapshot && typeof item.pageSnapshot === 'object') {
         const snapshot = item.pageSnapshot;
         return setBoundedCacheValue(ITEM_PAGES_CACHE, cacheKey, [{
@@ -1049,7 +1056,7 @@
       });
       const activeBtn = container.querySelector('.lyric-btn.active');
       if (activeBtn && !isButtonInView(container, activeBtn)) {
-        activeBtn.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        activeBtn.scrollIntoView({ block: 'nearest', behavior: 'auto' });
       }
       refreshProjectLiveButtonState();
     }
@@ -1098,6 +1105,7 @@
           badge.className = 'live-indicator';
           badge.innerText = '[LIVE]';
           btn.appendChild(badge);
+          btn.classList.add('has-live');
         }
 
         if (isBible) {
@@ -1141,11 +1149,13 @@
       }
       const activeBtn = container.querySelector('.lyric-btn.active');
       if (!skipAutoScroll && activeBtn && !isButtonInView(container, activeBtn)) {
-        activeBtn.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        activeBtn.scrollIntoView({ block: 'nearest', behavior: 'auto' });
       }
       refreshProjectLiveButtonState();
       updateCustomModeAvailability();
       updateTextEditorModeAvailability();
+      // A and 4 only exist where sections do; a setlist entry follows its own kind.
+      if (typeof updateLinePickerAvailability === 'function') updateLinePickerAvailability();
       if (typeof updateFocusedEditorBanner === 'function') updateFocusedEditorBanner();
     }
 
@@ -1316,69 +1326,6 @@
     function getCurrentTransitionDuration() {
       const raw = document.getElementById('song-transition-duration')?.value || "0.8";
       return Math.max(0.1, Math.min(10, parseFloat(raw) || 0.8));
-    }
-
-    function getAutoResizeMeasureText(raw, isBible) {
-      const text = String(raw || '');
-      if (!isBible) return text;
-      return text
-        .split('\n')
-        .map(line => line.replace(/^\s*\d+\s+/, ''))
-        .join('\n');
-    }
-
-    function estimateWrappedLineCount(text, maxWidthPx, fontSizePt, fontFamily, fontWeight) {
-      if (!text) return 0;
-      if (!Number.isFinite(maxWidthPx) || maxWidthPx <= 0) return String(text).split('\n').length;
-      const cacheKey = [
-        hashTextFast(text),
-        Math.round(maxWidthPx),
-        Number(fontSizePt) || 0,
-        fontFamily || 'sans-serif',
-        fontWeight || '700'
-      ].join('|');
-      if (WRAPPED_LINE_ESTIMATE_CACHE.has(cacheKey)) {
-        return WRAPPED_LINE_ESTIMATE_CACHE.get(cacheKey);
-      }
-      const canvas = estimateWrappedLineCount._canvas || (estimateWrappedLineCount._canvas = document.createElement('canvas'));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return String(text).split('\n').length;
-      const sizePx = (Number(fontSizePt) || 0) * (96 / 72);
-      const weight = fontWeight || '700';
-      ctx.font = `${weight} ${sizePx}px ${fontFamily || 'sans-serif'}`;
-      const spaceWidth = ctx.measureText(' ').width || 0;
-      const lines = String(text).split('\n');
-      let total = 0;
-      lines.forEach((line) => {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          total += 1;
-          return;
-        }
-        const hasSpaces = /\s/.test(trimmed);
-        const parts = hasSpaces ? trimmed.split(/\s+/) : Array.from(trimmed);
-        let lineWidth = 0;
-        let lineCount = 1;
-        parts.forEach((part) => {
-          const partWidth = ctx.measureText(part).width || 0;
-          const addWidth = (lineWidth === 0) ? partWidth : (hasSpaces ? spaceWidth + partWidth : partWidth);
-          if (lineWidth + addWidth <= maxWidthPx || lineWidth === 0) {
-            lineWidth += addWidth;
-          } else {
-            lineCount += 1;
-            lineWidth = partWidth;
-          }
-          if (partWidth > maxWidthPx) {
-            const extra = Math.ceil(partWidth / maxWidthPx) - 1;
-            if (extra > 0) {
-              lineCount += extra;
-              lineWidth = partWidth % maxWidthPx;
-            }
-          }
-        });
-        total += lineCount;
-      });
-      return setBoundedCacheValue(WRAPPED_LINE_ESTIMATE_CACHE, cacheKey, total, WRAPPED_LINE_ESTIMATE_CACHE_LIMIT);
     }
 
     function estimateFullTextHeightPx(lineCount, fontSizePt, lineHeight, isBible, refFontSizePt) {
