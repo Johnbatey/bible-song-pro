@@ -17162,8 +17162,8 @@ html:not([data-theme-mode="light"]) .lyric-btn.active {
    inside a fixed gutter so every verse's text starts at the same x. */
 html:not([data-theme-mode="light"]) .lyric-btn .jo-verse-sup {
   display: inline-block;
-  min-width: 11px;
-  margin: 0 2px 0 0;
+  min-width: 1.5em;
+  margin: 0 6px 0 0;
   padding: 0;
   border: 0;
   border-radius: 0;
