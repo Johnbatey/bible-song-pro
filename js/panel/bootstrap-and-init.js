@@ -620,14 +620,15 @@
       const input = document.getElementById('song-search');
       if (!box || !input) return;
       if (sidebarTab !== 'bible' || !_acBooks.length) { box.style.display = 'none'; return; }
-      const q = normalizeSearchText(input.value).trim();
+      const rawInput = String(input.value || '');
+      const q = normalizeSearchText(rawInput).trim();
       if (!q) {
         box.style.display = 'none';
         _acIdx = -1;
         return;
       }
       setBibleReferencePickerOpen(false);
-      const referenceQuery = parseBibleReferenceQuery(q);
+      const referenceQuery = parseBibleReferenceQuery(rawInput);
       if (referenceQuery) {
         if (!activeBibleVersion && Object.keys(bibles).length > 0) {
           activeBibleVersion = Object.keys(bibles)[0];
