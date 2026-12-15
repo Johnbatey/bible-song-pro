@@ -1852,7 +1852,12 @@
     function handleSearchImmediate(qRaw, tabAtInput) {
       const targetTab = getSearchTabKey(tabAtInput || sidebarTab);
       if (sidebarTab !== targetTab) return;
-      let q = normalizeSearchText(qRaw || "");
+      const rawQuery = String(qRaw || "");
+      if (targetTab === 'bible' && parseBibleReferenceQuery(rawQuery)) {
+        renderBibleSearchResults(rawQuery);
+        return;
+      }
+      let q = normalizeSearchText(rawQuery);
       // Normalize "Book chapter verse" to "Book chapter:verse" (space as colon)
       if (targetTab === 'bible' && !q.includes(':')) {
         const spaceVerseMatch = q.match(/^([\p{L}1-3 ]+\s+\d+)\s+(\d+(?:-\d+)?)$/u);
@@ -1923,19 +1928,26 @@
     function handleSearchEnter(e) {
       if (e.key !== 'Enter') return;
       const qRaw = (document.getElementById('song-search').value || "");
-      let q = normalizeSearchText(qRaw).trim();
       if (sidebarTab !== 'bible') return;
-      // Normalize "Book chapter verse" to "Book chapter:verse" (space as colon)
-      if (!q.includes(':')) {
-        const spaceVerseMatch = q.match(/^([\p{L}1-3 ]+\s+\d+)\s+(\d+(?:-\d+)?)$/u);
-        if (spaceVerseMatch) q = spaceVerseMatch[1] + ':' + spaceVerseMatch[2];
+      let parsed = parseBibleReferenceQuery(qRaw);
+      if (!parsed) {
+        let q = normalizeSearchText(qRaw).trim();
+        // Normalize "Book chapter verse" to "Book chapter:verse" (space as colon)
+        if (!q.includes(':')) {
+          const spaceVerseMatch = q.match(/^([\p{L}1-3 ]+\s+\d+)\s+(\d+(?:-\d+)?)$/u);
+          if (spaceVerseMatch) q = spaceVerseMatch[1] + ':' + spaceVerseMatch[2];
+        }
+        if (!q.includes(':')) return;
+        e.preventDefault();
+        parsed = parseBibleReferenceQuery(q);
+        if (!parsed || !parsed.versePrefix) { handleSearch(); return; }
+      } else {
+        if (!parsed.versePrefix) return;
+        e.preventDefault();
       }
-      if (!q.includes(':')) return;
-      e.preventDefault();
-      const parsed = parseBibleReferenceQuery(q);
-      if (!parsed || !parsed.versePrefix) { handleSearch(); return; }
       const verseStart = parsed.versePrefix;
-      const verseEnd = null;
+      const sameChapter = parsed.chapterEnd == null || String(parsed.chapterEnd) === String(parsed.chapterStart);
+      const verseEnd = sameChapter && parsed.verseEnd != null ? String(parsed.verseEnd) : null;
       if (!activeBibleVersion && Object.keys(bibles).length > 0) {
         activeBibleVersion = Object.keys(bibles)[0];
         renderVersionBar();

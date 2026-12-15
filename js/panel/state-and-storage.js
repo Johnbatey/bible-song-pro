@@ -187,10 +187,54 @@
     function parseBibleReferenceQuery(raw) {
       const q = normalizeSearchText(raw).trim();
       if (!q) return null;
+      const refApi = window.BSPBibleRef;
+      if (refApi && typeof refApi.parseReference === 'function') {
+        const parsed = refApi.parseReference(raw);
+        if (parsed) {
+          const versePrefix = parsed.verseStart != null ? String(parsed.verseStart) : '';
+          const hasColon = q.includes(':');
+          return {
+            raw,
+            normalizedQuery: q,
+            book: normalizeSearchText(parsed.bookInput || parsed.book || '').trim(),
+            canonicalBook: parsed.book,
+            chapter: String(parsed.chapterStart),
+            chapterStart: parsed.chapterStart,
+            chapterEnd: parsed.chapterEnd,
+            versePrefix,
+            verseStart: parsed.verseStart,
+            verseEnd: parsed.verseEnd,
+            hasColon,
+            isChapterQuery: parsed.isChapterQuery,
+            isVersePrefixQuery: parsed.isVersePrefixQuery,
+            isRange: !!parsed.isRange,
+            isChapterRange: !!parsed.isChapterRange,
+            isVerseRange: !!parsed.isVerseRange,
+            isList: !!parsed.isList,
+            isCrossChapter: !!parsed.isCrossChapter,
+            isSpoken: !!parsed.isSpoken,
+            ranges: Array.isArray(parsed.ranges) ? parsed.ranges.map(range => ({ ...range })) : undefined,
+            verseNumbers: Array.isArray(parsed.verseNumbers) ? parsed.verseNumbers.slice() : undefined,
+            displayRef: parsed.displayRef
+          };
+        }
+      }
       const match = q.match(/^([\p{L}1-3 ]+)\s+(\d+)(?::(\d*))?$/u);
       if (!match) return null;
       const [, bookRaw, chapterRaw, versePrefixRaw] = match;
       const book = normalizeSearchText(bookRaw).trim();
+      if (refApi && typeof refApi.parseReference === 'function') {
+        if (typeof refApi.normalizeBookName === 'function' && refApi.normalizeBookName(book)) {
+          return null;
+        }
+        const compactBook = normalizeBookName(book).replace(/\s+/g, '');
+        const knownBooks = Array.isArray(refApi.ALL_BOOKS) ? refApi.ALL_BOOKS : [];
+        const isKnownPrefix = knownBooks.some(bookEntry => {
+          const canonical = normalizeBookName(bookEntry.name).replace(/\s+/g, '');
+          return canonical && compactBook && canonical.startsWith(compactBook);
+        });
+        if (!isKnownPrefix) return null;
+      }
       const chapter = String(chapterRaw || '').trim();
       const versePrefix = String(versePrefixRaw || '');
       const hasColon = q.includes(':');
@@ -210,46 +254,90 @@
       return !!parseBibleReferenceQuery(raw);
     }
 
+    function bibleRefBookMatches(itemBook, parsed, selectedBookKey) {
+      const itemBookKey = normalizeBookName(itemBook);
+      if (!itemBookKey) return false;
+      if (selectedBookKey && itemBookKey !== selectedBookKey) return false;
+      const refApi = window.BSPBibleRef;
+      if (refApi && typeof refApi.normalizeBookName === 'function') {
+        const itemCanonical = refApi.normalizeBookName(itemBook);
+        if (itemCanonical) {
+          const queryNames = [parsed.canonicalBook, parsed.book].filter(Boolean);
+          for (const name of queryNames) {
+            const queryCanonical = refApi.normalizeBookName(name);
+            if (queryCanonical && queryCanonical === itemCanonical) return true;
+          }
+        }
+      }
+      const bookNeedle = normalizeBookName(parsed.book || parsed.canonicalBook || '');
+      if (!bookNeedle) return false;
+      const compactBookNeedle = bookNeedle.replace(/\s+/g, '');
+      const itemCompactBookKey = itemBookKey.replace(/\s+/g, '');
+      return itemBookKey === bookNeedle ||
+        itemBookKey.startsWith(bookNeedle) ||
+        itemCompactBookKey === compactBookNeedle ||
+        itemCompactBookKey.startsWith(compactBookNeedle);
+    }
+
+    function bibleRefTargetChapters(parsed) {
+      const chapters = [];
+      const addRange = (startRaw, endRaw) => {
+        const start = Number(startRaw);
+        const end = Number(endRaw != null ? endRaw : startRaw);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 1 || end < start) return;
+        for (let chapter = start; chapter <= end; chapter += 1) {
+          if (!chapters.includes(chapter)) chapters.push(chapter);
+        }
+      };
+      if (Array.isArray(parsed.ranges) && parsed.ranges.length) {
+        parsed.ranges.forEach(range => addRange(range.chapterStart, range.chapterEnd));
+      } else {
+        const start = parsed.chapterStart != null ? parsed.chapterStart : parsed.chapter;
+        const end = parsed.chapterEnd != null ? parsed.chapterEnd : start;
+        addRange(start, end);
+      }
+      return chapters.sort((a, b) => a - b);
+    }
+
     function findBibleReferenceChapter(versionId, query, opts = {}) {
-      const parsed = (query && typeof query === 'object' && query.chapter)
+      const parsed = (query && typeof query === 'object' && (query.chapter || query.chapterStart != null))
         ? query
         : parseBibleReferenceQuery(query);
       if (!parsed) return null;
       const list = (versionId && bibles[versionId]) ? bibles[versionId] : [];
       if (!list.length) return null;
       const selectedBookKey = normalizeBookName(opts.book || '');
-      const bookNeedle = normalizeBookName(parsed.book);
-      const compactBookNeedle = bookNeedle.replace(/\s+/g, '');
-      let chapterIndex = -1;
-      let chapterItem = null;
+      const chapterNumbers = bibleRefTargetChapters(parsed);
+      if (!chapterNumbers.length) return null;
+      const matches = [];
 
-      for (let index = 0; index < list.length; index += 1) {
-        const item = list[index];
-        const extracted = extractBookAndChapter(item);
-        const itemBook = item?.book || extracted.book || '';
-        const itemBookKey = normalizeBookName(itemBook);
-        const itemCompactBookKey = itemBookKey.replace(/\s+/g, '');
-        const itemChapter = String(item?.chapter || extracted.chap || '').trim();
-        if (!itemBookKey || !itemChapter) continue;
-        if (selectedBookKey && itemBookKey !== selectedBookKey) continue;
-        if (itemChapter !== parsed.chapter) continue;
-        const bookMatches =
-          itemBookKey === bookNeedle ||
-          itemBookKey.startsWith(bookNeedle) ||
-          itemCompactBookKey === compactBookNeedle ||
-          itemCompactBookKey.startsWith(compactBookNeedle);
-        if (!bookMatches) continue;
-        chapterIndex = index;
-        chapterItem = item;
-        break;
-      }
+      chapterNumbers.forEach(chapterNumber => {
+        const chapterNeedle = String(chapterNumber);
+        for (let index = 0; index < list.length; index += 1) {
+          const item = list[index];
+          const extracted = extractBookAndChapter(item);
+          const itemBook = item?.book || extracted.book || '';
+          const itemChapter = String(item?.chapter || extracted.chap || '').trim();
+          if (!itemChapter || itemChapter !== chapterNeedle) continue;
+          if (!bibleRefBookMatches(itemBook, parsed, selectedBookKey)) continue;
+          matches.push({ chapterIndex: index, chapterItem: item, chapter: itemChapter });
+          break;
+        }
+      });
 
-      if (chapterIndex === -1 || !chapterItem) return null;
-      return { chapterIndex, chapterItem, parsed };
+      if (!matches.length) return null;
+      return {
+        chapterIndex: matches[0].chapterIndex,
+        chapterItem: matches[0].chapterItem,
+        chapter: matches[0].chapter,
+        chapters: matches,
+        chapterIndexes: matches.map(match => match.chapterIndex),
+        parsed
+      };
     }
 
     function findBibleReferenceMatches(query, opts = {}) {
-      const parsed = (query && typeof query === 'object' && query.chapter)
+      const parsed = (query && typeof query === 'object' && (query.chapter || query.chapterStart != null))
         ? query
         : parseBibleReferenceQuery(query);
       if (!parsed) return [];
@@ -257,19 +345,66 @@
       if (!versionId || !bibles[versionId]) return [];
       const chapterMatch = findBibleReferenceChapter(versionId, parsed, opts);
       if (!chapterMatch) return [];
-      const { chapterIndex, chapterItem } = chapterMatch;
+      const chapterMatches = Array.isArray(chapterMatch.chapters) && chapterMatch.chapters.length
+        ? chapterMatch.chapters
+        : [{
+            chapterIndex: chapterMatch.chapterIndex,
+            chapterItem: chapterMatch.chapterItem,
+            chapter: String(parsed.chapter || parsed.chapterStart || '')
+          }];
+      const ranges = Array.isArray(parsed.ranges) && parsed.ranges.length
+        ? parsed.ranges
+        : [{
+            chapterStart: Number(parsed.chapterStart != null ? parsed.chapterStart : parsed.chapter),
+            chapterEnd: Number(parsed.chapterEnd != null ? parsed.chapterEnd : (parsed.chapterStart != null ? parsed.chapterStart : parsed.chapter)),
+            verseStart: parsed.verseStart != null ? Number(parsed.verseStart) : null,
+            verseEnd: parsed.verseEnd != null ? Number(parsed.verseEnd) : null
+          }];
+      const hasExplicitVerse = parsed.verseStart != null
+        || (Array.isArray(parsed.ranges) && parsed.ranges.some(range => range.verseStart != null));
+      const isSingleVersePrefix = !!parsed.versePrefix &&
+        !parsed.isRange && !parsed.isList && !parsed.isCrossChapter && !parsed.isVerseRange &&
+        parsed.verseEnd == null;
       const results = [];
-      String(chapterItem.content || '').split('\n').forEach((line) => {
-        const match = String(line || '').match(/^(\d+)\s+(.+)/);
-        if (!match) return;
-        const verse = match[1];
-        if (parsed.versePrefix && !verse.startsWith(parsed.versePrefix)) return;
-        results.push({
-          chapterIndex,
-          book: chapterItem.book || extractBookAndChapter(chapterItem).book,
-          chapter: parsed.chapter,
-          verse,
-          text: match[2]
+
+      chapterMatches.forEach(({ chapterIndex, chapterItem, chapter }) => {
+        const chapterNumber = Number(chapter);
+        String(chapterItem.content || '').split('\n').forEach(line => {
+          const match = String(line || '').match(/^(\d+)\s+(.+)/);
+          if (!match) return;
+          const verse = match[1];
+          const verseNumber = parseInt(verse, 10);
+          if (!Number.isFinite(verseNumber)) return;
+          let include = false;
+          if (isSingleVersePrefix) {
+            include = verse.startsWith(parsed.versePrefix);
+          } else if (hasExplicitVerse) {
+            include = ranges.some(range => {
+              const startChapter = Number(range.chapterStart);
+              const endChapter = Number(range.chapterEnd != null ? range.chapterEnd : range.chapterStart);
+              if (chapterNumber < startChapter || chapterNumber > endChapter) return false;
+              const startVerse = range.verseStart != null ? Number(range.verseStart) : null;
+              if (startVerse == null) return true;
+              const endVerse = range.verseEnd != null ? Number(range.verseEnd) : null;
+              if (startChapter === endChapter) {
+                const lastVerse = endVerse != null ? endVerse : startVerse;
+                return verseNumber >= startVerse && verseNumber <= lastVerse;
+              }
+              if (chapterNumber === startChapter) return verseNumber >= startVerse;
+              if (chapterNumber === endChapter) return endVerse == null ? true : verseNumber <= endVerse;
+              return true;
+            });
+          } else {
+            include = true;
+          }
+          if (!include) return;
+          results.push({
+            chapterIndex,
+            book: chapterItem.book || extractBookAndChapter(chapterItem).book,
+            chapter: String(chapter),
+            verse,
+            text: match[2]
+          });
         });
       });
       return results;
