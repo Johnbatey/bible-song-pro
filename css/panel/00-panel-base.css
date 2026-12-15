@@ -17504,3 +17504,46 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   text-shadow: none;
   flex: 0 0 auto;
 }
+
+/* ── Theme-correct ink for accent and light surfaces ─────────────────────
+   Buttons painted with --accent and light-theme labels that were still using
+   fixed greys or white. Each theme names the ink its accent needs rather than
+   letting white land on Sunset's salmon or Neon Horizon's mint. */
+:root {
+  --accent-ink: #ffffff;
+}
+
+[data-theme="sunset"] {
+  --accent-ink: #3a1508;
+}
+
+[data-theme="neon-horizon"] {
+  --accent-ink: #05231a;
+}
+
+[data-theme="midnight-bloom"] {
+  --accent-ink: #160f3d;
+}
+
+.btn[style*="var(--accent)"],
+.btn[style*="--accent)"] {
+  color: var(--accent-ink);
+}
+
+[data-theme-mode="light"] .page-nav-btn {
+  color: var(--text-secondary) !important;
+}
+
+[data-theme-mode="light"] .section-label {
+  color: var(--text-secondary);
+}
+
+[data-theme-mode="light"] .btn[style*="var(--bg-dark)"] {
+  color: var(--text);
+}
+
+[data-theme-mode="light"] .workspace-state-chip {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  color: var(--accent);
+}
