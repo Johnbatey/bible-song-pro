@@ -495,17 +495,6 @@
               <div id="focused-editor-section-nav"></div>
             </div>
             <div id="focused-editor-banner-subtitle"></div>
-            <div id="workspace-bible-picker" class="workspace-bible-picker" role="dialog" aria-hidden="true" aria-label="Book and chapter">
-              <div class="workspace-bible-picker-title">Book and chapter</div>
-              <div id="bible-nav">
-                <select id="bible-book-select" class="nav-input" onchange="handleBookSelect()">
-                  <option value="" data-i18n="ui_select_book">Select Book...</option>
-                </select>
-                <select id="bible-chap-select" class="nav-input" style="flex:0.5" onchange="handleChapterSelect()">
-                  <option value="" data-i18n="ui_chapter_short">Ch...</option>
-                </select>
-              </div>
-            </div>
           </div>
           <textarea id="lyric-editor" placeholder="Type/Paste Lyrics here..." data-i18n-placeholder="ui_placeholder_lyrics" oninput="saveCurrentItem()"></textarea>
           <div id="song-translation-panel" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.02);padding:10px;flex-direction:column;gap:10px">
@@ -530,6 +519,15 @@
             <textarea id="song-translation-editor" placeholder="Translated lyrics will appear here..." style="min-height:140px;width:100%;box-sizing:border-box;padding:10px 12px;background:#0a0d14;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:inherit;resize:vertical" oninput="handleSongSecondaryLyricsInput()"></textarea>
           </div>
           <div id="lyric-buttons"></div>
+          <div id="workspace-bible-picker" class="workspace-bible-picker" role="dialog" aria-hidden="true" aria-label="Bible picker"></div>
+          <div id="bible-nav" class="bgp-hidden-selects" aria-hidden="true">
+            <select id="bible-book-select" onchange="handleBookSelect()">
+              <option value="" data-i18n="ui_select_book">Select Book...</option>
+            </select>
+            <select id="bible-chap-select" onchange="handleChapterSelect()">
+              <option value="" data-i18n="ui_chapter_short">Ch...</option>
+            </select>
+          </div>
         </div>
         <div id="media-workspace">
           <div class="media-preview-stage">
