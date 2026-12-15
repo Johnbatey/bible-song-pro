@@ -1044,6 +1044,12 @@
     extractContextualHints,
     findVerbatimQuotes,
     maxContiguousWordMatch,
+    listBookAliases: () => Array.from(BOOK_LOOKUP.entries()),
+    normalizeSpeechToken,
+    CHAPTER_MARKERS,
+    VERSE_MARKERS,
+    FILLERS,
+    RANGE_CONNECTORS,
     isSpokenNumberWord: (word) => {
       const key = normalizeSpeechToken(word);
       return Object.prototype.hasOwnProperty.call(NUMBER_WORDS, key)

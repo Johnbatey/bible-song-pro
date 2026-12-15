@@ -3547,6 +3547,7 @@
   <input type="file" id="import-file" hidden multiple onchange="handleImport(this)">
   <input type="file" id="import-style-file" hidden accept=".fstemplate,.json,application/json" onchange="handleStyleImport(this)">
   <script src="js/panel/bible-reference.js"></script>
+  <script src="js/panel/live-scripture-detection.js"></script>
   <script src="js/panel/state-and-storage.js"></script>
   <script src="js/panel/panel-app-core.js"></script>
   <script src="js/panel/reference-localization-theme.js"></script>
@@ -3667,6 +3668,7 @@
 	      function formatRef(match) {
 	        if (!match) return '';
 	        if (match.kind === 'song') return String(match.title || match.songTitle || '').trim();
+	        if (match.displayRef) return String(match.displayRef).trim();
 	        if (!match.book || !match.chapter || !match.verseStart) {
 	          var directRef = String(match.ref || match.reference || match.scripture || '').trim();
 	          return directRef;

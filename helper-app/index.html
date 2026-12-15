@@ -615,6 +615,8 @@
     <span id="relay-url">ws://127.0.0.1:5511</span>
   </div>
 
+  <script src="../js/panel/bible-reference.js"></script>
+  <script src="../js/panel/live-scripture-detection.js"></script>
   <script src="./relay.js"></script>
   <script src="./engine-stub.js"></script>
   <script src="./engine-deepgram.js"></script>
@@ -864,18 +866,6 @@
       publishPresence('start');
     }
 
-    const HELPER_BIBLE_BOOKS = [
-      'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
-      '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah',
-      'Esther', 'Job', 'Psalm', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Isaiah', 'Jeremiah',
-      'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah',
-      'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi', 'Matthew', 'Mark', 'Luke', 'John',
-      'Acts', 'Romans', '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians',
-      '1 Thessalonians', '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James',
-      '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation'
-    ];
-    const HELPER_BOOK_ALIAS_MAP = new Map();
-
     function timestamp() { return new Date().toTimeString().slice(0, 8); }
 
     function applyTheme(mode) {
@@ -967,104 +957,6 @@
         .trim();
     }
 
-    function buildBookAliases() {
-      if (HELPER_BOOK_ALIAS_MAP.size) return HELPER_BOOK_ALIAS_MAP;
-      const push = (alias, canonical) => {
-        const key = normalizeBookName(alias);
-        if (key) HELPER_BOOK_ALIAS_MAP.set(key, canonical);
-      };
-      HELPER_BIBLE_BOOKS.forEach((book) => push(book, book));
-      [
-        ['gen', 'Genesis'], ['exo', 'Exodus'], ['ex', 'Exodus'], ['lev', 'Leviticus'], ['num', 'Numbers'],
-        ['deut', 'Deuteronomy'], ['detronome', 'Deuteronomy'], ['ditaronomy', 'Deuteronomy'], ['ditronomy', 'Deuteronomy'],
-        ['josh', 'Joshua'], ['judg', 'Judges'], ['psalm', 'Psalms'], ['ps', 'Psalms'],
-        ['salm', 'Psalms'], ['saam', 'Psalms'], ['prov', 'Proverbs'], ['eccl', 'Ecclesiastes'],
-        ['ecclesia sees', 'Ecclesiastes'], ['ectilestiasthesis', 'Ecclesiastes'], ['ecclessiastes', 'Ecclesiastes'],
-        ['song', 'Song of Solomon'], ['sos', 'Song of Solomon'], ['isa', 'Isaiah'], ['jer', 'Jeremiah'],
-        ['jerry maya', 'Jeremiah'], ['jerry mayaw', 'Jeremiah'], ['jerry mayer', 'Jeremiah'],
-        ['ezek', 'Ezekiel'], ['dan', 'Daniel'], ['hos', 'Hosea'], ['obad', 'Obadiah'], ['hab', 'Habakkuk'],
-        ['abaco', 'Habakkuk'], ['abacu', 'Habakkuk'], ['abacuk', 'Habakkuk'], ['ababkuk', 'Habakkuk'],
-        ['abraco', 'Habakkuk'], ['abracu', 'Habakkuk'], ['abracul', 'Habakkuk'],
-        ['abacouk', 'Habakkuk'], ['abacog', 'Habakkuk'], ['abacogue', 'Habakkuk'], ['abacuum', 'Habakkuk'],
-        ['ziphaniah', 'Zephaniah'], ['zi fania', 'Zephaniah'], ['ziffanai', 'Zephaniah'],
-        ['fill him on', 'Philemon'], ['file a month', 'Philemon'], ['philimon', 'Philemon'], ['fylemon', 'Philemon'], ['file him on', 'Philemon'],
-        ['zech', 'Zechariah'], ['mal', 'Malachi'], ['matt', 'Matthew'], ['mathew', 'Matthew'],
-        ['mathieu', 'Matthew'], ['matt s you', 'Matthew'], ['jhon', 'John'], ['lukee', 'Luke'], ['marke', 'Mark'],
-        ['routes', 'Ruth'], ['roots', 'Ruth'], ['root', 'Ruth'],
-        ['rev', 'Revelation'], ['revelations', 'Revelation'], ['romance', 'Romans'], ['corinthians', '1 Corinthians'],
-        ['thesalonians', '1 Thessalonians'], ['thessalonia', '1 Thessalonians'], ['tesalonia', '1 Thessalonians'],
-        ['1 corinthians', '1 Corinthians'], ['first corinthians', '1 Corinthians'],
-        ['2 corinthians', '2 Corinthians'], ['second corinthians', '2 Corinthians'],
-        ['1 thessalonians', '1 Thessalonians'], ['first thessalonians', '1 Thessalonians'],
-        ['2 thessalonians', '2 Thessalonians'], ['second thessalonians', '2 Thessalonians'],
-        ['1 timothy', '1 Timothy'], ['first timothy', '1 Timothy'], ['2 timothy', '2 Timothy'], ['second timothy', '2 Timothy'],
-        ['timoti', 'Timothy'],
-        ['1 peter', '1 Peter'], ['first peter', '1 Peter'], ['2 peter', '2 Peter'], ['second peter', '2 Peter'],
-        ['1 john', '1 John'], ['first john', '1 John'], ['2 john', '2 John'], ['second john', '2 John'],
-        ['3 john', '3 John'], ['third john', '3 John']
-      ].forEach(([alias, canonical]) => push(alias, canonical));
-      return HELPER_BOOK_ALIAS_MAP;
-    }
-
-    function buildPhoneticKey(value) {
-      return normalizeBookName(value)
-        .replace(/\bps(?=alm)/g, 's')
-        .replace(/\bph/g, 'f')
-        .replace(/\bkn/g, 'n')
-        .replace(/\bwr/g, 'r')
-        .replace(/kh/g, 'k')
-        .replace(/[aeiou]/g, '')
-        .replace(/(.)\1+/g, '$1')
-        .trim();
-    }
-
-    function getLevenshteinDistance(a, b) {
-      const left = String(a || '');
-      const right = String(b || '');
-      if (!left) return right.length;
-      if (!right) return left.length;
-      const rows = Array.from({ length: left.length + 1 }, () => new Array(right.length + 1).fill(0));
-      for (let i = 0; i <= left.length; i += 1) rows[i][0] = i;
-      for (let j = 0; j <= right.length; j += 1) rows[0][j] = j;
-      for (let i = 1; i <= left.length; i += 1) {
-        for (let j = 1; j <= right.length; j += 1) {
-          const cost = left[i - 1] === right[j - 1] ? 0 : 1;
-          rows[i][j] = Math.min(
-            rows[i - 1][j] + 1,
-            rows[i][j - 1] + 1,
-            rows[i - 1][j - 1] + cost
-          );
-        }
-      }
-      return rows[left.length][right.length];
-    }
-
-    function findPhoneticBookMatch(raw) {
-      const phraseKey = buildPhoneticKey(raw);
-      if (!phraseKey) return '';
-      const aliases = buildBookAliases();
-      let bestCanonical = '';
-      let bestScore = -Infinity;
-      const seen = new Set();
-      for (const [aliasKey, canonical] of aliases.entries()) {
-        const marker = canonical + '|' + aliasKey;
-        if (seen.has(marker)) continue;
-        seen.add(marker);
-        const aliasPhonetic = buildPhoneticKey(aliasKey);
-        if (!aliasPhonetic) continue;
-        const distance = getLevenshteinDistance(phraseKey, aliasPhonetic);
-        const maxLen = Math.max(phraseKey.length, aliasPhonetic.length, 1);
-        let score = 1 - (distance / maxLen);
-        if (aliasPhonetic.startsWith(phraseKey) || phraseKey.startsWith(aliasPhonetic)) score += 0.12;
-        if (distance === 0) score += 0.2;
-        if (score > bestScore) {
-          bestScore = score;
-          bestCanonical = canonical;
-        }
-      }
-      return bestScore >= 0.58 ? bestCanonical : '';
-    }
-
     function getNavigationCommand(text) {
       const normalized = normalizeBookName(text);
       if (!normalized) return '';
@@ -1073,121 +965,6 @@
       if (/(^|\s)last verse(\s|$)/.test(normalized)) return 'last';
       if (/(^|\s)first verse(\s|$)/.test(normalized)) return 'first';
       return '';
-    }
-
-    function isNumberOnlyPhrase(raw) {
-      const tokenSynonyms = {
-        won: 'one', wan: 'one', on: 'one',
-        to: 'two', too: 'two', tu: 'two',
-        seek: 'six', seeks: 'six',
-        fight: 'five', fights: 'five',
-        ate: 'eight', eights: 'eight', eighth: 'eight', eigth: 'eight'
-      };
-      const units = new Set([
-        'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
-        'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
-        'seventeen', 'eighteen', 'nineteen'
-      ]);
-      const tens = new Set(['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']);
-      const tokens = String(raw || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9\- ]+/g, ' ')
-        .replace(/-/g, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((token) => tokenSynonyms[token] || token);
-      if (!tokens.length) return false;
-      return tokens.every((token) => {
-        if (/^\d+$/.test(token)) return true;
-        if (units.has(token) || tens.has(token) || token === 'hundred') return true;
-        return token === 'and' || token === 'the' || token === 'verse' || token === 'chapter';
-      });
-    }
-
-    function resolveBookName(raw) {
-      const needle = normalizeBookName(raw);
-      if (!needle) return '';
-      if (isNumberOnlyPhrase(needle)) return '';
-      const variants = [];
-      const pushVariant = (value) => {
-        const normalized = normalizeBookName(value);
-        if (!normalized || variants.includes(normalized) || isNumberOnlyPhrase(normalized)) return;
-        variants.push(normalized);
-      };
-      pushVariant(needle);
-      const needleWords = needle.split(' ').filter(Boolean);
-      for (let i = 0; i < needleWords.length; i += 1) {
-        const suffix = needleWords.slice(i).join(' ');
-        pushVariant(suffix);
-        if (suffix.startsWith('book of ')) pushVariant(suffix.slice('book of '.length));
-      }
-      const aliases = buildBookAliases();
-      for (const candidate of variants) {
-        const aliasHit = aliases.get(candidate);
-        if (aliasHit) return aliasHit;
-        const direct = HELPER_BIBLE_BOOKS.find((book) => normalizeBookName(book) === candidate)
-          || HELPER_BIBLE_BOOKS.find((book) => normalizeBookName(book).startsWith(candidate))
-          || HELPER_BIBLE_BOOKS.find((book) => candidate.startsWith(normalizeBookName(book)));
-        if (direct) return direct;
-        if (candidate.length >= 3) {
-          const phonetic = findPhoneticBookMatch(candidate);
-          if (phonetic) return phonetic;
-        }
-      }
-      return '';
-    }
-
-    function parseSpokenNumber(raw) {
-      const text = String(raw || '').trim().toLowerCase();
-      if (!text) return NaN;
-      if (/^\d+$/.test(text)) return Number(text);
-      const units = {
-        zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
-        ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
-        seventeen: 17, eighteen: 18, nineteen: 19
-      };
-      const tens = {
-        twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90
-      };
-      const tokenSynonyms = {
-        won: 'one', wan: 'one', on: 'one',
-        to: 'two', too: 'two', tu: 'two',
-        seek: 'six', seeks: 'six',
-        fight: 'five', fights: 'five',
-        ate: 'eight', eights: 'eight', eighth: 'eight', eigth: 'eight'
-      };
-      const tokens = text
-        .replace(/[^a-z0-9\- ]+/g, ' ')
-        .replace(/-/g, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((token) => tokenSynonyms[token] || token);
-      if (!tokens.length) return NaN;
-      let value = 0;
-      let current = 0;
-      let consumedNumberToken = false;
-      for (const token of tokens) {
-        if (token === 'and' || token === 'the' || token === 'verse' || token === 'chapter') continue;
-        if (Object.prototype.hasOwnProperty.call(units, token)) {
-          current += units[token];
-          consumedNumberToken = true;
-          continue;
-        }
-        if (Object.prototype.hasOwnProperty.call(tens, token)) {
-          current += tens[token];
-          consumedNumberToken = true;
-          continue;
-        }
-        if (token === 'hundred') {
-          current = (current || 1) * 100;
-          consumedNumberToken = true;
-          continue;
-        }
-        return NaN;
-      }
-      if (!consumedNumberToken) return NaN;
-      value += current;
-      return Number.isFinite(value) ? value : NaN;
     }
 
     function buildNumericPhraseSignature(raw) {
@@ -1266,63 +1043,16 @@
       return refSigs.includes(textSig);
     }
 
+    const helperLiveDetector = (window.BSPLiveScripture && typeof window.BSPLiveScripture.createDetector === 'function')
+      ? window.BSPLiveScripture.createDetector({})
+      : null;
+
     function extractScriptureRef(text) {
-      const normalized = String(text || '')
-        .replace(/([A-Za-z])\s*-\s*([A-Za-z])/g, '$1 $2')
-        .replace(/\bvasthen\b/gi, 'verse ten')
-        .replace(/\b(verstain|bastain|basten)\b/gi, 'verse ten')
-        .replace(/\b(v[ae]s+t?s?|vess|ves)\b/gi, 'verse')
-        .replace(/\bversus\b/gi, 'verse')
-        .replace(/\b(?:and\s+)?that'?s\s+([A-Za-z0-9\- ]+)$/i, ' verse $1')
-        .replace(/[()\[\],;!?.]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (!normalized) return '';
-
-      const numericMatch = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+(\d{1,3})\s*[:.\-]\s*(\d{1,3})/);
-      if (numericMatch) {
-        const book = resolveBookName(numericMatch[1]);
-        const chapter = Number(numericMatch[2]);
-        const verse = Number(numericMatch[3]);
-        if (book && chapter >= 1 && verse >= 1) return `${book} ${chapter}:${verse}`;
-      }
-
-      const spokenMatch = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+chapter\s+([A-Za-z0-9\- ]+?)\s+verse\s+([A-Za-z0-9\- ]+)/i);
-      if (spokenMatch) {
-        const book = resolveBookName(spokenMatch[1]);
-        const chapter = parseSpokenNumber(spokenMatch[2]);
-        const verse = parseSpokenNumber(spokenMatch[3]);
-        if (book && Number.isFinite(chapter) && Number.isFinite(verse) && chapter >= 1 && verse >= 1) {
-          return `${book} ${chapter}:${verse}`;
-        }
-      }
-
-      const altMatch = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+(\d{1,3})\s+verse\s+(\d{1,3})/i);
-      if (altMatch) {
-        const book = resolveBookName(altMatch[1]);
-        const chapter = Number(altMatch[2]);
-        const verse = Number(altMatch[3]);
-        if (book && chapter >= 1 && verse >= 1) return `${book} ${chapter}:${verse}`;
-      }
-
-      const spokenCompact = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+([A-Za-z0-9\- ]+?)\s+([A-Za-z0-9\- ]+)$/i);
-      if (spokenCompact) {
-        const book = resolveBookName(spokenCompact[1]);
-        const chapter = parseSpokenNumber(spokenCompact[2]);
-        const verse = parseSpokenNumber(spokenCompact[3]);
-        if (book && Number.isFinite(chapter) && Number.isFinite(verse) && chapter >= 1 && verse >= 1) {
-          return `${book} ${chapter}:${verse}`;
-        }
-      }
-
-      const chapterOnlySpoken = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+([A-Za-z0-9\-]+)$/i);
-      if (chapterOnlySpoken && !/\bverse\b/i.test(normalized)) {
-        const book = resolveBookName(chapterOnlySpoken[1]);
-        const chapter = parseSpokenNumber(chapterOnlySpoken[2]);
-        if (book && Number.isFinite(chapter) && chapter >= 1) return `${book} ${chapter}`;
-      }
-
-      return '';
+      if (!helperLiveDetector) return '';
+      const detected = helperLiveDetector.detectDirect(text, '', {});
+      const match = detected.bestMatch;
+      if (!match) return '';
+      return String(match.displayRef || match.ref || '').trim();
     }
 
     function maybeEmitScripture(text, kind) {
