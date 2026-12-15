@@ -3,10 +3,8 @@
     let syncMirrorDbPromise = null;
     let aiLastScriptureRef = '';
     let aiLastScriptureAt = 0;
-    let aiPendingBookChapter = null;
     const AI_LEARNING_STORAGE_KEY = 'bsp-ai-scripture-learning-v1';
     const AI_LEARNING_MAX_ENTRIES = 300;
-    const AI_PENDING_CONTEXT_WINDOW_MS = 20000;
     const AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS = 5;
     const AI_LIVE_SONG_MAX_SUGGESTIONS = 5;
     const AI_LIVE_SCRIPTURE_STOPWORDS = new Set([
@@ -15,7 +13,7 @@
       'this', 'to', 'was', 'we', 'were', 'will', 'with', 'you', 'your'
     ]);
     let aiLearningEntries = [];
-    let aiLiveVerseIndexCache = new Map();
+    let aiLiveDetector = null;
     let aiLiveSongIndexCache = null;
     let aiLastSongKey = '';
     let aiLastSongAt = 0;
@@ -388,14 +386,6 @@
       ).trim();
     }
 
-    function normalizeAiLiveScriptureText(value) {
-      return String(value || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
     function getPreferredAiLiveScriptureVersion(payload) {
       const resolved = resolveBibleVersionFromAi(payload || {});
       if (resolved) return resolved;
@@ -403,145 +393,67 @@
       return versions.length ? versions[0] : '';
     }
 
-    function buildAiLiveScriptureVerseIndex(versionId) {
-      const key = String(versionId || '');
-      const list = (key && bibles && Array.isArray(bibles[key])) ? bibles[key] : [];
-      const cached = aiLiveVerseIndexCache.get(key);
-      if (cached && cached.size === list.length) return cached;
-
-      const entries = [];
-      const tokenMap = new Map();
-      const exactMap = new Map();
-
-      list.forEach((item, chapterIndex) => {
-        const extracted = extractBookAndChapter(item);
-        const lines = String(item && item.content || '').split('\n');
-        lines.forEach((line) => {
-          const match = String(line || '').trim().match(/^(\d+)\s+(.+)$/);
-          if (!match) return;
-          const verse = Number(match[1]);
-          const text = String(match[2] || '').trim();
-          const normalized = normalizeSearchText(normalizeAiLiveScriptureText(text));
-          const tokens = normalized.split(/\s+/).filter((token) => token && !AI_LIVE_SCRIPTURE_STOPWORDS.has(token));
-          const entry = {
-            book: item.book || extracted.book || '',
-            chapter: Number(item.chapter || extracted.chap || 0),
-            verse,
-            text,
-            normalized,
-            tokens,
-            versionId: key,
-            chapterIndex
-          };
-          const entryIndex = entries.push(entry) - 1;
-          if (normalized) {
-            const bucket = exactMap.get(normalized);
-            if (bucket) bucket.push(entryIndex);
-            else exactMap.set(normalized, [entryIndex]);
-          }
-          new Set(tokens).forEach((token) => {
-            const bucket = tokenMap.get(token);
-            if (bucket) bucket.push(entryIndex);
-            else tokenMap.set(token, [entryIndex]);
-          });
-        });
+    function getAiLiveScriptureDetector() {
+      if (aiLiveDetector) return aiLiveDetector;
+      const api = window.BSPLiveScripture;
+      if (!api || typeof api.createDetector !== 'function') return null;
+      aiLiveDetector = api.createDetector({
+        getChapters: function (versionId) {
+          return (typeof bibles !== 'undefined' && bibles && bibles[versionId]) ? bibles[versionId] : null;
+        }
       });
-
-      const next = { entries, tokenMap, exactMap, size: list.length };
-      aiLiveVerseIndexCache.set(key, next);
-      return next;
+      return aiLiveDetector;
     }
 
-    function detectAiQuotedVerseCandidates(transcript, versionId, opts = {}) {
-      if (!versionId || !bibles || !bibles[versionId]) return [];
-      const index = buildAiLiveScriptureVerseIndex(versionId);
-      const normalized = normalizeSearchText(normalizeAiLiveScriptureText(transcript));
-      const tokens = normalized.split(/\s+/).filter((token) => token && !AI_LIVE_SCRIPTURE_STOPWORDS.has(token));
-      const minTokens = Math.max(2, Number(opts.minTokens) || 6);
-      const minScore = Number(opts.minScore) || 1.05;
-      const allowPrefix = opts.allowPrefix !== false;
-      const limit = Math.max(1, Number(opts.limit) || AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS);
-
-      const exactCandidates = index.exactMap.get(normalized) || [];
-      if (exactCandidates.length) {
-        const exactEntry = index.entries[exactCandidates[0]];
-        if (exactEntry) {
-          return [{
-            book: exactEntry.book,
-            chapter: exactEntry.chapter,
-            verseStart: exactEntry.verse,
-            verseEnd: null,
-            versionId,
-            reason: 'quoted-verse',
-            confidence: 2,
-            excerpt: exactEntry.text
-          }];
-        }
+    function getCurrentBibleChapterContext() {
+      let item = null;
+      if (isLive && livePointer && livePointer.kind === 'bible') {
+        const versionId = String(livePointer.version || '');
+        const chapterIndex = Number(livePointer.index);
+        item = (bibles && bibles[versionId] && bibles[versionId][chapterIndex]) ? bibles[versionId][chapterIndex] : null;
+      } else if (sidebarTab === 'bible' && currentItem) {
+        item = currentItem;
       }
+      if (!item) return null;
+      const extracted = extractBookAndChapter(item);
+      const rawBook = String(extracted.book || item.book || '').trim();
+      const chapter = Number(extracted.chap != null ? extracted.chap : item.chapter);
+      if (!rawBook || !Number.isFinite(chapter) || chapter < 1) return null;
+      const refApi = window.BSPBibleRef;
+      const book = (refApi && typeof refApi.normalizeBookName === 'function' && refApi.normalizeBookName(rawBook)) || rawBook;
+      return { book, chapter };
+    }
 
-      if (allowPrefix && tokens.length >= 2) {
-        const prefixMatches = index.entries
-          .filter((entry) => {
-            if (!entry || !entry.normalized) return false;
-            if (entry.normalized === normalized) return true;
-            if (!entry.normalized.startsWith(normalized)) return false;
-            const nextChar = entry.normalized.charAt(normalized.length);
-            return !nextChar || nextChar === ' ';
-          })
-          .slice(0, limit)
-          .map((entry) => ({
-            book: entry.book,
-            chapter: entry.chapter,
-            verseStart: entry.verse,
-            verseEnd: null,
-            versionId,
-            reason: 'quoted-verse',
-            confidence: tokens.length <= 4 ? 1.75 : 1.55,
-            excerpt: entry.text
-          }));
-        if (prefixMatches.length) return prefixMatches;
+    function detectAiScriptureFromTranscript(payload, versionId, isFinal) {
+      const detector = getAiLiveScriptureDetector();
+      const text = String(payload && payload.text || '').trim();
+      if (!detector || !text) return { bestHit: null, suggestions: [] };
+      const learnedRef = getLearnedAiRef(text);
+      if (learnedRef && !/\bverse\b/i.test(detector.normalizeTranscript(text))) {
+        const learnedHit = buildAiDirectMatchFromRef(learnedRef, versionId, 'learned-reference');
+        if (learnedHit) return { bestHit: learnedHit, suggestions: [learnedHit] };
       }
-
-      if (tokens.length < minTokens) return [];
-      const scores = new Map();
-      tokens.forEach((token) => {
-        const bucket = index.tokenMap.get(token);
-        if (!bucket) return;
-        bucket.forEach((entryIndex) => {
-          scores.set(entryIndex, (scores.get(entryIndex) || 0) + 1);
-        });
+      const detection = detector.detectTranscript(text, versionId, {
+        isFinal,
+        limit: AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS,
+        fallbackContext: getCurrentBibleChapterContext()
       });
-
-      return Array.from(scores.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 18)
-        .map(([entryIndex, overlap]) => {
-          const entry = index.entries[entryIndex];
-          const uniqueTokenCount = Math.max(1, new Set(tokens).size);
-          const overlapRatio = overlap / uniqueTokenCount;
-          const entryCoverage = overlap / Math.max(1, entry.tokens.length);
-          const contained = normalized.includes(entry.normalized) ? 0.55 : 0;
-          const startsWithContained = entry.normalized && normalized.startsWith(entry.normalized.slice(0, Math.min(entry.normalized.length, 42))) ? 0.1 : 0;
-          const lengthRatio = Math.min(0.12, entry.tokens.length / Math.max(8, tokens.length * 3));
-          return { entry, score: overlapRatio + entryCoverage + contained + startsWithContained + lengthRatio };
-        })
-        .sort((a, b) => b.score - a.score)
-        .filter((candidate) => candidate.score >= minScore)
-        .slice(0, limit)
-        .map((candidate) => ({
-          book: candidate.entry.book,
-          chapter: candidate.entry.chapter,
-          verseStart: candidate.entry.verse,
-          verseEnd: null,
-          versionId,
-          reason: 'quoted-verse',
-          confidence: Number(candidate.score.toFixed(3)),
-          excerpt: candidate.entry.text
-        }));
+      if (detection.directMatches && detection.directMatches.length) {
+        const directMatches = detection.directMatches.slice(0, AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS);
+        return {
+          bestHit: detection.bestMatch || directMatches[0],
+          suggestions: directMatches
+        };
+      }
+      const quoted = (detection.quotedMatches || []).slice(0, AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS);
+      return { bestHit: quoted[0] || null, suggestions: quoted };
     }
 
     function formatAiMatchRef(match) {
-      if (!match || !match.book || !Number(match.chapter) || !Number(match.verseStart)) return '';
+      if (!match || !Number(match.verseStart)) return '';
+      if (match.displayRef) return String(match.displayRef).trim();
+      if (match.ref && /:/.test(String(match.ref))) return String(match.ref).trim();
+      if (!match.book || !Number(match.chapter)) return '';
       const versePart = `${match.verseStart}${match.verseEnd ? `-${match.verseEnd}` : ''}`;
       return `${match.book} ${match.chapter}:${versePart}`;
     }
@@ -755,14 +667,29 @@
       const chapterItem = bibles[versionId][chapterMatch.chapterIndex];
       const hasExplicitVerse = !!parsed.versePrefix;
       const verseStart = hasExplicitVerse ? Number(parsed.versePrefix) : null;
-      const book = chapterMatch.parsed?.book || parsed.book;
-      const chapter = chapterMatch.parsed?.chapter || parsed.chapter;
+      const verseEnd = hasExplicitVerse && parsed.verseEnd != null ? Number(parsed.verseEnd) : null;
+      const book = parsed.canonicalBook || chapterMatch.parsed?.book || parsed.book;
+      const chapter = parsed.chapter || chapterMatch.parsed?.chapter || parsed.chapter;
+      const displayRef = parsed.displayRef || (hasExplicitVerse
+        ? `${book} ${chapter}:${verseStart}${verseEnd ? '-' + verseEnd : ''}`
+        : `${book} ${chapter}`);
       return {
         book,
         chapter,
-        ref: hasExplicitVerse ? `${book} ${chapter}:${verseStart}` : `${book} ${chapter}`,
+        chapterStart: parsed.chapterStart,
+        chapterEnd: parsed.chapterEnd,
+        ref: displayRef,
+        displayRef,
         verseStart,
-        verseEnd: null,
+        verseEnd,
+        verseGiven: hasExplicitVerse,
+        ranges: parsed.ranges,
+        verseNumbers: parsed.verseNumbers,
+        isRange: !!parsed.isRange,
+        isVerseRange: !!parsed.isVerseRange,
+        isChapterRange: !!parsed.isChapterRange,
+        isList: !!parsed.isList,
+        isCrossChapter: !!parsed.isCrossChapter,
         versionId,
         reason,
         confidence: 1,
@@ -793,8 +720,8 @@
       try {
         const match = typeof matchJson === 'string' ? JSON.parse(matchJson) : matchJson;
         if (!match || !match.book || !match.chapter || !match.verseStart) return;
-        const ref = String(match.book) + ' ' + String(match.chapter) + ':' + String(match.verseStart)
-          + (match.verseEnd ? ('-' + String(match.verseEnd)) : '');
+        const ref = String(match.displayRef || match.ref || (String(match.book) + ' ' + String(match.chapter) + ':' + String(match.verseStart)
+          + (match.verseEnd ? ('-' + String(match.verseEnd)) : ''))).trim();
         applyAiScriptureSelection({ ref, versionId: match.versionId || '' });
       } catch (_) {}
     };
@@ -808,6 +735,70 @@
         .replace(/[^a-z0-9 ]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+    }
+
+    function getAiNavigationCommand(transcript) {
+      const normalized = normalizeRefBook(transcript);
+      if (!normalized) return '';
+      if (/(^|\s)next verse(\s|$)/.test(normalized)) return 'next';
+      if (/(^|\s)(?:previous|prev) verse(\s|$)/.test(normalized)) return 'previous';
+      if (/(^|\s)last verse(\s|$)/.test(normalized)) return 'last';
+      if (/(^|\s)first verse(\s|$)/.test(normalized)) return 'first';
+      return '';
+    }
+
+    function navigateAiScriptureCommand(command) {
+      const cmd = String(command || '').toLowerCase();
+      if (!cmd) return false;
+      let versionId = '';
+      let chapterIndex = -1;
+      let item = null;
+      let pageIndex = 0;
+
+      if (isLive && livePointer && livePointer.kind === 'bible') {
+        versionId = String(livePointer.version || '');
+        chapterIndex = Number(livePointer.index);
+        item = (bibles && bibles[versionId] && bibles[versionId][chapterIndex]) ? bibles[versionId][chapterIndex] : null;
+        pageIndex = Math.max(0, Number(liveLineCursor) || 0);
+      } else if (sidebarTab === 'bible' && currentItem) {
+        versionId = String(currentItem.version || activeBibleVersion || '');
+        chapterIndex = Number(currentIndex);
+        item = currentItem;
+        pageIndex = Math.max(0, Number(lineCursor) || 0);
+      }
+      if (!versionId || !item || chapterIndex < 0) {
+        showToast('Project a Bible verse first');
+        return false;
+      }
+
+      const pages = getPagesFromItem(item, true);
+      if (!Array.isArray(pages) || !pages.length) return false;
+      pageIndex = Math.max(0, Math.min(pageIndex, pages.length - 1));
+      let targetIndex = pageIndex;
+      if (cmd === 'next') targetIndex = Math.min(pages.length - 1, pageIndex + 1);
+      else if (cmd === 'previous') targetIndex = Math.max(0, pageIndex - 1);
+      else if (cmd === 'first') targetIndex = 0;
+      else if (cmd === 'last') targetIndex = pages.length - 1;
+      else return false;
+
+      if (targetIndex === pageIndex) {
+        if (cmd === 'next' || cmd === 'last') showToast('Already at the last verse of this chapter');
+        else showToast('Already at the first verse of this chapter');
+        return false;
+      }
+
+      setSidebarTab('bible');
+      buttonContextTab = 'bible';
+      if (activeBibleVersion !== versionId) {
+        activeBibleVersion = versionId;
+        renderVersionBar();
+      }
+      selectItem(chapterIndex, { skipButtonView: true });
+      lineCursor = targetIndex;
+      updateButtonView();
+      projectLive(true);
+      showToast(`Scripture ${cmd} verse`);
+      return true;
     }
 
     function normalizeAiLearningKey(value) {
@@ -907,425 +898,6 @@
       });
       aiLearningEntries = aiLearningEntries.slice(0, AI_LEARNING_MAX_ENTRIES);
       saveAiLearningEntries();
-    }
-
-    function buildBibleBookAliasMap() {
-      const aliases = new Map();
-      const push = (alias, canonical) => {
-        const key = normalizeRefBook(alias);
-        if (key) aliases.set(key, canonical);
-      };
-      getBibleBookCandidates().forEach((book) => push(book, book));
-      [
-        ['gen', 'Genesis'], ['exo', 'Exodus'], ['ex', 'Exodus'], ['lev', 'Leviticus'], ['num', 'Numbers'],
-        ['deut', 'Deuteronomy'], ['detronome', 'Deuteronomy'], ['ditaronomy', 'Deuteronomy'], ['ditronomy', 'Deuteronomy'],
-        ['josh', 'Joshua'], ['judg', 'Judges'], ['psalm', 'Psalms'], ['ps', 'Psalms'],
-        ['salm', 'Psalms'], ['saam', 'Psalms'], ['prov', 'Proverbs'], ['eccl', 'Ecclesiastes'],
-        ['ecclesia sees', 'Ecclesiastes'], ['ectilestiasthesis', 'Ecclesiastes'], ['ecclessiastes', 'Ecclesiastes'],
-        ['song', 'Song of Solomon'], ['sos', 'Song of Solomon'], ['isa', 'Isaiah'], ['jer', 'Jeremiah'],
-        ['jerry maya', 'Jeremiah'], ['jerry mayaw', 'Jeremiah'], ['jerry mayer', 'Jeremiah'],
-        ['ezek', 'Ezekiel'], ['dan', 'Daniel'], ['hos', 'Hosea'], ['obad', 'Obadiah'], ['hab', 'Habakkuk'],
-        ['abaco', 'Habakkuk'], ['abacu', 'Habakkuk'], ['abacuk', 'Habakkuk'], ['ababkuk', 'Habakkuk'],
-        ['abraco', 'Habakkuk'], ['abracu', 'Habakkuk'], ['abracul', 'Habakkuk'],
-        ['abacouk', 'Habakkuk'], ['abacog', 'Habakkuk'], ['abacogue', 'Habakkuk'], ['abacuum', 'Habakkuk'],
-        ['ziphaniah', 'Zephaniah'], ['zi fania', 'Zephaniah'], ['ziffanai', 'Zephaniah'],
-        ['fill him on', 'Philemon'], ['file a month', 'Philemon'], ['philimon', 'Philemon'], ['fylemon', 'Philemon'], ['file him on', 'Philemon'],
-        ['zech', 'Zechariah'], ['mal', 'Malachi'], ['matt', 'Matthew'], ['mathew', 'Matthew'],
-        ['mathieu', 'Matthew'], ['matt s you', 'Matthew'], ['jhon', 'John'], ['lukee', 'Luke'], ['marke', 'Mark'],
-        ['routes', 'Ruth'], ['roots', 'Ruth'], ['root', 'Ruth'],
-        ['rev', 'Revelation'], ['revelations', 'Revelation'], ['romance', 'Romans'], ['corinthians', '1 Corinthians'],
-        ['thesalonians', '1 Thessalonians'], ['thessalonia', '1 Thessalonians'], ['tesalonia', '1 Thessalonians'],
-        ['1 corinthians', '1 Corinthians'], ['first corinthians', '1 Corinthians'],
-        ['2 corinthians', '2 Corinthians'], ['second corinthians', '2 Corinthians'],
-        ['1 thessalonians', '1 Thessalonians'], ['first thessalonians', '1 Thessalonians'],
-        ['2 thessalonians', '2 Thessalonians'], ['second thessalonians', '2 Thessalonians'],
-        ['1 timothy', '1 Timothy'], ['first timothy', '1 Timothy'], ['2 timothy', '2 Timothy'], ['second timothy', '2 Timothy'],
-        ['timoti', 'Timothy'],
-        ['1 peter', '1 Peter'], ['first peter', '1 Peter'], ['2 peter', '2 Peter'], ['second peter', '2 Peter'],
-        ['1 john', '1 John'], ['first john', '1 John'], ['2 john', '2 John'], ['second john', '2 John'],
-        ['3 john', '3 John'], ['third john', '3 John']
-      ].forEach(([alias, canonical]) => push(alias, canonical));
-      return aliases;
-    }
-
-    function buildBibleBookPhoneticKey(value) {
-      return normalizeRefBook(value)
-        .replace(/\bps(?=alm)/g, 's')
-        .replace(/\bph/g, 'f')
-        .replace(/\bkn/g, 'n')
-        .replace(/\bwr/g, 'r')
-        .replace(/kh/g, 'k')
-        .replace(/[aeiou]/g, '')
-        .replace(/(.)\1+/g, '$1')
-        .trim();
-    }
-
-    function getLevenshteinDistance(a, b) {
-      const left = String(a || '');
-      const right = String(b || '');
-      if (!left) return right.length;
-      if (!right) return left.length;
-      const rows = Array.from({ length: left.length + 1 }, () => new Array(right.length + 1).fill(0));
-      for (let i = 0; i <= left.length; i += 1) rows[i][0] = i;
-      for (let j = 0; j <= right.length; j += 1) rows[0][j] = j;
-      for (let i = 1; i <= left.length; i += 1) {
-        for (let j = 1; j <= right.length; j += 1) {
-          const cost = left[i - 1] === right[j - 1] ? 0 : 1;
-          rows[i][j] = Math.min(
-            rows[i - 1][j] + 1,
-            rows[i][j - 1] + 1,
-            rows[i - 1][j - 1] + cost
-          );
-        }
-      }
-      return rows[left.length][right.length];
-    }
-
-    function findPhoneticBibleBookMatch(rawBook) {
-      const phraseKey = buildBibleBookPhoneticKey(rawBook);
-      if (!phraseKey) return '';
-      const aliases = buildBibleBookAliasMap();
-      let bestCanonical = '';
-      let bestScore = -Infinity;
-      const seen = new Set();
-      for (const [aliasKey, canonical] of aliases.entries()) {
-        const marker = canonical + '|' + aliasKey;
-        if (seen.has(marker)) continue;
-        seen.add(marker);
-        const aliasPhonetic = buildBibleBookPhoneticKey(aliasKey);
-        if (!aliasPhonetic) continue;
-        const distance = getLevenshteinDistance(phraseKey, aliasPhonetic);
-        const maxLen = Math.max(phraseKey.length, aliasPhonetic.length, 1);
-        let score = 1 - (distance / maxLen);
-        if (aliasPhonetic.startsWith(phraseKey) || phraseKey.startsWith(aliasPhonetic)) score += 0.12;
-        if (distance === 0) score += 0.2;
-        if (score > bestScore) {
-          bestScore = score;
-          bestCanonical = canonical;
-        }
-      }
-      return bestScore >= 0.58 ? bestCanonical : '';
-    }
-
-    function getBibleBookCandidates() {
-      const set = new Set();
-      if (typeof BIBLE_BOOKS === 'object' && BIBLE_BOOKS) {
-        Object.values(BIBLE_BOOKS).forEach((book) => {
-          const b = String(book || '').trim();
-          if (b) set.add(b);
-        });
-      }
-      Object.keys(bibles || {}).forEach((versionId) => {
-        const list = bibles[versionId] || [];
-        list.forEach((item) => {
-          const extracted = extractBookAndChapter(item);
-          const b = String(item?.book || extracted.book || '').trim();
-          if (b) set.add(b);
-        });
-      });
-      return Array.from(set);
-    }
-
-    function resolveBibleBookName(rawBook) {
-      const needle = normalizeRefBook(rawBook);
-      if (!needle) return '';
-      if (isNumberOnlyPhrase(needle)) return '';
-      const books = getBibleBookCandidates();
-      if (!books.length) return '';
-      const variants = [];
-      const pushVariant = (value) => {
-        const normalized = normalizeRefBook(value);
-        if (!normalized || variants.includes(normalized) || isNumberOnlyPhrase(normalized)) return;
-        variants.push(normalized);
-      };
-      pushVariant(needle);
-      const needleWords = needle.split(' ').filter(Boolean);
-      for (let i = 0; i < needleWords.length; i += 1) {
-        const suffix = needleWords.slice(i).join(' ');
-        pushVariant(suffix);
-        if (suffix.startsWith('book of ')) pushVariant(suffix.slice('book of '.length));
-      }
-      const aliases = buildBibleBookAliasMap();
-      for (const candidate of variants) {
-        const aliasHit = aliases.get(candidate);
-        if (aliasHit) return aliasHit;
-        let best = books.find((b) => normalizeRefBook(b) === candidate);
-        if (best) return best;
-        best = books.find((b) => normalizeRefBook(b).startsWith(candidate));
-        if (best) return best;
-        best = books.find((b) => candidate.startsWith(normalizeRefBook(b)));
-        if (best) return best;
-        if (candidate.length >= 3) {
-          const phonetic = findPhoneticBibleBookMatch(candidate);
-          if (phonetic) return phonetic;
-        }
-      }
-      return '';
-    }
-
-    function getAiNavigationCommand(transcript) {
-      const normalized = normalizeRefBook(transcript);
-      if (!normalized) return '';
-      if (/(^|\s)next verse(\s|$)/.test(normalized)) return 'next';
-      if (/(^|\s)(?:previous|prev) verse(\s|$)/.test(normalized)) return 'previous';
-      if (/(^|\s)last verse(\s|$)/.test(normalized)) return 'last';
-      if (/(^|\s)first verse(\s|$)/.test(normalized)) return 'first';
-      return '';
-    }
-
-    function navigateAiScriptureCommand(command) {
-      const cmd = String(command || '').toLowerCase();
-      if (!cmd) return false;
-      let versionId = '';
-      let chapterIndex = -1;
-      let item = null;
-      let pageIndex = 0;
-
-      if (isLive && livePointer && livePointer.kind === 'bible') {
-        versionId = String(livePointer.version || '');
-        chapterIndex = Number(livePointer.index);
-        item = (bibles && bibles[versionId] && bibles[versionId][chapterIndex]) ? bibles[versionId][chapterIndex] : null;
-        pageIndex = Math.max(0, Number(liveLineCursor) || 0);
-      } else if (sidebarTab === 'bible' && currentItem) {
-        versionId = String(currentItem.version || activeBibleVersion || '');
-        chapterIndex = Number(currentIndex);
-        item = currentItem;
-        pageIndex = Math.max(0, Number(lineCursor) || 0);
-      }
-      if (!versionId || !item || chapterIndex < 0) {
-        showToast('Project a Bible verse first');
-        return false;
-      }
-
-      const pages = getPagesFromItem(item, true);
-      if (!Array.isArray(pages) || !pages.length) return false;
-      pageIndex = Math.max(0, Math.min(pageIndex, pages.length - 1));
-      let targetIndex = pageIndex;
-      if (cmd === 'next') targetIndex = Math.min(pages.length - 1, pageIndex + 1);
-      else if (cmd === 'previous') targetIndex = Math.max(0, pageIndex - 1);
-      else if (cmd === 'first') targetIndex = 0;
-      else if (cmd === 'last') targetIndex = pages.length - 1;
-      else return false;
-
-      if (targetIndex === pageIndex) {
-        if (cmd === 'next' || cmd === 'last') showToast('Already at the last verse of this chapter');
-        else showToast('Already at the first verse of this chapter');
-        return false;
-      }
-
-      setSidebarTab('bible');
-      buttonContextTab = 'bible';
-      if (activeBibleVersion !== versionId) {
-        activeBibleVersion = versionId;
-        renderVersionBar();
-      }
-      selectItem(chapterIndex, { skipButtonView: true });
-      lineCursor = targetIndex;
-      updateButtonView();
-      projectLive(true);
-      showToast(`Scripture ${cmd} verse`);
-      return true;
-    }
-
-    function parseSpokenNumber(raw) {
-      const text = String(raw || '').trim().toLowerCase();
-      if (!text) return NaN;
-      if (/^\d+$/.test(text)) return Number(text);
-      const units = {
-        zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
-        ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
-        seventeen: 17, eighteen: 18, nineteen: 19
-      };
-      const tens = {
-        twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90
-      };
-      const tokenSynonyms = {
-        won: 'one', wan: 'one', on: 'one',
-        to: 'two', too: 'two', tu: 'two',
-        seek: 'six', seeks: 'six',
-        fight: 'five', fights: 'five',
-        ate: 'eight', eights: 'eight', eighth: 'eight', eigth: 'eight'
-      };
-      const tokens = text
-        .replace(/[^a-z0-9\- ]+/g, ' ')
-        .replace(/-/g, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((token) => tokenSynonyms[token] || token);
-      if (!tokens.length) return NaN;
-      let value = 0;
-      let current = 0;
-      let consumedNumberToken = false;
-      for (const token of tokens) {
-        if (token === 'and' || token === 'the' || token === 'verse' || token === 'chapter') continue;
-        if (Object.prototype.hasOwnProperty.call(units, token)) {
-          current += units[token];
-          consumedNumberToken = true;
-          continue;
-        }
-        if (Object.prototype.hasOwnProperty.call(tens, token)) {
-          current += tens[token];
-          consumedNumberToken = true;
-          continue;
-        }
-        if (token === 'hundred') {
-          current = (current || 1) * 100;
-          consumedNumberToken = true;
-          continue;
-        }
-        return NaN;
-      }
-      if (!consumedNumberToken) return NaN;
-      value += current;
-      return Number.isFinite(value) ? value : NaN;
-    }
-
-    function buildCurrentBibleChapterRef(verse) {
-      if (!Number.isFinite(verse)) return '';
-      let item = null;
-      if (isLive && livePointer && livePointer.kind === 'bible') {
-        const versionId = String(livePointer.version || '');
-        const chapterIndex = Number(livePointer.index);
-        item = (bibles && bibles[versionId] && bibles[versionId][chapterIndex]) ? bibles[versionId][chapterIndex] : null;
-      } else if (sidebarTab === 'bible' && currentItem) {
-        item = currentItem;
-      }
-      if (!item) return '';
-      const extracted = extractBookAndChapter(item);
-      const book = resolveBibleBookName(extracted.book || item.book || '');
-      const chapter = Number(extracted.chap);
-      if (!book || !Number.isFinite(chapter)) return '';
-      return `${book} ${chapter}:${verse}`;
-    }
-
-    function rememberPendingBookChapter(normalizedText, ts) {
-      const chapterOnly = normalizedText.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+chapter\s+([A-Za-z0-9\- ]+)$/i);
-      if (chapterOnly) {
-        const book = resolveBibleBookName(chapterOnly[1]);
-        const chapter = parseSpokenNumber(chapterOnly[2]);
-        if (book && Number.isFinite(chapter)) {
-          aiPendingBookChapter = { book, chapter, ts };
-          return;
-        }
-      }
-      const compact = normalizedText.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+([A-Za-z0-9\- ]+)$/i);
-      if (!compact) return;
-      if (/\bverse\b/i.test(normalizedText)) return;
-      const book = resolveBibleBookName(compact[1]);
-      const chapter = parseSpokenNumber(compact[2]);
-      if (book && Number.isFinite(chapter)) {
-        aiPendingBookChapter = { book, chapter, ts };
-      }
-    }
-
-    function extractScriptureRefFromTranscript(payload) {
-      const text = String(payload?.text || '').trim();
-      if (!text) return '';
-      const ts = Number(payload?.ts || Date.now());
-      if (aiPendingBookChapter && (ts - Number(aiPendingBookChapter.ts || 0) > AI_PENDING_CONTEXT_WINDOW_MS)) {
-        aiPendingBookChapter = null;
-      }
-
-      const normalized = text
-        .replace(/([A-Za-z])\s*-\s*([A-Za-z])/g, '$1 $2')
-        .replace(/\bromance\b/gi, 'romans')
-        .replace(/\bvasthen\b/gi, 'verse ten')
-        .replace(/\b(verstain|bastain|basten)\b/gi, 'verse ten')
-        .replace(/\b(v[ae]s+t?s?|vess|ves)\b/gi, 'verse')
-        .replace(/\bversus\b/gi, 'verse')
-        .replace(/\b(?:and\s+)?that'?s\s+([A-Za-z0-9\- ]+)$/i, ' verse $1')
-        .replace(/[()\[\],;!?.]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      // Do not let learned shortcuts override explicit chapter/verse speech.
-      const learnedRef = getLearnedAiRef(text);
-      if (learnedRef && !/\bverse\b/i.test(normalized)) {
-        aiPendingBookChapter = null;
-        return learnedRef;
-      }
-
-      const numericPattern = /([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+(\d{1,3})\s*[:.\-]\s*(\d{1,3})/;
-      const numericMatch = normalized.match(numericPattern);
-      if (numericMatch) {
-        const book = resolveBibleBookName(numericMatch[1]);
-        const chapter = Number(numericMatch[2]);
-        const verse = Number(numericMatch[3]);
-        if (book) {
-          if (chapter >= 1 && verse >= 1) {
-            aiPendingBookChapter = null;
-            return `${book} ${chapter}:${verse}`;
-          }
-        }
-      }
-
-      const chapterVersePattern = /([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+chapter\s+([A-Za-z0-9\- ]+?)\s+verse\s+([A-Za-z0-9\- ]+)/i;
-      const chapterVerseMatch = normalized.match(chapterVersePattern);
-      if (chapterVerseMatch) {
-        const book = resolveBibleBookName(chapterVerseMatch[1]);
-        const chapter = parseSpokenNumber(chapterVerseMatch[2]);
-        const verse = parseSpokenNumber(chapterVerseMatch[3]);
-        if (book && Number.isFinite(chapter) && Number.isFinite(verse) && chapter >= 1 && verse >= 1) {
-          aiPendingBookChapter = null;
-          return `${book} ${chapter}:${verse}`;
-        }
-      }
-
-      const chapterOnlyPattern = /([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+(\d{1,3})\s+verse\s+(\d{1,3})/i;
-      const chapterOnlyMatch = normalized.match(chapterOnlyPattern);
-      if (chapterOnlyMatch) {
-        const book = resolveBibleBookName(chapterOnlyMatch[1]);
-        const chapter = Number(chapterOnlyMatch[2]);
-        const verse = Number(chapterOnlyMatch[3]);
-        if (book) {
-          if (chapter >= 1 && verse >= 1) {
-            aiPendingBookChapter = null;
-            return `${book} ${chapter}:${verse}`;
-          }
-        }
-      }
-
-      const spokenCompact = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+([A-Za-z0-9\- ]+?)\s+([A-Za-z0-9\- ]+)$/i);
-      if (spokenCompact) {
-        const book = resolveBibleBookName(spokenCompact[1]);
-        const chapter = parseSpokenNumber(spokenCompact[2]);
-        const verse = parseSpokenNumber(spokenCompact[3]);
-        if (book && Number.isFinite(chapter) && Number.isFinite(verse) && chapter >= 1 && verse >= 1) {
-          aiPendingBookChapter = null;
-          return `${book} ${chapter}:${verse}`;
-        }
-      }
-
-      const chapterOnlySpoken = normalized.match(/([1-3]?\s*[A-Za-z]+(?:\s+[A-Za-z]+){0,4})\s+([A-Za-z0-9\-]+)$/i);
-      if (chapterOnlySpoken && !/\bverse\b/i.test(normalized)) {
-        const book = resolveBibleBookName(chapterOnlySpoken[1]);
-        const chapter = parseSpokenNumber(chapterOnlySpoken[2]);
-        if (book && Number.isFinite(chapter) && chapter >= 1) {
-          aiPendingBookChapter = { book, chapter, ts };
-          return `${book} ${chapter}`;
-        }
-      }
-
-      const verseOnly = normalized.match(/(?:^|\s)verse\s+([A-Za-z0-9\- ]+)$/i);
-      if (verseOnly) {
-        const verse = parseSpokenNumber(verseOnly[1]);
-        if (Number.isFinite(verse) && verse >= 1) {
-          if (aiPendingBookChapter && aiPendingBookChapter.chapter >= 1 && (ts - Number(aiPendingBookChapter.ts || 0) <= AI_PENDING_CONTEXT_WINDOW_MS)) {
-            const ref = `${aiPendingBookChapter.book} ${aiPendingBookChapter.chapter}:${verse}`;
-            aiPendingBookChapter = null;
-            return ref;
-          }
-          const fallbackRef = buildCurrentBibleChapterRef(verse);
-          if (fallbackRef) {
-            aiPendingBookChapter = null;
-            return fallbackRef;
-          }
-        }
-      }
-
-      rememberPendingBookChapter(normalized, ts);
-
-      return '';
     }
 
     function applyAiScriptureSelection(payload) {
@@ -1504,23 +1076,9 @@
         }
 
         const versionId = getPreferredAiLiveScriptureVersion(d);
-        let bestHit = null;
-        let suggestions = [];
-
-        const inferredRef = extractScriptureRefFromTranscript(d);
-        if (inferredRef) {
-          bestHit = buildAiDirectMatchFromRef(inferredRef, versionId, 'direct-reference');
-          if (bestHit) suggestions = [bestHit];
-        } else {
-          const quotedCandidates = detectAiQuotedVerseCandidates(transcriptText, versionId, {
-            minTokens: isFinal ? 6 : 2,
-            minScore: isFinal ? 1.05 : 1.18,
-            allowPrefix: !isFinal,
-            limit: AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS
-          });
-          suggestions = quotedCandidates;
-          bestHit = quotedCandidates[0] || null;
-        }
+        const detected = detectAiScriptureFromTranscript(d, versionId, isFinal);
+        const bestHit = detected.bestHit;
+        const suggestions = detected.suggestions;
 
         const hudPayload = {
           transcript: transcriptText,
@@ -1557,7 +1115,7 @@
 
         // Auto-project quoted/paraphrase matches in real-time when confidence is very high
         // and autoProjectQuoted is ON — mirrors real-time behaviour of direct references.
-        const AI_QUOTED_REALTIME_THRESHOLD = 1.5;
+        const AI_QUOTED_REALTIME_THRESHOLD = 0.92;
         if (bestHit && String(bestHit.reason || '').startsWith('quoted-verse')) {
           const settingsQuoted = getAiHudSettings();
           if (settingsQuoted.autoProjectQuoted && typeof bestHit.confidence === 'number' && bestHit.confidence >= AI_QUOTED_REALTIME_THRESHOLD) {
