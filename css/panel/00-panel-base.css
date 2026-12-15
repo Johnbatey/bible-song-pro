@@ -16946,6 +16946,30 @@ html:not([data-theme-mode="light"]) body {
   --bsp-accent: #ed622b;
 }
 
+/* Every dark theme keeps its own accent. Skyline and Dark Mode own the orange
+   in the block above; the others were inheriting it and fighting their own
+   palette. Thamar Black's steel blue is lifted towards white so it still reads
+   as text on the #161414 rows. */
+html:not([data-theme-mode="light"])[data-theme="sunset"] body {
+  --bsp-accent: #ff7e5f;
+}
+
+html:not([data-theme-mode="light"])[data-theme="neon-horizon"] body {
+  --bsp-accent: #32e0a1;
+}
+
+html:not([data-theme-mode="light"])[data-theme="midnight-bloom"] body {
+  --bsp-accent: #8b7bff;
+}
+
+html:not([data-theme-mode="light"])[data-theme="apple-music"] body {
+  --bsp-accent: #fc3c44;
+}
+
+html:not([data-theme-mode="light"])[data-theme="thamar-black"] body {
+  --bsp-accent: color-mix(in srgb, #2c5b85 72%, #ffffff);
+}
+
 /* --- Media strip: each group becomes one bordered card --------------- */
 /* Docked in OBS the strip has very little room, so it runs a compact
    scale: 10px group labels, 11px segment text, 22px segment rows. */
@@ -17008,7 +17032,7 @@ html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn:hover {
 
 html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn.active {
   background: var(--bsp-accent) !important;
-  color: #ffffff !important;
+  color: var(--accent-ink, #ffffff) !important;
   box-shadow: none;
 }
 
@@ -17229,7 +17253,7 @@ html:not([data-theme-mode="light"]) .nav-row > button {
 html:not([data-theme-mode="light"]) .nav-row .btn-live {
   background: var(--bsp-accent) !important;
   border-color: var(--bsp-accent) !important;
-  color: #ffffff !important;
+  color: var(--accent-ink, #ffffff) !important;
   font-weight: 700;
 }
 
