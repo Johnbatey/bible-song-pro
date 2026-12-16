@@ -296,13 +296,26 @@
   // DOM is painted into an <img> at import time, because the dock, the
   // navigator and the stage all take images.
 
-  function rasterizeSlide(host, slide, slideSizeEmu, width) {
-    window.BSPPptxEngine.render(host, slide, slideSizeEmu, { width });
+  // An SVG drawn as an image gets no stylesheet, so the deck's faces are
+  // declared inside it — otherwise every slide falls back to the UI face.
+  function deckFontStyles() {
+    if (deckFontCss !== null) return deckFontCss;
+    const faces = window.BSPPptxFonts || [];
+    deckFontCss = faces.map((face) => `@font-face{font-family:'${face.family}';font-weight:${face.weight};`
+      + `src:url(data:font/woff2;base64,${face.base64}) format('woff2');font-display:block;}`).join('');
+    return deckFontCss;
+  }
+
+  let deckFontCss = null;
+
+  function rasterizeSlide(host, slide, slideSizeEmu, width, fontScale) {
+    window.BSPPptxEngine.render(host, slide, slideSizeEmu, { width, fontScale });
     const board = host.firstElementChild;
     if (!board) return null;
     const height = host.height || board.offsetHeight || Math.round(width * 9 / 16);
     const markup = new XMLSerializer().serializeToString(board);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
+      + `<style type="text/css">${deckFontStyles()}</style>`
       + `<foreignObject x="0" y="0" width="${width}" height="${height}">${markup}</foreignObject></svg>`;
     return { svg, width, height };
   }
@@ -318,12 +331,12 @@
     });
   }
 
-  async function composePptxSlide(slide, slideSizeEmu, width, height) {
+  async function composePptxSlide(slide, slideSizeEmu, width, height, fontScale) {
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-20000px;top:0;width:${width}px;height:${height}px;overflow:hidden;background:#fff;pointer-events:none`;
     document.body.appendChild(host);
     try {
-      const { svg } = rasterizeSlide(host, slide, slideSizeEmu, width);
+      const { svg } = rasterizeSlide(host, slide, slideSizeEmu, width, fontScale);
       const img = svg ? await loadSvgImage(svg, width, height) : null;
       if (!img) return null;
       const canvas = document.createElement('canvas');
@@ -362,7 +375,7 @@
     for (let i = 0; i < deck.slides.length; i += 1) {
       let src = null;
       try {
-        src = await composePptxSlide(deck.slides[i], deck.slideSizeEmu, width, height);
+        src = await composePptxSlide(deck.slides[i], deck.slideSizeEmu, width, height, deck.fontScale);
       } catch (err) {
         console.warn('PPTX slide render failed', err);
       }

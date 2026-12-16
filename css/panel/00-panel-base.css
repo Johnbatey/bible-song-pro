@@ -22,6 +22,50 @@
   src: url('../../assets/fonts/GeistMono-latin-400.woff2') format('woff2');
 }
 
+/* Faces that imported PowerPoint decks name most: the Slidesgo family of
+   templates sets Fjalla One for headings and Barlow Semi Condensed for body
+   copy and titles. Without them a deck renders in the panel's UI face. */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-700.woff2') format('woff2');
+}
+
+/* PowerPoint names the medium cut as its own family. */
+@font-face {
+  font-family: 'Barlow Semi Condensed Medium';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fjalla One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/FjallaOne-latin-400.woff2') format('woff2');
+}
+
 :root {
   /* ══ Bible Song Pro Design Tokens v1.0 ══ */
   --bsp-booth: #0C0B0B;

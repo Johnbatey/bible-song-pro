@@ -2729,7 +2729,15 @@ var BSPPptxEngine = (() => {
   }
   var WRAP = { overflowWrap: "break-word", whiteSpace: "pre-wrap" };
   var P_BASE = { margin: "0", lineHeight: "1.2" };
-  function Paragraph(pRuns, counters, fallbackColor, wrapNone, counterFlip) {
+  function scaledRunStyle(run, fallbackColor, fontScale) {
+    const style = runStyle(run, fallbackColor);
+    if (fontScale && fontScale !== 1 && style.fontSize) {
+      const px = parseFloat(String(style.fontSize));
+      if (Number.isFinite(px)) style.fontSize = `${px * fontScale}px`;
+    }
+    return style;
+  }
+  function Paragraph(pRuns, counters, fallbackColor, wrapNone, counterFlip, fontScale = 1) {
     const firstRun = pRuns.find((run) => run && run.text !== "\n");
     const p = document.createElement("p");
     apply(p, {
@@ -2748,13 +2756,13 @@ var BSPPptxEngine = (() => {
     }
     pRuns.forEach((run) => {
       const span = document.createElement("span");
-      apply(span, runStyle(run, fallbackColor));
+      apply(span, scaledRunStyle(run, fallbackColor, fontScale));
       span.textContent = run.text;
       p.appendChild(span);
     });
     return p;
   }
-  function TableShape(shape, outerStyle, textFallbackColor) {
+  function TableShape(shape, outerStyle, textFallbackColor, fontScale = 1) {
     const table = tableRender(shape);
     const fallback = textFallbackColor || resolveThemeColor("tx1", "#0f172a");
     const el = create("div", { ...outerStyle, ...table.style });
@@ -2763,7 +2771,7 @@ var BSPPptxEngine = (() => {
       const counters = {};
       const cellEl = create("div", cell.style);
       cell.paragraphs.forEach((pRuns) => {
-        cellEl.appendChild(Paragraph(pRuns, counters, fallback, false));
+        cellEl.appendChild(Paragraph(pRuns, counters, fallback, false, void 0, fontScale));
       });
       el.appendChild(cellEl);
     });
@@ -2847,7 +2855,7 @@ var BSPPptxEngine = (() => {
       }
     }
   }
-  function TextShape(shape, boardH, outerStyle, textFallbackColor) {
+  function TextShape(shape, boardH, outerStyle, textFallbackColor, fontScale = 1) {
     const box = shape.textBoxLayout || {};
     const visual = shapeVisual(shape, boardH);
     const counters = {};
@@ -2861,12 +2869,12 @@ var BSPPptxEngine = (() => {
     el.dataset.shapeId = shape.id;
     if (visual.svg) el.appendChild(ShapeSvg(visual.svg));
     (shape.paragraphs || []).forEach((pRuns) => {
-      el.appendChild(Paragraph(pRuns, counters, fallback, box.wrap === "none", flip));
+      el.appendChild(Paragraph(pRuns, counters, fallback, box.wrap === "none", flip, fontScale));
     });
     autofitText(el, box);
     return el;
   }
-  function Shape(shape, boardH, textFallbackColor) {
+  function Shape(shape, boardH, textFallbackColor, fontScale = 1) {
     const outer = {
       position: "absolute",
       left: `${shape.left}%`,
@@ -2898,7 +2906,7 @@ var BSPPptxEngine = (() => {
       el.dataset.shapeId = shape.id;
       return el;
     }
-    if (shape.kind === "table") return TableShape(shape, outer, textFallbackColor);
+    if (shape.kind === "table") return TableShape(shape, outer, textFallbackColor, fontScale);
     if (shape.kind === "shape") {
       const visual = shapeVisual(shape, boardH);
       const el = create("div", { ...outer, ...visual.style });
@@ -2906,7 +2914,7 @@ var BSPPptxEngine = (() => {
       if (visual.svg) el.appendChild(ShapeSvg(visual.svg));
       return el;
     }
-    return TextShape(shape, boardH, outer, textFallbackColor);
+    return TextShape(shape, boardH, outer, textFallbackColor, fontScale);
   }
   function renderSlide(host, slide, slideSizeEmu, options = {}) {
     const boardH = boardHeight(slideSizeEmu);
@@ -2926,7 +2934,7 @@ var BSPPptxEngine = (() => {
     });
     if (slide?.parsed) {
       (slide.shapes || []).forEach((shape) => {
-        board.appendChild(Shape(shape, boardH, options.textFallbackColor));
+        board.appendChild(Shape(shape, boardH, options.textFallbackColor, options.fontScale || 1));
       });
     }
     host.appendChild(board);
@@ -2975,6 +2983,53 @@ var BSPPptxEngine = (() => {
     state.slides = [];
     state.activeSlideIndex = 0;
   }
+  function firstLatin(root) {
+    if (!root) return null;
+    const latin = root.getElementsByTagNameNS("*", "latin")[0];
+    const name = latin ? latin.getAttribute("typeface") : null;
+    return name && !name.startsWith("+") ? name.trim() : null;
+  }
+  function faceBookForLayout(layoutDoc) {
+    const byKey = /* @__PURE__ */ new Map();
+    const counts = /* @__PURE__ */ new Map();
+    if (!layoutDoc) return { byKey, dominant: null };
+    const map = extractPlaceholderListStyleMapFromDoc(layoutDoc);
+    map.forEach((lstStyle, key) => {
+      const face = firstLatin(lstStyle);
+      if (face) {
+        byKey.set(key, face);
+        counts.set(face, (counts.get(face) || 0) + 1);
+      }
+    });
+    Array.from(layoutDoc.getElementsByTagNameNS("*", "sp")).forEach((sp) => {
+      const ph = sp.getElementsByTagNameNS("*", "ph")[0];
+      if (!ph) return;
+      const face = firstLatin(sp.getElementsByTagNameNS("*", "lstStyle")[0]);
+      if (face) counts.set(face, (counts.get(face) || 0) + 1);
+    });
+    let dominant = null;
+    let best = 0;
+    counts.forEach((count, face) => {
+      if (count > best) {
+        best = count;
+        dominant = face;
+      }
+    });
+    return { byKey, dominant };
+  }
+  function fillRunFaces(slide, book) {
+    (slide.shapes || []).forEach((shape) => {
+      const placeholder = shape.placeholder;
+      const key = placeholder && placeholder.type ? `${String(placeholder.type).toLowerCase()}:${placeholder.idx || ""}` : "";
+      const face = key && book.byKey.get(key) || book.dominant || null;
+      if (!face) return;
+      (shape.paragraphs || []).forEach((paragraph) => {
+        paragraph.forEach((run) => {
+          if (run) run.fontFace = face;
+        });
+      });
+    });
+  }
   async function parseDeck(bytes) {
     const saved = capture();
     try {
@@ -2986,9 +3041,16 @@ var BSPPptxEngine = (() => {
       const keys = await getSlideKeysInPresentationOrder(zip2);
       const slides = [];
       for (let i = 0; i < keys.length; i++) {
-        slides.push(await parseModifierSlide(zip2, keys[i], i + 1));
+        const slide = await parseModifierSlide(zip2, keys[i], i + 1);
+        const rels = await getRelationshipEntriesForPart(zip2, keys[i]);
+        const layoutRel = rels.find((rel) => String(rel.type).includes("/slideLayout"));
+        const layoutDoc = layoutRel ? await loadXmlDocFromZip(zip2, layoutRel.target) : null;
+        fillRunFaces(slide, faceBookForLayout(layoutDoc));
+        slides.push(slide);
       }
-      return { slides, slideSizeEmu: { ...state.pptxSlideSizeEmu } };
+      const slideSizeEmu = { ...state.pptxSlideSizeEmu };
+      const fontScale = 12192e3 / (slideSizeEmu.cx || 12192e3);
+      return { slides, slideSizeEmu, fontScale };
     } finally {
       restore(saved);
     }
