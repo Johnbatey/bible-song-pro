@@ -464,17 +464,65 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   overflow: hidden;
 }
 
-.media-dock-card { width: var(--media-dock-width, 128px); }
+.media-dock-card { width: var(--media-dock-width, 176px); }
 .media-nav-tile { width: var(--media-nav-width, 200px); }
 
+.media-dock-card { position: relative; }
+
+.media-dock-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-dock-card,
+.media-nav-tile {
+  border-width: 2px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--bg-panel-alt, rgba(255, 255, 255, .04));
+}
+
 .media-dock-card:hover,
-.media-nav-tile:hover { border-color: var(--border-strong, var(--accent-light)); }
+.media-nav-tile:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
 
 .media-dock-card.active,
-.media-nav-tile.active {
-  border-color: var(--accent-light);
-  box-shadow: inset 0 0 0 1px var(--accent-light);
+.media-nav-tile.active { border-color: var(--accent-light); }
+
+.media-dock-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 7px;
+  min-width: 0;
 }
+
+.media-dock-labels { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+
+.media-dock-more {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.media-dock-more:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
 
 .media-nav-tile.disabled { opacity: .45; }
 
@@ -523,8 +571,8 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   text-overflow: ellipsis;
 }
 
-.media-dock-name { padding-top: 4px; color: var(--text); font-weight: 600; }
-.media-dock-count { padding-bottom: 5px; color: var(--text-tertiary); }
+.media-dock-name { padding: 0; color: var(--text); font-weight: 600; font-size: 11.5px; }
+.media-dock-count { padding: 0; color: var(--text-tertiary); }
 .media-nav-name { padding: 1px 7px 5px; }
 
 .media-strip-empty {
@@ -532,3 +580,23 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   font-size: 11.5px;
   color: var(--text-tertiary);
 }
+
+/* Add button in the dock header, so the library has a door of its own. */
+.media-dock-add {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-content-bg, rgba(255, 255, 255, .05));
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.media-dock-add:hover { border-color: var(--accent-light); color: var(--text); }

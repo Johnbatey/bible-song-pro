@@ -462,21 +462,34 @@
 
     const dock = $('media-dock-strip');
     if (dock) {
-      dock.style.setProperty('--media-dock-width', `${Math.round(74 + zoom * 0.72)}px`);
+      dock.style.setProperty('--media-dock-width', `${Math.round(112 + zoom * 0.92)}px`);
       dock.innerHTML = '';
       const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
       shown.forEach((group) => {
         const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
-        const card = document.createElement('button');
-        card.type = 'button';
+        const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
+        const card = document.createElement('div');
         card.className = `media-dock-card${group === activeGroup ? ' active' : ''}`;
         card.title = group.name;
         card.innerHTML = `
-          <span class="media-dock-thumb"><img src="${esc(cover.slide.thumb || cover.slide.src)}" alt=""></span>
-          <span class="media-dock-name">${esc(group.name)}</span>
-          <span class="media-dock-count">${group.items.length} ${group.items.length === 1 ? 'slide' : 'slides'}</span>
+          <button type="button" class="media-dock-open">
+            <span class="media-dock-thumb"><img src="${esc(cover.slide.thumb || cover.slide.src)}" alt=""></span>
+            <span class="media-dock-foot">
+              <span class="media-dock-labels">
+                <span class="media-dock-name">${esc(group.name)}</span>
+                <span class="media-dock-count">${group.items.length} ${group.items.length === 1 ? 'slide' : 'slides'}</span>
+              </span>
+            </span>
+          </button>
+          <button type="button" class="media-dock-more" title="Actions" aria-label="Actions">…</button>
         `;
-        card.onclick = () => setPreview((group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index);
+        card.querySelector('.media-dock-open').onclick = () => setPreview(first);
+        card.querySelector('.media-dock-more').onclick = (event) => {
+          event.stopPropagation();
+          setPreview(first);
+          const box = event.currentTarget.getBoundingClientRect();
+          openContextMenu(first, Math.round(box.left), Math.round(box.bottom));
+        };
         dock.appendChild(card);
       });
       if (!shown.length) {

@@ -259,7 +259,6 @@
       <div id="media-sidebar-panel">
         <input type="file" id="media-file-input" multiple hidden accept="image/*,video/*,audio/*,.pdf,.pptx,.docx,.deck" onchange="bspMedia.handleFiles(this.files); this.value=''">
         <input type="file" id="media-deck-input" hidden accept=".deck,application/json" onchange="bspMedia.importDeck(this.files[0]); this.value=''">
-        <div id="media-context-menu" class="media-context-menu" role="menu" aria-hidden="true"></div>
       </div>
     </div>
     <div id="sidebar-width-handle"><div class="grip"></div></div>
@@ -526,9 +525,11 @@
           </div>
         </div>
         <div id="media-workspace">
+          <div id="media-context-menu" class="media-context-menu" role="menu" aria-hidden="true"></div>
           <div class="media-dock">
             <div class="media-dock-head">
               <span class="media-dock-title">Media</span>
+              <button type="button" class="media-dock-add" onclick="bspMedia.openFilePicker()" title="Add media">+ Add</button>
               <div class="media-search-tools">
                 <input type="text" id="media-search-in" class="media-input" placeholder="Search media..." oninput="bspMedia.render()" autocomplete="off">
                 <input type="range" id="media-zoom" class="media-slider" min="30" max="100" value="95" oninput="bspMedia.render()" title="Thumbnail size">
