@@ -76,7 +76,11 @@
 
   function autosave() {
     try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ slides, currentIndex, outputVolume, isLooping, coverPos }));
+      const payload = JSON.stringify({ slides, currentIndex, outputVolume, isLooping, coverPos });
+      // A slide deck can be larger than the whole storage quota; keep it in
+      // memory then, rather than losing the session to a silent throw.
+      if (payload.length > 4_000_000) return;
+      localStorage.setItem(AUTOSAVE_KEY, payload);
     } catch (_) {}
   }
 
@@ -284,6 +288,459 @@
     }
   }
 
+  // ── PowerPoint: draw the page instead of describing it ─────────────────
+  // The deck's own shapes carry the layout: backgrounds and decoration sit on
+  // the master and layout parts, the slide adds its text and pictures. Read
+  // them in that order and paint the page, so the dock shows the real look.
+  const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const EMU_PER_PT = 12700;
+
+  function parseXmlDoc(text) {
+    try {
+      return new DOMParser().parseFromString(text, 'application/xml');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function firstEl(root, name) {
+    return root ? root.getElementsByTagNameNS('*', name)[0] || null : null;
+  }
+
+  function allEls(root, name) {
+    return root ? Array.from(root.getElementsByTagNameNS('*', name)) : [];
+  }
+
+  function attrNum(node, name, fallback = 0) {
+    const value = node && node.getAttribute(name);
+    return value == null || value === '' ? fallback : Number(value);
+  }
+
+  function resolvePartPath(basePart, target) {
+    if (!target) return null;
+    if (target.startsWith('/')) return target.replace(/^\/+/, '');
+    const baseDir = basePart.replace(/[^/]+$/, '');
+    const out = [];
+    `${baseDir}${target}`.split('/').forEach((part) => {
+      if (part === '..') out.pop();
+      else if (part !== '.' && part !== '') out.push(part);
+    });
+    return out.join('/');
+  }
+
+  async function relsOfPart(zip, partPath) {
+    const relsPath = partPath.replace(/([^/]+)$/, '_rels/$1.rels');
+    const file = zip.file(relsPath);
+    if (!file) return [];
+    const xml = await file.async('text');
+    return Array.from(xml.matchAll(/<Relationship[^>]*>/g)).map((m) => {
+      const tag = m[0];
+      return {
+        id: (tag.match(/Id="([^"]*)"/) || [])[1] || '',
+        type: (tag.match(/Type="([^"]*)"/) || [])[1] || '',
+        target: (tag.match(/Target="([^"]*)"/) || [])[1] || '',
+        mode: (tag.match(/TargetMode="([^"]*)"/) || [])[1] || '',
+      };
+    });
+  }
+
+  function parseTheme(xml) {
+    const doc = parseXmlDoc(xml);
+    const scheme = firstEl(doc, 'clrScheme');
+    const out = {};
+    if (!scheme) return out;
+    Array.from(scheme.children).forEach((node) => {
+      const srgb = firstEl(node, 'srgbClr');
+      const sys = firstEl(node, 'sysClr');
+      const value = srgb ? srgb.getAttribute('val') : sys ? sys.getAttribute('lastClr') : null;
+      if (node.localName && value) out[node.localName] = value.startsWith('#') ? value : `#${value}`;
+    });
+    return out;
+  }
+
+  async function themeFor(zip, partPath) {
+    let cursor = partPath;
+    for (let depth = 0; depth < 4; depth += 1) {
+      const rels = await relsOfPart(zip, cursor);
+      const themeRel = rels.find((rel) => /theme/i.test(rel.type));
+      if (themeRel) {
+        const file = zip.file(resolvePartPath(cursor, themeRel.target));
+        if (file) return parseTheme(await file.async('text'));
+      }
+      const up = rels.find((rel) => /slideLayout|slideMaster/i.test(rel.type));
+      if (!up) break;
+      cursor = resolvePartPath(cursor, up.target);
+    }
+    return {};
+  }
+
+  function schemeColour(value, theme) {
+    if (!theme) return null;
+    const alias = { bg1: theme.lt1, tx1: theme.dk1, bg2: theme.lt2, tx2: theme.dk2 };
+    return alias[value] || theme[value] || null;
+  }
+
+  function resolveColour(holder, theme) {
+    if (!holder) return null;
+    const srgb = firstEl(holder, 'srgbClr');
+    if (srgb) return `#${srgb.getAttribute('val')}`;
+    const scheme = firstEl(holder, 'schemeClr');
+    if (scheme) return schemeColour(scheme.getAttribute('val'), theme);
+    const preset = firstEl(holder, 'prstClr');
+    if (preset) return `#${preset.getAttribute('val')}`;
+    const sys = firstEl(holder, 'sysClr');
+    if (sys) return `#${sys.getAttribute('lastClr') || 'ffffff'}`;
+    return null;
+  }
+
+  function shapeRect(node, scale) {
+    const xfrm = firstEl(node, 'xfrm');
+    if (!xfrm) return null;
+    const off = firstEl(xfrm, 'off');
+    const ext = firstEl(xfrm, 'ext');
+    if (!off || !ext) return null;
+    return {
+      x: attrNum(off, 'x') * scale,
+      y: attrNum(off, 'y') * scale,
+      w: attrNum(ext, 'cx') * scale,
+      h: attrNum(ext, 'cy') * scale,
+    };
+  }
+
+  // A placeholder often carries no geometry of its own: the layout holds it,
+  // together with the style its runs inherit. Match by type, then by index,
+  // and only then by family, so a title never borrows the subtitle's box.
+  function layoutPlaceholder(fallbackDoc, node) {
+    const ph = firstEl(node, 'ph');
+    if (!fallbackDoc || !ph) return null;
+    const type = ph.getAttribute('type') || 'body';
+    const idx = ph.getAttribute('idx');
+    const candidates = allEls(fallbackDoc, 'sp').filter((sp) => firstEl(sp, 'ph'));
+    const family = (value) => (/title/i.test(value || '') ? 'title' : 'body');
+    const pick = (match) => candidates.find((sp) => match(firstEl(sp, 'ph'))) || null;
+    return pick((other) => (other.getAttribute('type') || 'body') === type)
+      || (idx ? pick((other) => other.getAttribute('idx') === idx) : null)
+      || pick((other) => family(other.getAttribute('type')) === family(type));
+  }
+
+  function placeholderStyleDeep(docs, node, theme) {
+    for (const doc of docs) {
+      const style = placeholderStyle(doc, node, theme);
+      if (style && (style.pt || style.colour)) return style;
+    }
+    return null;
+  }
+
+  function findPlaceholderRect(fallbackDoc, node, scale) {
+    const holder = layoutPlaceholder(fallbackDoc, node);
+    return holder ? shapeRect(holder, scale) : null;
+  }
+
+  function placeholderStyle(fallbackDoc, node, theme) {
+    const holder = layoutPlaceholder(fallbackDoc, node);
+    const level = holder ? firstEl(holder, 'lvl1pPr') : null;
+    const def = level ? firstEl(level, 'defRPr') : null;
+    if (!def) return null;
+    return {
+      pt: attrNum(def, 'sz', 0) / 100 || 0,
+      bold: def.getAttribute('b') === '1',
+      colour: resolveColour(firstEl(def, 'solidFill'), theme),
+      algn: level.getAttribute('algn') || null,
+    };
+  }
+
+  function imageDataUrl(path, file) {
+    const ext = (path.match(/\.([a-z0-9]+)$/i) || [])[1] || 'png';
+    const lower = ext.toLowerCase();
+    const mime = lower === 'jpg' ? 'jpeg' : lower === 'svg' ? 'svg+xml' : lower;
+    return file.async('base64').then((data) => `data:image/${mime};base64,${data}`);
+  }
+
+  function drawTextBody(ctx, txBody, rect, theme, scale, fallbackPt, defaults) {
+    const bodyPr = firstEl(txBody, 'bodyPr');
+    const lIns = attrNum(bodyPr, 'lIns', 91440) * scale;
+    const tIns = attrNum(bodyPr, 'tIns', 45720) * scale;
+    const rIns = attrNum(bodyPr, 'rIns', 91440) * scale;
+    const bIns = attrNum(bodyPr, 'bIns', 45720) * scale;
+    const anchor = bodyPr && bodyPr.getAttribute('anchor');
+    const ptScale = scale * EMU_PER_PT;
+    const lines = [];
+    const style = defaults || {};
+    allEls(txBody, 'p').forEach((para) => {
+      const pPr = firstEl(para, 'pPr');
+      const algn = (pPr && pPr.getAttribute('algn')) || style.algn || 'l';
+      let text = '';
+      let size = 0;
+      let colour = null;
+      let bold = false;
+      allEls(para, 'r').forEach((run) => {
+        const t = firstEl(run, 't');
+        text += t ? t.textContent : '';
+        const rPr = firstEl(run, 'rPr');
+        if (rPr) {
+          if (!size) size = attrNum(rPr, 'sz', 0) / 100;
+          if (!colour) colour = resolveColour(firstEl(rPr, 'solidFill'), theme);
+          if (rPr.getAttribute('b') === '1') bold = true;
+        }
+      });
+      if (!text.trim()) return;
+      const lineSize = size || style.pt || fallbackPt || 18;
+      lines.push({ text, px: Math.max(7, lineSize * ptScale), colour: colour || style.colour || (theme && theme.dk1) || '#111111', bold: bold || !!style.bold, algn });
+    });
+    if (!lines.length) return;
+    const boxW = Math.max(4, rect.w - lIns - rIns);
+    const rendered = [];
+    lines.forEach((line) => {
+      ctx.font = `${line.bold ? 700 : 400} ${line.px}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
+      const words = line.text.replace(/\s+/g, ' ').trim().split(' ');
+      let current = '';
+      words.forEach((word) => {
+        const next = current ? `${current} ${word}` : word;
+        if (ctx.measureText(next).width > boxW && current) {
+          rendered.push({ ...line, text: current });
+          current = word;
+        } else {
+          current = next;
+        }
+      });
+      if (current) rendered.push({ ...line, text: current });
+    });
+    const totalH = rendered.reduce((sum, line) => sum + line.px * 1.24, 0);
+    let y = rect.y + tIns;
+    if (anchor === 'ctr') y = rect.y + (rect.h - totalH) / 2;
+    else if (anchor === 'b') y = rect.y + rect.h - bIns - totalH;
+    rendered.forEach((line) => {
+      ctx.font = `${line.bold ? 700 : 400} ${line.px}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
+      ctx.fillStyle = line.colour;
+      ctx.textBaseline = 'top';
+      let x = rect.x + lIns;
+      if (line.algn === 'ctr') x = rect.x + lIns + (boxW - ctx.measureText(line.text).width) / 2;
+      else if (line.algn === 'r') x = rect.x + rect.w - rIns - ctx.measureText(line.text).width;
+      ctx.fillText(line.text, x, y);
+      y += line.px * 1.24;
+    });
+  }
+
+  async function drawShapeNode(ctx, node, zip, partPath, theme, scale, rels, fallbackDoc, fallbackDocs) {
+    const rect = shapeRect(node, scale) || findPlaceholderRect(fallbackDoc, node, scale);
+    if (!rect || rect.w <= 0 || rect.h <= 0) return;
+    if (node.localName === 'pic') {
+      const blip = firstEl(node, 'blip');
+      const embed = blip ? blip.getAttributeNS(REL_NS, 'embed') || blip.getAttribute('r:embed') : null;
+      const rel = embed ? rels.find((entry) => entry.id === embed) : null;
+      const path = rel ? resolvePartPath(partPath, rel.target) : null;
+      const file = path ? zip.file(path) : null;
+      if (file) {
+        const img = await loadImageEl(await imageDataUrl(path, file));
+        if (img) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(rect.x, rect.y, rect.w, rect.h);
+          ctx.clip();
+          ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h);
+          ctx.restore();
+        }
+      }
+      return;
+    }
+    const spPr = firstEl(node, 'spPr');
+    const blipFill = spPr ? firstEl(spPr, 'blipFill') : null;
+    const fillBlip = blipFill ? firstEl(blipFill, 'blip') : null;
+    const fillEmbed = fillBlip ? fillBlip.getAttributeNS(REL_NS, 'embed') || fillBlip.getAttribute('r:embed') : null;
+    if (fillEmbed) {
+      const fillRel = rels.find((entry) => entry.id === fillEmbed);
+      const fillPath = fillRel ? resolvePartPath(partPath, fillRel.target) : null;
+      const fillFile = fillPath ? zip.file(fillPath) : null;
+      if (fillFile) {
+        const img = await loadImageEl(await imageDataUrl(fillPath, fillFile));
+        if (img) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(rect.x, rect.y, rect.w, rect.h);
+          ctx.clip();
+          const stretch = firstEl(blipFill, 'stretch');
+          if (stretch) {
+            ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h);
+          } else {
+            const ratio = Math.max(rect.w / img.width, rect.h / img.height);
+            const w = img.width * ratio;
+            const h = img.height * ratio;
+            ctx.drawImage(img, rect.x + (rect.w - w) / 2, rect.y + (rect.h - h) / 2, w, h);
+          }
+          ctx.restore();
+        }
+      }
+    }
+    const fill = spPr ? firstEl(spPr, 'solidFill') : null;
+    const fillColour = fill ? resolveColour(fill, theme) : null;
+    const geom = spPr ? firstEl(spPr, 'prstGeom') : null;
+    const preset = geom ? geom.getAttribute('prst') : 'rect';
+    const customPath = spPr ? firstEl(spPr, 'custGeom') : null;
+    const tracePath = () => {
+      ctx.beginPath();
+      const path = customPath ? firstEl(customPath, 'path') : null;
+      if (path) {
+        const pw = attrNum(path, 'w', 0) || rect.w;
+        const ph = attrNum(path, 'h', 0) || rect.h;
+        const sx = rect.w / pw;
+        const sy = rect.h / ph;
+        const at = (pt) => [rect.x + attrNum(pt, 'x', 0) * sx, rect.y + attrNum(pt, 'y', 0) * sy];
+        path.querySelectorAll('*').forEach((step) => {
+          const points = [...step.querySelectorAll('pt')].map(at);
+          if (step.localName === 'moveTo' && points[0]) ctx.moveTo(points[0][0], points[0][1]);
+          else if (step.localName === 'lnTo' && points[0]) ctx.lineTo(points[0][0], points[0][1]);
+          else if (step.localName === 'cubicBezTo' && points.length === 3) ctx.bezierCurveTo(...points[0], ...points[1], ...points[2]);
+          else if (step.localName === 'quadBezTo' && points.length === 2) ctx.quadraticCurveTo(...points[0], ...points[1]);
+        });
+        return;
+      }
+      if (preset === 'ellipse') {
+        ctx.ellipse(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, rect.h / 2, 0, 0, Math.PI * 2);
+      } else {
+        ctx.rect(rect.x, rect.y, rect.w, rect.h);
+      }
+    };
+    if (fillColour) {
+      ctx.fillStyle = fillColour;
+      tracePath();
+      ctx.fill();
+    }
+    const ln = spPr ? firstEl(spPr, 'ln') : null;
+    if (ln) {
+      const width = attrNum(ln, 'w', 0) * scale;
+      const stroke = resolveColour(firstEl(ln, 'solidFill'), theme);
+      if (width > 0 && stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = Math.max(1, width);
+        tracePath();
+        ctx.stroke();
+      }
+    }
+    const txBody = firstEl(node, 'txBody');
+    if (txBody) {
+      const ph = firstEl(node, 'ph');
+      const phType = ph ? (ph.getAttribute('type') || '') : '';
+      const fallbackPt = /title/i.test(phType) ? 34 : 18;
+      drawTextBody(ctx, txBody, rect, theme, scale, fallbackPt, ph ? placeholderStyleDeep(fallbackDocs, node, theme) : null);
+    }
+  }
+
+  async function drawPartShapes(ctx, zip, partPath, theme, scale, skipPlaceholders, fallbackDoc, fallbackDocs) {
+    const file = zip.file(partPath);
+    if (!file) return;
+    const doc = parseXmlDoc(await file.async('text'));
+    const tree = firstEl(doc, 'spTree');
+    if (!tree) return;
+    const rels = await relsOfPart(zip, partPath);
+    const walk = async (parent) => {
+      for (const node of Array.from(parent.children)) {
+        const kind = node.localName;
+        if (kind === 'sp' || kind === 'pic') {
+          if (skipPlaceholders && firstEl(node, 'ph')) continue;
+          await drawShapeNode(ctx, node, zip, partPath, theme, scale, rels, fallbackDoc, fallbackDocs);
+        } else if (kind === 'grpSp') {
+          await walk(node);
+        }
+      }
+    };
+    await walk(tree);
+  }
+
+  async function parsePart(zip, path) {
+    const file = path ? zip.file(path) : null;
+    return file ? parseXmlDoc(await file.async('text')) : null;
+  }
+
+  async function paintBackground(ctx, zip, partPath, theme, width, height) {
+    const file = zip.file(partPath);
+    if (!file) return false;
+    const doc = parseXmlDoc(await file.async('text'));
+    const bg = firstEl(doc, 'bg');
+    if (!bg) return false;
+    const solid = firstEl(bg, 'solidFill');
+    const colour = solid ? resolveColour(solid, theme) : null;
+    if (colour) {
+      ctx.fillStyle = colour;
+      ctx.fillRect(0, 0, width, height);
+      return true;
+    }
+    const blip = firstEl(bg, 'blip');
+    const embed = blip ? blip.getAttributeNS(REL_NS, 'embed') || blip.getAttribute('r:embed') : null;
+    if (embed) {
+      const rel = (await relsOfPart(zip, partPath)).find((entry) => entry.id === embed);
+      const path = rel ? resolvePartPath(partPath, rel.target) : null;
+      const art = path ? zip.file(path) : null;
+      if (art) {
+        const img = await loadImageEl(await imageDataUrl(path, art));
+        if (img) {
+          const ratio = Math.max(width / img.width, height / img.height);
+          ctx.drawImage(img, (width - img.width * ratio) / 2, (height - img.height * ratio) / 2, img.width * ratio, img.height * ratio);
+          return true;
+        }
+      }
+    }
+    const ref = firstEl(bg, 'bgRef');
+    if (ref) {
+      const scheme = firstEl(ref, 'schemeClr');
+      const refColour = scheme ? schemeColour(scheme.getAttribute('val'), theme) : null;
+      if (refColour) {
+        ctx.fillStyle = refColour;
+        ctx.fillRect(0, 0, width, height);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function partChain(zip, slidePath) {
+    const chain = [slidePath];
+    let cursor = slidePath;
+    for (let depth = 0; depth < 2; depth += 1) {
+      const fromSlide = /\/slides\//i.test(cursor);
+      const up = (await relsOfPart(zip, cursor)).find((rel) => (fromSlide ? /slideLayout/i : /slideMaster/i).test(rel.type));
+      if (!up) break;
+      const path = resolvePartPath(cursor, up.target);
+      if (!path || chain.includes(path) || !zip.file(path)) break;
+      chain.push(path);
+      cursor = path;
+    }
+    return chain;
+  }
+
+  function loadImageEl(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function composePptxSlide(zip, slidePath, width, height, emuWidth) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#10161f';
+    ctx.fillRect(0, 0, width, height);
+    const chain = await partChain(zip, slidePath);
+    const layoutPath = chain.length > 1 ? chain[1] : null;
+    const masterPath = chain.length > 2 ? chain[2] : null;
+    const theme = await themeFor(zip, masterPath);
+    const scale = width / (emuWidth || 12192000);
+    // background first, nearest part wins
+    for (const part of chain) {
+      if (await paintBackground(ctx, zip, part, theme, width, height)) break;
+    }
+    // master, then layout, then the slide itself
+    const masterDoc = await parsePart(zip, masterPath);
+    const layoutDoc = await parsePart(zip, layoutPath);
+    if (masterPath) await drawPartShapes(ctx, zip, masterPath, theme, scale, true, null, [null]);
+    if (layoutPath) await drawPartShapes(ctx, zip, layoutPath, theme, scale, true, masterDoc, [masterDoc]);
+    await drawPartShapes(ctx, zip, slidePath, theme, scale, false, layoutDoc || masterDoc, [layoutDoc, masterDoc]);
+    return canvasToDataUrl(canvas, 0.82);
+  }
+
   async function importPptx(file, baseName) {
     if (!window.JSZip) {
       showToast('PPTX engine unavailable.');
@@ -300,13 +757,25 @@
       slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true });
       return;
     }
+    const pres = zip.file('ppt/presentation.xml');
+    let width = 1280;
+    let height = 720;
+    let emuWidth = 12192000;
+    if (pres) {
+      const size = (await pres.async('text')).match(/<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/i);
+      if (size) {
+        const cx = Number(size[1]);
+        const cy = Number(size[2]);
+        if (cx > 0 && cy > 0) {
+          emuWidth = cx;
+          height = Math.max(480, Math.min(1600, Math.round((width * cy) / cx)));
+        }
+      }
+    }
     for (let i = 0; i < paths.length; i += 1) {
-      const xml = await zip.file(paths[i]).async('text');
-      const text = Array.from(xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g))
-        .map((m) => m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))
-        .join(' ');
-      const src = makeTextSlide(`${baseName} (P${i + 1})`, text || 'PowerPoint slide');
+      const src = await composePptxSlide(zip, paths[i], width, height, emuWidth);
       slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, project: baseName, enabled: true });
+      render();
     }
   }
 
