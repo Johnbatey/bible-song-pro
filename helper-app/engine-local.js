@@ -4,16 +4,37 @@
 (function (root) {
   'use strict';
 
-  const BUNDLED_MODEL = 'onnx-community/moonshine-base-ONNX'; // Ships in the installer
-  const LOCAL_MODELS = [
-    { id: 'onnx-community/moonshine-tiny-ONNX',  label: 'Moonshine Tiny',  size: '50MB download', bundled: false },
-    { id: BUNDLED_MODEL,                         label: 'Moonshine Base',  size: 'bundled',       bundled: true }
-  ];
+  // What the helper can run. helper-app/local-models.js owns the list, and the
+  // worker loads and calls exactly what is sent to it from here, so the models
+  // in the picker and the models the worker knows cannot drift apart.
+  const CATALOGUE = Array.isArray(root.BSP_LOCAL_MODEL_CATALOGUE) ? root.BSP_LOCAL_MODEL_CATALOGUE : [];
+  const LOCAL_MODELS = CATALOGUE.map((model) => ({
+    key:         model.key,
+    id:          model.id,
+    label:       model.label,
+    size:        model.size,
+    bundled:     !!model.bundled,
+    family:      model.family,
+    dtype:       model.dtype,
+    multilingual: !!model.multilingual,
+    licence:     model.licence || '',
+    languages:   model.languages || ''
+  }));
+  // Moonshine Base ships inside the installer, so the free local engine works
+  // with no internet; every other model is downloaded from the model hub when
+  // the operator asks for it.
+  const BUNDLED_MODEL = ((CATALOGUE.find((model) => model.bundled)) || {}).id || '';
   const DEFAULT_MODEL = BUNDLED_MODEL; // Recommended, and works offline
 
   // Where the bundled library and model are served from; the helper page sets
   // this once it has read the helper's local server info.
-  let _backend = { libraryUrl: '', wasmPathUrl: '', localModelPath: '' };
+  let _backend = {
+    libraryUrl: '',
+    wasmPathUrl: '',
+    localModelPath: '',
+    models: LOCAL_MODELS,
+    biblePrompt: root.BSPLocalModelCatalog ? root.BSPLocalModelCatalog.biblePrompt : ''
+  };
 
   // Audio processing constants (from BSP v128 live-scripture-tools.js)
   const PROCESSING_DELAY_MS         = 300;

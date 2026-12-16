@@ -1,13 +1,10 @@
-const MODELS = {
-  MOONSHINE_TINY: 'onnx-community/moonshine-tiny-ONNX',
-  MOONSHINE_BASE: 'onnx-community/moonshine-base-ONNX'
-};
+// The catalogue arrives in the 'configure' message from engine-local.js, which
+// reads helper-app/local-models.js. One list for the picker, the engine and this
+// worker, so the ids offered are the ids that can load.
+let models = [];
+let defaultModelId = '';
+let biblePrompt = '';
 
-// Moonshine Base ships inside the helper installer, so the free local engine
-// works with no internet; every other model (Tiny today) is still downloaded
-// from the model hub when the user asks for it.
-const BUNDLED_MODEL = MODELS.MOONSHINE_BASE;
-const DEFAULT_MODEL = BUNDLED_MODEL;
 const CDN_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 const IDLE_DISPOSE_TIME = 5 * 60 * 1000;
 
@@ -21,10 +18,42 @@ let transcriber = null;
 let currentModelId = null;
 let idleDisposeTimer = 0;
 
-function normalizeModelId(modelId) {
+function configureModels(list, prompt) {
+  models = (Array.isArray(list) ? list : []).filter((model) => model && model.id);
+  const bundled = models.find((model) => model.bundled);
+  defaultModelId = bundled ? bundled.id : (models[0] ? models[0].id : '');
+  if (typeof prompt === 'string') biblePrompt = prompt;
+}
+
+function findModel(modelId) {
   const value = String(modelId || '').trim();
-  if (!value) return DEFAULT_MODEL;
-  return Object.values(MODELS).includes(value) ? value : DEFAULT_MODEL;
+  if (!value) return null;
+  return models.find((model) => model.key === value || model.id === value) || null;
+}
+
+/**
+ * What each family takes. Whisper was trained on 30-second windows, so longer
+ * audio is stitched with a chunk and a stride, and a multilingual checkpoint
+ * can be told a language and a task. An English-only Whisper throws when it is
+ * handed either, which the catalogue's `multilingual` flag settles. Moonshine
+ * handles variable-length audio natively and throws when handed Whisper's
+ * generation arguments, so it gets the audio alone.
+ */
+function generationOptions(model, language) {
+  if (!model || model.family !== 'whisper') return {};
+  const options = {
+    chunk_length_s: 30,
+    stride_length_s: 4
+  };
+  if (biblePrompt) options.initial_prompt = biblePrompt;
+  if (model.multilingual) {
+    const lang = String(language || '').trim().toLowerCase();
+    // 'auto' is the absence of a language, not one: passing the string would
+    // send the decoder looking for a language called "auto" and throw.
+    if (lang && lang !== 'auto') options.language = lang;
+    options.task = 'transcribe';
+  }
+  return options;
 }
 
 function clearIdleDisposeTimer() {
@@ -85,7 +114,17 @@ function applyEnv(env) {
 }
 
 async function loadModel(modelId, messageId) {
-  const nextModelId = normalizeModelId(modelId);
+  const requested = String(modelId || '').trim();
+  const model = requested ? findModel(requested) : findModel(defaultModelId);
+  if (!model) {
+    postMessage({
+      type: 'error',
+      id: messageId,
+      payload: { message: requested ? `Unknown local model: ${requested}` : 'No local speech models are configured' }
+    });
+    return false;
+  }
+  const nextModelId = model.id;
   if (transcriber && currentModelId === nextModelId) {
     clearIdleDisposeTimer();
     postMessage({ type: 'model-loaded', id: messageId, payload: { success: true, cached: true, modelId: nextModelId } });
@@ -103,7 +142,7 @@ async function loadModel(modelId, messageId) {
     const { pipeline, env } = await ensureTransformers();
     applyEnv(env);
     transcriber = await pipeline('automatic-speech-recognition', nextModelId, {
-      dtype: 'q4',
+      dtype: model.dtype || 'q8',
       progress_callback(progress) {
         if (progress.status === 'progress') {
           postMessage({
@@ -153,14 +192,31 @@ async function transcribeAudio(audioBuffer, modelId, language, isFinal, messageI
     postMessage({ type: 'error', id: messageId, payload: { message: 'Model not loaded' } });
     return;
   }
+  const model = findModel(modelId) || findModel(currentModelId);
+  const options = generationOptions(model, language);
   try {
     const audioData = audioBuffer instanceof Float32Array ? audioBuffer : new Float32Array(audioBuffer);
-    const lang = String(language || '').trim().toLowerCase();
-    const result = await transcriber(audioData, lang ? { language: lang } : {});
+    let result;
+    let notice = '';
+    try {
+      result = await transcriber(audioData, options);
+    } catch (optionError) {
+      // The bare retry is the safety net: a model that rejects one of the
+      // options above must still answer with a transcript rather than a
+      // failure the operator reads as the microphone having died.
+      if (!Object.keys(options).length) throw optionError;
+      notice = `Retried without generation options: ${optionError && optionError.message ? optionError.message : optionError}`;
+      result = await transcriber(audioData);
+    }
     postMessage({
       type: 'transcription',
       id: messageId,
-      payload: { text: String(result?.text || '').trim(), is_final: !!isFinal }
+      payload: {
+        text: String(result?.text || '').trim(),
+        is_final: !!isFinal,
+        modelId: model ? model.id : '',
+        notice
+      }
     });
     startIdleDisposeTimer();
   } catch (error) {
@@ -177,6 +233,7 @@ self.onmessage = async (event) => {
   switch (type) {
     case 'configure':
       backend = Object.assign({}, backend, payload && typeof payload === 'object' ? payload : {});
+      if (payload && Array.isArray(payload.models)) configureModels(payload.models, payload.biblePrompt);
       break;
     case 'load-model':
       await loadModel(payload?.modelId, id);
