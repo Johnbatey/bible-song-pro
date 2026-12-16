@@ -280,7 +280,7 @@
       canvas.height = Math.round(viewport.height);
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
       const src = canvasToDataUrl(canvas);
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true });
     }
   }
 
@@ -297,7 +297,7 @@
     paths.sort((a, b) => Number((a.match(/slide(\d+)/i) || [0, 0])[1]) - Number((b.match(/slide(\d+)/i) || [0, 0])[1]));
     if (!paths.length) {
       const src = makeTextSlide(baseName, 'No slides found in this PPTX file.');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true });
       return;
     }
     for (let i = 0; i < paths.length; i += 1) {
@@ -306,7 +306,7 @@
         .map((m) => m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))
         .join(' ');
       const src = makeTextSlide(`${baseName} (P${i + 1})`, text || 'PowerPoint slide');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, project: baseName, enabled: true });
     }
   }
 
@@ -319,7 +319,7 @@
     const doc = zip.file('word/document.xml');
     if (!doc) {
       const src = makeTextSlide(baseName, 'No readable document body found.');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (DOCX)`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (DOCX)`, project: baseName, enabled: true });
       return;
     }
     const xml = await doc.async('text');
@@ -331,7 +331,7 @@
     for (let i = 0; i < Math.max(1, Math.ceil(paragraphs.length / chunkSize)); i += 1) {
       const body = paragraphs.slice(i * chunkSize, (i + 1) * chunkSize).join('  ');
       const src = makeTextSlide(`${baseName} (P${i + 1})`, body || 'Word document');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, project: baseName, enabled: true });
     }
   }
 
@@ -346,15 +346,15 @@
       try {
         if (file.type.startsWith('image/')) {
           const src = await dataUrlFromFile(file);
-          slides.push({ type: 'img', src, thumb: src, name, enabled: true });
+          slides.push({ type: 'img', src, thumb: src, name, project: baseName, enabled: true });
         } else if (file.type.startsWith('video/')) {
           const src = await dataUrlFromFile(file);
           const thumb = await makeVideoPoster(src, name);
-          slides.push({ type: 'video', src, thumb, name, enabled: true });
+          slides.push({ type: 'video', src, thumb, name, project: baseName, enabled: true });
         } else if (file.type.startsWith('audio/')) {
           const src = await dataUrlFromFile(file);
           const thumb = makeAudioThumb(name);
-          slides.push({ type: 'audio', src, thumb, name, enabled: true });
+          slides.push({ type: 'audio', src, thumb, name, project: baseName, enabled: true });
         } else if (lower.endsWith('.pdf')) {
           await importPdf(file, baseName);
         } else if (lower.endsWith('.pptx')) {
@@ -365,12 +365,12 @@
           await importDeck(file);
         } else {
           const src = makeTextSlide(name, 'Unsupported media type.');
-          slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, enabled: true });
+          slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, project: baseName, enabled: true });
         }
       } catch (err) {
         console.warn('Media import failed:', err);
         const src = makeTextSlide(name, 'Import failed.');
-        slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, enabled: true });
+        slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, project: baseName, enabled: true });
       }
     }
     if (currentIndex < 0 && slides.length) currentIndex = findNextEnabled(-1, 1);
@@ -416,33 +416,100 @@
     setTimeout(() => URL.revokeObjectURL(url), 500);
   }
 
+  // Each imported file is one project in the dock; its pages are the slides
+  // the navigator shows. Deck files imported before this carried no project,
+  // so the name's page suffix is enough to group them again.
+  function projectOf(slide) {
+    if (!slide) return '';
+    if (slide.project) return slide.project;
+    return String(slide.name || '')
+      .replace(/\s*\(P\d+\)\s*$/, '')
+      .replace(/\s*\((PDF|PPTX|DOCX|unsupported|import error)\)\s*$/i, '')
+      .trim() || 'Media';
+  }
+
+  function projects() {
+    const order = [];
+    const byName = new Map();
+    slides.forEach((slide, index) => {
+      const name = projectOf(slide);
+      if (!byName.has(name)) {
+        byName.set(name, { name, items: [] });
+        order.push(name);
+      }
+      byName.get(name).items.push({ slide, index });
+    });
+    return order.map((name) => byName.get(name));
+  }
+
+  function tileActions(el, index) {
+    el.onclick = () => setPreview(index);
+    el.ondblclick = () => project();
+    el.oncontextmenu = (event) => {
+      event.preventDefault();
+      setPreview(index);
+      openContextMenu(index, event.clientX, event.clientY);
+    };
+  }
+
   function render() {
-    const list = $('media-thumb-list');
-    if (!list) return;
     const query = String($('media-search-in')?.value || '').toLowerCase();
     const zoom = clamp(Number($('media-zoom')?.value) || 95, 30, 100);
-    list.style.setProperty('--media-thumb-scale', `${zoom}%`);
-    list.innerHTML = '';
-    slides.forEach((slide, index) => {
-      if (query && !String(slide.name || '').toLowerCase().includes(query)) return;
-      const item = document.createElement('div');
-      item.className = `media-thumb${index === currentIndex ? ' active' : ''}${slide.enabled === false ? ' disabled' : ''}`;
-      item.dataset.index = String(index);
-      item.innerHTML = `
-        <span class="media-thumb-enabled">${slide.enabled === false ? 'OFF' : 'ON'}</span>
-        <span class="media-thumb-num">${index + 1}</span>
-        <img src="${esc(slide.thumb || slide.src)}" alt="">
-        <div class="media-thumb-title">${esc(slide.name || `Media ${index + 1}`)}</div>
-      `;
-      item.onclick = () => setPreview(index);
-      item.ondblclick = () => project();
-      item.oncontextmenu = (event) => {
-        event.preventDefault();
-        setPreview(index);
-        openContextMenu(index, event.clientX, event.clientY);
-      };
-      list.appendChild(item);
-    });
+    const groups = projects();
+    const matches = (slide) => !query || String(slide.name || '').toLowerCase().includes(query);
+    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : (groups[0] ? groups[0].name : null);
+    const activeGroup = groups.find((group) => group.name === activeName) || null;
+
+    const dock = $('media-dock-strip');
+    if (dock) {
+      dock.style.setProperty('--media-dock-width', `${Math.round(74 + zoom * 0.72)}px`);
+      dock.innerHTML = '';
+      const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
+      shown.forEach((group) => {
+        const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `media-dock-card${group === activeGroup ? ' active' : ''}`;
+        card.title = group.name;
+        card.innerHTML = `
+          <span class="media-dock-thumb"><img src="${esc(cover.slide.thumb || cover.slide.src)}" alt=""></span>
+          <span class="media-dock-name">${esc(group.name)}</span>
+          <span class="media-dock-count">${group.items.length} ${group.items.length === 1 ? 'slide' : 'slides'}</span>
+        `;
+        card.onclick = () => setPreview((group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index);
+        dock.appendChild(card);
+      });
+      if (!shown.length) {
+        dock.innerHTML = '<div class="media-strip-empty">No media yet — use + to add files.</div>';
+      }
+    }
+
+    const strip = $('media-nav-strip');
+    if (strip) {
+      strip.style.setProperty('--media-nav-width', `${Math.round(112 + zoom)}px`);
+      strip.innerHTML = '';
+      const items = activeGroup ? activeGroup.items.filter((it) => matches(it.slide)) : [];
+      const title = $('media-nav-title');
+      const count = $('media-nav-count');
+      if (title) title.textContent = activeGroup ? activeGroup.name : 'Slides';
+      if (count) count.textContent = items.length ? `${items.length} ${items.length === 1 ? 'slide' : 'slides'}` : '';
+      items.forEach(({ slide, index }) => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${slide.enabled === false ? ' disabled' : ''}`;
+        tile.title = slide.name || `Media ${index + 1}`;
+        tile.innerHTML = `
+          <span class="media-nav-thumb"><img src="${esc(slide.thumb || slide.src)}" alt=""><span class="media-nav-num">${index + 1}</span></span>
+          <span class="media-nav-name">${esc(slide.name || `Media ${index + 1}`)}</span>
+        `;
+        tileActions(tile, index);
+        strip.appendChild(tile);
+      });
+      if (!items.length) {
+        strip.innerHTML = '<div class="media-strip-empty">Add media to begin.</div>';
+      }
+    }
+
     updateTransportUi();
   }
 

@@ -23,6 +23,12 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
   display: none !important;
 }
 
+/* The library now lives in the workspace's own dock, so the sidebar column
+   has nothing left to show on the Media tab. */
+body[data-sidebar-tab="media"] #media-sidebar-panel {
+  display: none !important;
+}
+
 /* Media toolbar: matches BSP toolbar density and button sizing. */
 #media-toolbar-tools {
   display: flex;
@@ -128,72 +134,6 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
 .media-slider {
   width: 100%;
   accent-color: var(--accent);
-}
-
-.media-thumb-list {
-  --media-thumb-scale: 95%;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 8px;
-}
-
-.media-thumb {
-  position: relative;
-  width: var(--media-thumb-scale);
-  margin-bottom: 10px;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-  cursor: pointer;
-}
-
-.media-thumb.active {
-  border-color: var(--accent-light);
-}
-
-.media-thumb.disabled {
-  opacity: .45;
-  filter: saturate(.7);
-}
-
-.media-thumb img {
-  display: block;
-  width: 100%;
-  pointer-events: none;
-}
-
-.media-thumb-num,
-.media-thumb-enabled {
-  position: absolute;
-  top: 6px;
-  z-index: 2;
-  border-radius: 999px;
-  padding: 2px 6px;
-  font-size: 10px;
-  font-weight: 800;
-  background: rgba(0,0,0,.68);
-  color: #fff;
-}
-
-.media-thumb-num {
-  right: 6px;
-}
-
-.media-thumb-enabled {
-  left: 6px;
-  border: 1px solid rgba(255,255,255,.18);
-}
-
-.media-thumb-title {
-  padding: 5px 7px;
-  background: rgba(0,0,0,.78);
-  color: var(--text-secondary);
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .media-mini-controls {
@@ -436,4 +376,159 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
 
 .media-context-menu button.danger {
   color: var(--danger, #ff453a);
+}
+
+/* ── Media page: project dock on top, slide navigator underneath ────────
+   PewBeam's slide page turned a quarter turn: the files that own the slides
+   sit in a strip along the top, the selected file's slides in a strip along
+   the bottom, and the preview keeps the middle. */
+#media-workspace > .media-dock,
+#media-workspace > .media-navigator {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+  background: var(--bg-panel);
+}
+
+#media-workspace > .media-dock { border-bottom: 1px solid var(--border); }
+#media-workspace > .media-navigator { border-top: 1px solid var(--border); }
+
+.media-dock-head,
+.media-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.media-dock-title,
+.media-nav-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.media-nav-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.media-dock-head .media-search-tools {
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  max-width: 420px;
+  margin-left: auto;
+}
+
+.media-dock-head .media-input { flex: 1 1 180px; min-width: 90px; }
+.media-dock-head .media-slider { flex: 0 0 120px; width: 120px; }
+
+.media-dock-strip,
+.media-nav-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.media-dock-card,
+.media-nav-tile {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-content-bg, rgba(255, 255, 255, .04));
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.media-dock-card { width: var(--media-dock-width, 128px); }
+.media-nav-tile { width: var(--media-nav-width, 200px); }
+
+.media-dock-card:hover,
+.media-nav-tile:hover { border-color: var(--border-strong, var(--accent-light)); }
+
+.media-dock-card.active,
+.media-nav-tile.active {
+  border-color: var(--accent-light);
+  box-shadow: inset 0 0 0 1px var(--accent-light);
+}
+
+.media-nav-tile.disabled { opacity: .45; }
+
+.media-dock-thumb,
+.media-nav-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Absolute so a tall portrait frame cannot push the 16:9 box open. */
+.media-dock-thumb img,
+.media-nav-thumb img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.media-nav-num {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .7);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.media-dock-name,
+.media-dock-count,
+.media-nav-name {
+  padding: 0 7px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-dock-name { padding-top: 4px; color: var(--text); font-weight: 600; }
+.media-dock-count { padding-bottom: 5px; color: var(--text-tertiary); }
+.media-nav-name { padding: 1px 7px 5px; }
+
+.media-strip-empty {
+  padding: 10px 2px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
 }
