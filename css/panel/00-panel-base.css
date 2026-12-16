@@ -1977,7 +1977,7 @@
     [data-theme="liquid-glass"] .mini-toggle input[type="checkbox"]::after {
       content: '' !important;
       position: absolute !important;
-      top: 2px !important;
+      top: calc(50% - 8px) !important;
       left: 2px !important;
       width: 16px !important;
       height: 16px !important;
@@ -17247,15 +17247,13 @@ html:not([data-theme-mode="light"]) .lyric-btn br {
 
 /* Version gradients are set inline by applyBibleActiveButtonStyle; the
    reference list is flat, so the surface wins over the inline paint. */
-html:not([data-theme-mode="light"]) .lyric-btn,
-html:not([data-theme-mode="light"]) .lyric-btn.active {
+html:not([data-theme-mode="light"]) .lyric-btn:not(.active) {
   background: var(--bsp-surface) !important;
   border-color: var(--bsp-border) !important;
   box-shadow: none !important;
 }
 
-html:not([data-theme-mode="light"]) .lyric-btn:hover,
-html:not([data-theme-mode="light"]) .lyric-btn.active:hover {
+html:not([data-theme-mode="light"]) .lyric-btn:not(.active):hover {
   background: #1b1919 !important;
   border-color: #322f2f !important;
   transform: none;
@@ -17264,6 +17262,7 @@ html:not([data-theme-mode="light"]) .lyric-btn.active:hover {
 html:not([data-theme-mode="light"]) .lyric-btn.active {
   border-color: color-mix(in srgb, var(--bsp-accent) 60%, transparent) !important;
   color: var(--bsp-text);
+  box-shadow: none;
 }
 
 /* Verse number: plain accent type on the row background, on the baseline,
@@ -18446,18 +18445,35 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 }
 
 /* ── Toggles: one pill, accent when on ─────────────────────────────── */
+/* One switch: 38x22 track (1px border inside that box), 16px knob set from the
+   middle of the track so it stays centred in every theme, with the same 2px
+   inset on both sides it can travel to. */
 [data-theme] .sidebar-qa-toggle {
   width: 38px;
   height: 22px;
+  box-sizing: border-box;
+  padding: 0;
   border-radius: var(--bsp-r-pill);
   background: var(--bsp-control);
   border: 1px solid var(--bsp-border);
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
 }
 
+[data-theme] .sidebar-qa-toggle::after {
+  top: calc(50% - 8px);
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
 [data-theme] .sidebar-qa-toggle.active {
   background: var(--bsp-accent);
   border-color: var(--bsp-accent);
+}
+
+[data-theme] .sidebar-qa-toggle.active::after {
+  transform: translateX(16px);
 }
 
 [data-theme] .mini-toggle input[type="checkbox"] {
@@ -18490,6 +18506,13 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   background: color-mix(in srgb, var(--bsp-accent) 16%, var(--bsp-surface));
   border-left-color: var(--bsp-accent);
   color: var(--bsp-text);
+}
+
+/* A selected verse takes the same fill as a selected song and keeps the
+   outline it always had, but no left rule: the outline is what marks it. */
+[data-theme] .lyric-btn.active {
+  background: color-mix(in srgb, var(--bsp-accent) 16%, var(--bsp-surface)) !important;
+  color: var(--bsp-text) !important;
 }
 
 /* ── Surfaces: pop-ups, menus, dialogs and toasts are one object ────── */
