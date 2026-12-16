@@ -18054,7 +18054,9 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 [data-theme] #nav-mirror-results,
 [data-theme] #nav-mirror-bible-ref-picker,
 [data-theme] .rec-fx-popup,
-[data-theme] #source-fx-overlay .rec-fx-popup {
+[data-theme] #source-fx-overlay .rec-fx-popup,
+[data-theme] .sl-context-menu,
+[data-theme] .dual-version-picker-menu {
   border-radius: var(--bsp-r-max) !important;
 }
 
@@ -18100,7 +18102,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
    button, a body that scrolls when it grows, and a footer with the actions
    on the right. Every colour is a theme token, so the same frame follows all
    ten themes instead of the near-black literals it used to carry. */
-#newSongModal .modal-content.nsm-card {
+.bsp-dialog-card {
   width: min(860px, 94vw);
   max-height: 86vh;
   padding: 0;
@@ -18110,7 +18112,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   overflow: hidden;
 }
 
-#newSongModal .nsm-head {
+.bsp-dialog-card .nsm-head {
   flex: 0 0 auto;
   display: flex;
   align-items: flex-start;
@@ -18120,7 +18122,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   border-bottom: 1px solid var(--border);
 }
 
-#newSongModal .nsm-title {
+.bsp-dialog-card .nsm-title {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
@@ -18129,7 +18131,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   color: var(--text);
 }
 
-#newSongModal .nsm-close {
+.bsp-dialog-card .nsm-close {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -18146,19 +18148,19 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
 }
 
-#newSongModal .nsm-close:hover {
+.bsp-dialog-card .nsm-close:hover {
   background: var(--panel-content-bg);
   color: var(--text);
 }
 
-#newSongModal .nsm-close:focus-visible {
+.bsp-dialog-card .nsm-close:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 /* The body is the only part that scrolls: the header's close button and the
    footer's actions stay where the operator last saw them. */
-#newSongModal .nsm-body {
+.bsp-dialog-card .nsm-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -18168,14 +18170,14 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   padding: 20px 24px;
 }
 
-#newSongModal .nsm-row {
+.bsp-dialog-card .nsm-row {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-#newSongModal .nsm-field {
+.bsp-dialog-card .nsm-field {
   box-sizing: border-box;
   height: 38px;
   padding: 0 12px;
@@ -18188,27 +18190,27 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   outline: none;
 }
 
-#newSongModal .nsm-field:focus {
+.bsp-dialog-card .nsm-field:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
-#newSongModal .nsm-field-title {
+.bsp-dialog-card .nsm-field-title {
   flex: 1 1 280px;
   min-width: 220px;
 }
 
-#newSongModal .nsm-field-artist {
+.bsp-dialog-card .nsm-field-artist {
   flex: 1 1 220px;
   min-width: 180px;
 }
 
-#newSongModal .nsm-status {
+.bsp-dialog-card .nsm-status {
   font-size: 11px;
   color: var(--text-secondary);
 }
 
-#newSongModal .nsm-results {
+.bsp-dialog-card .nsm-results {
   display: none;
   min-height: 140px;
   padding: 8px;
@@ -18218,7 +18220,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   overflow: auto;
 }
 
-#newSongModal .nsm-foot {
+.bsp-dialog-card .nsm-foot {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -18228,7 +18230,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   border-top: 1px solid var(--border);
 }
 
-#newSongModal .nsm-action {
+.bsp-dialog-card .nsm-action {
   height: 36px;
   padding: 0 18px;
   border-radius: var(--bsp-r-field) !important;
@@ -18239,15 +18241,15 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   font-weight: 600;
 }
 
-#newSongModal .nsm-action:hover {
+.bsp-dialog-card .nsm-action:hover {
   filter: brightness(1.08);
 }
 
 /* The dialog's primary actions take the panel accent rather than --accent:
    Dark Mode's --accent is its own surface colour (#101010), and a black
    Create button on the near-black card reads as disabled. */
-#newSongModal .nsm-action-primary,
-#newSongModal .nsm-action-primary:hover {
+.bsp-dialog-card .nsm-action-primary,
+.bsp-dialog-card .nsm-action-primary:hover {
   border-color: var(--bsp-accent);
   background: var(--bsp-accent);
   color: var(--accent-ink, #ffffff);
@@ -18470,7 +18472,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 }
 
 [data-theme] :is(.song-item, .lyric-btn) {
-  border-radius: var(--bsp-r-max);
+  border-radius: var(--bsp-r-max) !important;
   transition: background-color 120ms var(--ease-out),
               border-color 120ms var(--ease-out),
               color 120ms var(--ease-out);
@@ -18494,7 +18496,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 [data-theme] :is(.preset-popover, .output-popover, .bible-tool-panel,
   .dual-version-picker-menu, #footer-bible-version-popover,
   #sidebar-quick-actions-panel, .media-context-menu, .ab-popup-menu,
-  .rec-fx-popup) {
+  .sl-context-menu, .rec-fx-popup) {
   background: var(--bsp-surface-raised);
   border-color: var(--bsp-border);
   color: var(--bsp-text);
