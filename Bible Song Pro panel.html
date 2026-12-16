@@ -516,7 +516,7 @@
                 <input type="checkbox" id="song-translation-lock" onchange="handleSongTranslationLockChange()">
               </label>
             </div>
-            <textarea id="song-translation-editor" placeholder="Translated lyrics will appear here..." style="min-height:140px;width:100%;box-sizing:border-box;padding:10px 12px;background:#0a0d14;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:inherit;resize:vertical" oninput="handleSongSecondaryLyricsInput()"></textarea>
+            <textarea id="song-translation-editor" class="settings-textarea" placeholder="Translated lyrics will appear here..." style="min-height:140px;width:100%;box-sizing:border-box;padding:10px 12px;font-family:inherit;resize:vertical" oninput="handleSongSecondaryLyricsInput()"></textarea>
           </div>
           <div id="lyric-buttons"></div>
           <div id="workspace-bible-picker" class="workspace-bible-picker" role="dialog" aria-hidden="true" aria-label="Bible picker"></div>
@@ -2314,6 +2314,7 @@
               <label class="settings-label" data-i18n="settings_themes">Themes</label>
               <select id="theme-select" class="settings-select" onchange="handleThemeChange()">
                 <option value="skyline" selected data-i18n="theme_skyline">Skyline</option>
+                <option value="amber" data-i18n="theme_amber">Amber</option>
                 <option value="dark" data-i18n="theme_dark_mode">Dark Mode</option>
                 <option value="thamar-black" data-i18n="theme_thamar_black">Thamar Black</option>
                 <option value="sunset" data-i18n="theme_sunset">Sunset</option>
@@ -3522,23 +3523,30 @@
     </div>
   </div>
 
-  <!-- New Song Modal -->
+  <!-- New Song Modal. The frame is the reference window's centred dialog:
+       a scrim, a card at the modal radius, a header carrying the title and the
+       close button, a body that scrolls when the field list grows, and a
+       footer with the actions on the right. -->
   <div id="newSongModal" class="modal-overlay">
-    <div class="modal-content" style="width:min(860px,94vw);max-height:86vh;padding:16px 16px 14px;display:flex;flex-direction:column;gap:10px;overflow:hidden">
-      <div style="display:flex;align-items:center;gap:10px">
-        <h3 style="margin:0;color:var(--accent);font-size:15px" data-i18n="new_song_create_new">Create New</h3>
-        <button class="btn" style="margin-left:auto;background:var(--bg-dark)" onclick="closeModal('newSongModal')" data-i18n="common_close">Close</button>
+    <div class="modal-content nsm-card bsp-dialog-card" role="dialog" aria-modal="true" aria-labelledby="new-song-dialog-title">
+      <div class="nsm-head">
+        <h3 class="nsm-title" id="new-song-dialog-title" data-i18n="new_song_create_new">Create New</h3>
+        <button class="nsm-close" type="button" onclick="closeModal('newSongModal')" aria-label="Close" title="Close" data-i18n-title="common_close">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
+        </button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="text" id="new-song-title" placeholder="Title (optional)..." data-i18n-placeholder="new_song_title_placeholder" style="flex:1 1 280px;min-width:220px;box-sizing:border-box;padding:10px 12px;background:#0a0d14;color:var(--text);border:1px solid var(--border);border-radius:8px" oninput="handleNewSongLookupInputChange()">
-        <input type="text" id="new-song-artist" placeholder="Artist..." data-i18n-placeholder="auto_lyrics_artist_placeholder" style="flex:1 1 220px;min-width:180px;box-sizing:border-box;padding:10px 12px;background:#0a0d14;color:var(--text);border:1px solid var(--border);border-radius:8px" oninput="handleNewSongLookupInputChange()">
-        <button class="btn" id="new-song-fetch-btn" type="button" style="background:var(--accent)" onclick="autoFetchNewSongLyrics()" data-i18n="new_song_search_lyrics">Search Lyrics</button>
+      <div class="nsm-body">
+        <div class="nsm-row">
+          <input type="text" id="new-song-title" class="nsm-field nsm-field-title" placeholder="Title (optional)..." data-i18n-placeholder="new_song_title_placeholder" oninput="handleNewSongLookupInputChange()">
+          <input type="text" id="new-song-artist" class="nsm-field nsm-field-artist" placeholder="Artist..." data-i18n-placeholder="auto_lyrics_artist_placeholder" oninput="handleNewSongLookupInputChange()">
+          <button class="btn nsm-action nsm-action-primary" id="new-song-fetch-btn" type="button" onclick="autoFetchNewSongLyrics()" data-i18n="new_song_search_lyrics">Search Lyrics</button>
+        </div>
+        <span id="new-song-fetch-status" class="nsm-status" data-i18n="new_song_no_lyrics_fetched">No lyrics fetched</span>
+        <div id="new-song-search-results" class="nsm-results"></div>
       </div>
-      <span id="new-song-fetch-status" style="font-size:11px;color:var(--text-secondary)" data-i18n="new_song_no_lyrics_fetched">No lyrics fetched</span>
-      <div id="new-song-search-results" style="display:none;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,0.02);padding:8px;overflow:auto;flex:1 1 auto;min-height:140px"></div>
-      <div style="display:flex;gap:12px;justify-content:flex-end">
-        <button class="btn" style="background:var(--bg-dark)" onclick="closeModal('newSongModal')" data-i18n="common_cancel">Cancel</button>
-        <button class="btn" style="background:var(--accent)" onclick="createNewItem()" data-i18n="common_create">Create</button>
+      <div class="nsm-foot">
+        <button class="btn nsm-action" onclick="closeModal('newSongModal')" data-i18n="common_cancel">Cancel</button>
+        <button class="btn nsm-action nsm-action-primary" onclick="createNewItem()" data-i18n="common_create">Create</button>
       </div>
     </div>
   </div>

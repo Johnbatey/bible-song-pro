@@ -122,7 +122,7 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
 }
 
 .media-input:focus {
-  border-color: rgba(74,134,255,.65);
+  border-color: color-mix(in srgb, var(--bsp-accent) 65%, transparent);
 }
 
 .media-slider {

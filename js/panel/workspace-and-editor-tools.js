@@ -1766,6 +1766,12 @@
         if (e.target === modal) closeModal(id);
       };
       modal.addEventListener('click', modal._backdropHandler);
+      if (id === 'newSongModal') {
+        modal._escHandler = modal._escHandler || function(e) {
+          if (e.key === 'Escape') closeModal('newSongModal');
+        };
+        document.addEventListener('keydown', modal._escHandler);
+      }
       if (id === 'settingsModal') {
         modal._escHandler = modal._escHandler || function(e) {
           if (e.key === 'Escape') closeModal('settingsModal');
@@ -1800,7 +1806,7 @@
           closeAutoLyricsContextMenu();
           hideAutoLyricsPreview();
         }
-        if (id === 'settingsModal') {
+        if (id === 'newSongModal' || id === 'settingsModal') {
           if (modal._escHandler) document.removeEventListener('keydown', modal._escHandler);
           if (modal._outsideClickHandler) document.removeEventListener('mousedown', modal._outsideClickHandler);
         }
@@ -1848,7 +1854,7 @@
       newSongLookupResults.forEach((entry, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.style.cssText = 'width:100%;text-align:left;border:1px solid var(--border);background:rgba(255,255,255,0.02);color:var(--text);padding:8px 10px;border-radius:7px;margin:0 0 6px;cursor:pointer;';
+        btn.style.cssText = 'width:100%;text-align:left;border:1px solid var(--border);background:var(--bsp-surface, var(--panel-content-bg));color:var(--text);padding:8px 10px;border-radius:var(--bsp-r-max);margin:0 0 6px;cursor:pointer;';
         const track = entry.title || 'Untitled';
         const artist = entry.artist || 'Unknown artist';
         const album = entry.album || '';

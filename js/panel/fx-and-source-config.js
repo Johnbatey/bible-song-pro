@@ -976,7 +976,7 @@
       const pct = max !== min ? ((val - min) / (max - min)) * 100 : 0;
       const thumbW = 18;
       const offset = thumbW / 2 - (pct / 100) * thumbW;
-      el.style.background = `linear-gradient(90deg, #0a84ff calc(${pct}% + ${offset}px), rgba(255,255,255,0.12) calc(${pct}% + ${offset}px))`;
+      el.style.background = `linear-gradient(90deg, var(--bsp-accent) calc(${pct}% + ${offset}px), rgba(255,255,255,0.12) calc(${pct}% + ${offset}px))`;
     }
 
     function renderSourceFxPresetsList() {
