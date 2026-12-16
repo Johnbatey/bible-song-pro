@@ -67,9 +67,9 @@
             height: 22px;
             padding: 0 10px;
             border-radius: 999px;
-            background: rgba(91, 141, 239, 0.16);
-            border: 1px solid rgba(91, 141, 239, 0.34);
-            color: #dbe8ff;
+            background: color-mix(in srgb, var(--bsp-accent) 16%, transparent);
+            border: 1px solid color-mix(in srgb, var(--bsp-accent) 34%, transparent);
+            color: var(--bsp-accent);
             font-size: 10px;
             font-weight: 700;
             letter-spacing: 0.03em;

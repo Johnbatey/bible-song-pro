@@ -234,11 +234,11 @@
             }
             const lowBw = src.config?.lowBandwidth ? ' \u2022 Low bandwidth' : '';
             infoDiv.innerHTML = `
-              <svg viewBox="0 0 24 24" fill="none" stroke="${isConfigured ? '#0a84ff' : '#555'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:32px;height:32px"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
-              <span style="color:#0a84ff;font-size:13px;font-weight:600">${esc(ndiName)}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="${isConfigured ? 'var(--bsp-accent)' : '#555'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:32px;height:32px"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
+              <span style="color:var(--bsp-accent);font-size:13px;font-weight:600">${esc(ndiName)}</span>
               <span class="ndi-status-text" style="font-size:10px;color:${statusColor}">${statusText}${lowBw}</span>
               <span style="font-size:9px;color:rgba(255,255,255,.35);margin-top:2px">NDI\u00ae Network Source</span>
-              <button onclick="retryNdiConnection('${src.id}')" style="margin-top:6px;padding:3px 12px;font-size:10px;background:rgba(10,132,255,.15);border:1px solid rgba(10,132,255,.3);color:#0a84ff;border-radius:6px;cursor:pointer">Refresh</button>`;
+              <button onclick="retryNdiConnection('${src.id}')" style="margin-top:6px;padding:3px 12px;font-size:10px;background:color-mix(in srgb, var(--bsp-accent) 15%, transparent);border:1px solid color-mix(in srgb, var(--bsp-accent) 30%, transparent);color:var(--bsp-accent);border-radius:6px;cursor:pointer">Refresh</button>`;
             layer.appendChild(infoDiv);
             infoDiv.style.display = 'none';
 

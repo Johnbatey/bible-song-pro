@@ -182,9 +182,9 @@
       color: #536172;
     }
     [data-theme-mode="light"] .promix-menu-btn:hover {
-      color: #0a84ff;
-      border-color: rgba(10, 132, 255, 0.35);
-      background: rgba(10, 132, 255, 0.1);
+      color: var(--bsp-accent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 35%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 10%, transparent);
     }
     [data-theme-mode="light"] .promix-menu-btn.is-active-mute {
       background: rgba(244, 63, 94, 0.14);
@@ -208,8 +208,8 @@
       background-image: linear-gradient(45deg, transparent 50%, rgba(63, 75, 91, 0.75) 50%), linear-gradient(135deg, rgba(63, 75, 91, 0.75) 50%, transparent 50%);
     }
     [data-theme-mode="light"] .promix-scene-select:hover {
-      border-color: rgba(10, 132, 255, 0.3);
-      background-color: rgba(10, 132, 255, 0.08);
+      border-color: color-mix(in srgb, var(--bsp-accent) 30%, transparent);
+      background-color: color-mix(in srgb, var(--bsp-accent) 8%, transparent);
     }
     [data-theme-mode="light"] .promix-strip {
       border-right-color: rgba(0, 0, 0, 0.06);
@@ -256,14 +256,14 @@
       border-color: rgba(0, 0, 0, 0.08);
     }
     [data-theme-mode="light"] .promix-input-opt:hover {
-      background: rgba(10, 132, 255, 0.08);
-      color: #0a84ff;
-      border-color: rgba(10, 132, 255, 0.28);
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent);
+      color: var(--bsp-accent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 28%, transparent);
     }
     [data-theme-mode="light"] .promix-input-opt.active {
-      background: rgba(10, 132, 255, 0.14);
-      border-color: rgba(10, 132, 255, 0.38);
-      color: #0a84ff;
+      background: color-mix(in srgb, var(--bsp-accent) 14%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 38%, transparent);
+      color: var(--bsp-accent);
     }
     [data-theme-mode="light"] .promix-input-route-btn {
       color: #3f4b5b;
@@ -271,9 +271,9 @@
       border-color: rgba(0, 0, 0, 0.1);
     }
     [data-theme-mode="light"] .promix-input-route-btn:hover {
-      background: rgba(10, 132, 255, 0.08);
-      color: #0a84ff;
-      border-color: rgba(10, 132, 255, 0.28);
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent);
+      color: var(--bsp-accent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 28%, transparent);
     }
     [data-theme-mode="light"] .promix-input-route-pop {
       background: rgba(245, 248, 252, 0.98);
@@ -295,9 +295,9 @@
       border-color: rgba(0, 0, 0, 0.1);
     }
     [data-theme-mode="light"] .promix-input-route-pop .route-presets button:hover {
-      background: rgba(10, 132, 255, 0.08);
-      border-color: rgba(10, 132, 255, 0.24);
-      color: #0a84ff;
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 24%, transparent);
+      color: var(--bsp-accent);
     }
     [data-theme-mode="light"] .promix-spatial-row {
       border-top-color: rgba(0, 0, 0, 0.06);
@@ -504,8 +504,8 @@
       color: #1c1c1e !important;
     }
     [data-theme-mode="light"] .sm-sidebar-item.active {
-      color: #007AFF !important;
-      background: rgba(0, 122, 255, 0.08) !important;
+      color: var(--bsp-accent) !important;
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent) !important;
     }
     [data-theme-mode="light"] .sm-content {
       background: var(--bg-panel, #ffffff) !important;
@@ -693,7 +693,7 @@
       background: rgba(0, 0, 0, 0.08) !important;
     }
     [data-theme-mode="light"] .version-wrapper.active {
-      background: rgba(0, 122, 255, 0.10) !important;
+      background: color-mix(in srgb, var(--bsp-accent) 10%, transparent) !important;
     }
     [data-theme-mode="light"] .version-btn {
       color: #1c1c1e !important;
@@ -720,7 +720,7 @@
       border-color: rgba(0, 0, 0, 0.12) !important;
     }
     [data-theme-mode="light"] .lyric-btn.active {
-      background: rgba(0, 122, 255, 0.08) !important;
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent) !important;
       border-color: var(--accent) !important;
     }
 
@@ -816,7 +816,7 @@
     }
     [data-theme-mode="light"] .scene-list-item.selected,
     [data-theme-mode="light"] .source-list-item.selected {
-      background: rgba(0, 122, 255, 0.08) !important;
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent) !important;
     }
     [data-theme-mode="light"] .scene-list-item .sli-icon svg,
     [data-theme-mode="light"] .source-list-item .sli-icon svg {
@@ -848,7 +848,7 @@
       color: #1c1c1e !important;
     }
     [data-theme-mode="light"] .sl-context-menu .sl-ctx-item.active {
-      background: rgba(0, 122, 255, 0.12) !important;
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent) !important;
       color: #0a4aa5 !important;
     }
     [data-theme-mode="light"] .sl-context-menu .sl-ctx-color-chip {
@@ -1043,9 +1043,9 @@
       border-color: rgba(0, 0, 0, 0.08);
     }
     [data-theme-mode="light"] .ctrl-input-mode-btn.active {
-      color: #0a84ff;
-      background: rgba(10, 132, 255, 0.14);
-      border-color: rgba(10, 132, 255, 0.38);
+      color: var(--bsp-accent);
+      background: color-mix(in srgb, var(--bsp-accent) 14%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 38%, transparent);
     }
     [data-theme-mode="light"] .ctrl-meter-btn {
       color: #4b5563;
@@ -1094,7 +1094,7 @@
     }
     [data-theme-mode="light"] .ab-btn.active {
       color: var(--accent) !important;
-      background: rgba(0, 122, 255, 0.08) !important;
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent) !important;
     }
     [data-theme-mode="light"] .ab-btn svg {
       stroke: currentColor;
@@ -1371,14 +1371,14 @@
       color: #1c1c1e !important;
     }
     [data-theme-mode="light"] .settings-category-title:hover {
-      background: rgba(0, 122, 255, 0.08) !important;
-      color: #007AFF !important;
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent) !important;
+      color: var(--bsp-accent) !important;
     }
     [data-theme-mode="light"] .settings-category-title::after {
       color: #86868b !important;
     }
     [data-theme-mode="light"] .settings-category-title:hover::after {
-      color: #007AFF !important;
+      color: var(--bsp-accent) !important;
     }
     [data-theme-mode="light"] .url-clear-btn {
       background: rgba(0, 0, 0, 0.04) !important;
@@ -1395,8 +1395,8 @@
     }
     [data-theme-mode="light"] .settings-input:focus,
     [data-theme-mode="light"] .settings-select:focus {
-      border-color: rgba(0, 122, 255, 0.5) !important;
-      box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.12) !important;
+      border-color: color-mix(in srgb, var(--bsp-accent) 50%, transparent) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--bsp-accent) 12%, transparent) !important;
       background: rgba(0, 0, 0, 0.02) !important;
     }
 
@@ -1450,7 +1450,7 @@
       color: #1c1c1e !important;
     }
     [data-theme-mode="light"] .ls-stream-title:focus {
-      border-color: rgba(0, 122, 255, 0.4) !important;
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent) !important;
       background: rgba(0, 0, 0, 0.02) !important;
     }
     [data-theme-mode="light"] .ls-camera-select,
@@ -1724,8 +1724,8 @@
     }
     [data-theme="liquid-glass"] .ab-btn.active {
       background: linear-gradient(180deg, rgba(0, 122, 255, 0.18) 0%, rgba(0, 122, 255, 0.08) 100%) !important;
-      color: #007AFF !important;
-      box-shadow: var(--lg-border-inner), 0 2px 8px rgba(0, 122, 255, 0.12) !important;
+      color: var(--bsp-accent) !important;
+      box-shadow: var(--lg-border-inner), 0 2px 8px color-mix(in srgb, var(--bsp-accent) 12%, transparent) !important;
     }
 
     /* ── Activity Bar Popup / Gear Menu — elevated glass ── */
@@ -1834,8 +1834,8 @@
     [data-theme="liquid-glass"] #bible-search:focus,
     [data-theme="liquid-glass"] .nav-input:focus {
       background: rgba(255, 255, 255, 0.50) !important;
-      border-color: rgba(0, 122, 255, 0.35) !important;
-      box-shadow: var(--lg-border-inner), 0 0 0 3px rgba(0, 122, 255, 0.10) !important;
+      border-color: color-mix(in srgb, var(--bsp-accent) 35%, transparent) !important;
+      box-shadow: var(--lg-border-inner), 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 10%, transparent) !important;
     }
     [data-theme="liquid-glass"] #search-autocomplete {
       background: var(--lg-surface-elevated) !important;
@@ -1873,7 +1873,7 @@
     }
     [data-theme="liquid-glass"] .version-wrapper.active {
       background: linear-gradient(180deg, rgba(0,122,255,0.18) 0%, rgba(0,122,255,0.08) 100%) !important;
-      box-shadow: var(--lg-border-inner), 0 2px 8px rgba(0,122,255,0.10) !important;
+      box-shadow: var(--lg-border-inner), 0 2px 8px color-mix(in srgb, var(--bsp-accent) 10%, transparent) !important;
     }
 
     /* ── Lyric Buttons — glass cards ── */
@@ -1892,8 +1892,8 @@
     }
     [data-theme="liquid-glass"] .lyric-btn.active {
       background: linear-gradient(180deg, rgba(0,122,255,0.20) 0%, rgba(0,122,255,0.08) 100%) !important;
-      border-color: rgba(0,122,255,0.30) !important;
-      box-shadow: var(--lg-border-inner), 0 4px 16px rgba(0,122,255,0.12) !important;
+      border-color: color-mix(in srgb, var(--bsp-accent) 30%, transparent) !important;
+      box-shadow: var(--lg-border-inner), 0 4px 16px color-mix(in srgb, var(--bsp-accent) 12%, transparent) !important;
     }
 
     /* ── Segmented Picker — glass capsule ── */
@@ -2010,7 +2010,7 @@
       border-radius: var(--lg-pill-radius) !important;
     }
     [data-theme="liquid-glass"] .settings-slider::-webkit-slider-runnable-track {
-      background: linear-gradient(90deg, rgba(0,122,255,0.45) var(--slider-fill), rgba(0,0,0,0.06) var(--slider-fill)) !important;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--bsp-accent) 45%, transparent) var(--slider-fill), rgba(0,0,0,0.06) var(--slider-fill)) !important;
       border-radius: var(--lg-pill-radius) !important;
     }
     [data-theme="liquid-glass"] .settings-slider::-webkit-slider-thumb {
@@ -2047,7 +2047,7 @@
     [data-theme="liquid-glass"] .scene-list-item.selected,
     [data-theme="liquid-glass"] .source-list-item.selected {
       background: linear-gradient(180deg, rgba(0,122,255,0.15) 0%, rgba(0,122,255,0.06) 100%) !important;
-      border-color: rgba(0,122,255,0.25) !important;
+      border-color: color-mix(in srgb, var(--bsp-accent) 25%, transparent) !important;
     }
     [data-theme="liquid-glass"] .sl-context-menu {
       background: var(--lg-surface-elevated) !important;
@@ -2193,8 +2193,8 @@
     [data-theme="liquid-glass"] .settings-select:focus,
     [data-theme="liquid-glass"] .settings-textarea:focus {
       background: rgba(255, 255, 255, 0.45) !important;
-      border-color: rgba(0,122,255,0.35) !important;
-      box-shadow: var(--lg-border-inner), 0 0 0 3px rgba(0,122,255,0.10) !important;
+      border-color: color-mix(in srgb, var(--bsp-accent) 35%, transparent) !important;
+      box-shadow: var(--lg-border-inner), 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 10%, transparent) !important;
     }
 
     /* ── Settings Modal — JOvisuals (apple-music) ── */
@@ -2355,9 +2355,9 @@
       border-radius: 8px !important;
     }
     [data-theme="liquid-glass"] .page-nav-btn.active::after {
-      background: #007AFF !important;
+      background: var(--bsp-accent) !important;
       border-radius: 2px !important;
-      box-shadow: 0 0 8px rgba(0,122,255,0.30) !important;
+      box-shadow: 0 0 8px color-mix(in srgb, var(--bsp-accent) 30%, transparent) !important;
     }
 
     /* ── Streaming Card — glass card ── */
@@ -4896,7 +4896,7 @@
     }
     .ab-btn.active {
       color: #ffffff;
-      background: rgba(10, 132, 255, 0.15);
+      background: color-mix(in srgb, var(--bsp-accent) 15%, transparent);
     }
     .ab-btn.active::before {
       content: '';
@@ -4959,7 +4959,7 @@
       position: relative;
     }
     .ab-popup-item:hover {
-      background: rgba(74,134,255,0.15);
+      background: color-mix(in srgb, var(--bsp-accent) 15%, transparent);
       color: #fff;
     }
     .ab-popup-item .ab-pop-icon {
@@ -5030,7 +5030,7 @@
       outline: none;
     }
     .ab-sub-search input::placeholder { color: #6b7a94; }
-    .ab-sub-search input:focus { border-color: rgba(74,134,255,0.5); }
+    .ab-sub-search input:focus { border-color: color-mix(in srgb, var(--bsp-accent) 50%, transparent); }
     .ab-popup-sub .ab-popup-item.theme-active { color: var(--tab-active-color, #0ea5e9); }
     .ab-popup-sub .ab-popup-item.theme-active::before {
       content: '\2713';
@@ -5310,7 +5310,7 @@
     }
 
     #sidebar-quick-actions-btn.active {
-      border-color: rgba(10,132,255,0.42);
+      border-color: color-mix(in srgb, var(--bsp-accent) 42%, transparent);
       background: linear-gradient(180deg, rgba(10,132,255,0.28), rgba(16,22,34,0.96));
     }
 
@@ -5412,7 +5412,7 @@
     }
 
     .sidebar-qa-toggle.active {
-      background: linear-gradient(135deg, #0a84ff, #4aa3ff);
+      background: linear-gradient(135deg, var(--bsp-accent), color-mix(in srgb, var(--bsp-accent) 55%, #ffffff));
     }
 
     .sidebar-qa-toggle.active::after {
@@ -5459,8 +5459,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #0a84ff, #4aa3ff);
-      color: #fff;
+      background: linear-gradient(135deg, var(--bsp-accent), color-mix(in srgb, var(--bsp-accent) 55%, #ffffff));
+      color: var(--accent-ink, #fff);
       font-size: 8px;
       font-weight: 800;
       letter-spacing: 0.04em;
@@ -5594,7 +5594,7 @@
       outline: none;
       border-color: var(--accent);
       background: rgba(255, 255, 255, 0.08);
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     
     #song-search::placeholder {
@@ -5696,8 +5696,8 @@
     }
     .bible-search-tool-btn.active {
       color: #fff;
-      border-color: rgba(10, 132, 255, 0.45);
-      background: rgba(10, 132, 255, 0.22);
+      border-color: color-mix(in srgb, var(--bsp-accent) 45%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 22%, transparent);
     }
     #bible-ref-pin-current { right: 44px; }
     #bible-ref-history-btn { right: 18px; }
@@ -5744,7 +5744,7 @@
       cursor: pointer;
     }
     .bible-ref-item:hover {
-      background: rgba(10, 132, 255, 0.16);
+      background: color-mix(in srgb, var(--bsp-accent) 16%, transparent);
     }
     .bible-ref-item-main {
       flex: 1;
@@ -5783,7 +5783,7 @@
     .bible-ref-item-pin:hover,
     .bible-ref-item-pin.is-pinned {
       color: var(--accent-light, #60a5fa);
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
     }
     .bible-ref-empty {
       padding: 8px;
@@ -5842,10 +5842,10 @@
     }
     .ac-item-pin:hover {
       color: var(--accent-light, #60a5fa);
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
     }
     .ac-item:hover, .ac-item.ac-active {
-      background: rgba(31, 111, 235, 0.2);
+      background: color-mix(in srgb, var(--bsp-accent) 20%, transparent);
       color: var(--accent-light, #60a5fa);
     }
 
@@ -5893,8 +5893,8 @@
     }
     .nav-mirror-search-tool.active {
       color: #fff;
-      border-color: rgba(10,132,255,0.45);
-      background: rgba(10,132,255,0.22);
+      border-color: color-mix(in srgb, var(--bsp-accent) 45%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 22%, transparent);
     }
     #nav-mirror-ref-pin-current { right: 32px; }
     #nav-mirror-ref-history-btn { right: 6px; }
@@ -5968,7 +5968,7 @@
     
     .nav-input:focus {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
 
     #version-bar {
@@ -6008,7 +6008,7 @@
     
     .version-wrapper.active {
       border-color: var(--accent);
-      background: rgba(31, 111, 235, 0.15);
+      background: color-mix(in srgb, var(--bsp-accent) 15%, transparent);
     }
     
     .version-btn {
@@ -6756,8 +6756,8 @@
     }
 
     .focused-section-chip:hover {
-      background: rgba(10, 132, 255, 0.14);
-      border-color: rgba(10, 132, 255, 0.35);
+      background: color-mix(in srgb, var(--bsp-accent) 14%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 35%, transparent);
       color: var(--text);
     }
 
@@ -7000,7 +7000,7 @@
     .ctrl-spatial-control:focus,
     .ctrl-spatial-control:focus-visible {
       outline: none;
-      box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.58);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--bsp-accent) 58%, transparent);
     }
     .ctrl-spatial-stack {
       display: inline-flex;
@@ -7831,7 +7831,7 @@
     .promix-spatial-control:focus,
     .promix-spatial-control:focus-visible {
       outline: none;
-      box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.58);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--bsp-accent) 58%, transparent);
     }
     .promix-spatial-label {
       font-size: 7px;
@@ -11854,8 +11854,8 @@
     
     .lyric-btn.active {
       border-color: var(--accent);
-      background: rgba(10, 132, 255, 0.12);
-      box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.2);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     
     .live-indicator {
@@ -12254,7 +12254,7 @@
     .color-row input[type="text"]:focus {
       outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
 
     .position-offset-group {
@@ -12582,13 +12582,13 @@
     }
     .sm-sidebar-item.active {
       color: var(--sm-sidebar-label-active, #ffffff);
-      background: rgba(74,134,255,0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
     }
     .sm-sidebar-item.active::before {
       content: '';
       position: absolute;
       left: 0; top: 4px; bottom: 4px; width: 2px;
-      background: rgba(74,134,255,0.8);
+      background: color-mix(in srgb, var(--bsp-accent) 80%, transparent);
       border-radius: 0 2px 2px 0;
     }
     .sm-sidebar-item .cat-icon {
@@ -12673,7 +12673,7 @@
     }
     
     .settings-category-title:hover {
-      background: rgba(74,134,255,0.15);
+      background: color-mix(in srgb, var(--bsp-accent) 15%, transparent);
       color: var(--text);
     }
     
@@ -12861,9 +12861,9 @@
     }
     
     .settings-input:focus, .settings-select:focus {
-      border-color: rgba(74,134,255,0.5);
+      border-color: color-mix(in srgb, var(--bsp-accent) 50%, transparent);
       outline: none;
-      box-shadow: 0 0 0 2px rgba(74,134,255,0.15);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--bsp-accent) 15%, transparent);
       background: rgba(255,255,255,0.07);
     }
     
@@ -13629,7 +13629,7 @@
       width: 100%;
       height: 4px;
       border-radius: 2px;
-      background: linear-gradient(90deg, rgba(74,134,255,0.6) var(--slider-fill), transparent var(--slider-fill));
+      background: linear-gradient(90deg, color-mix(in srgb, var(--bsp-accent) 60%, transparent) var(--slider-fill), transparent var(--slider-fill));
       background-color: rgba(255,255,255,0.08);
     }
     
@@ -13655,7 +13655,7 @@
       width: 100%;
       height: 4px;
       border-radius: 2px;
-      background: linear-gradient(90deg, rgba(74,134,255,0.6) var(--slider-fill), transparent var(--slider-fill));
+      background: linear-gradient(90deg, color-mix(in srgb, var(--bsp-accent) 60%, transparent) var(--slider-fill), transparent var(--slider-fill));
       background-color: rgba(255,255,255,0.08);
     }
     
@@ -13708,9 +13708,9 @@
     }
     
     .lt-style-btn.active {
-      background: rgba(74,134,255,0.15);
+      background: color-mix(in srgb, var(--bsp-accent) 15%, transparent);
       color: #cdd6e4;
-      border-color: rgba(74,134,255,0.4);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
       box-shadow: none;
     }
     
@@ -14267,7 +14267,7 @@
     .editor-input:focus {
       border-color: var(--accent);
       outline: none;
-      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     
     .editor-color-input {
@@ -14307,7 +14307,7 @@
     .editor-color-input input[type="text"]:focus {
       outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     
     .toast {
@@ -14458,7 +14458,7 @@
     .confirm-modal input:focus {
       outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     
     .confirm-actions {
@@ -14621,7 +14621,7 @@
     }
     .sp-input:focus {
       border-color: var(--accent, #0a84ff);
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     .sp-input::placeholder { color: var(--text-tertiary, rgba(235,235,245,0.3)); }
 
@@ -14667,7 +14667,7 @@
       border-color: rgba(255, 255, 255, 0.15);
     }
     .tr-type-btn.selected {
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
       border-color: var(--accent, #0a84ff);
       color: var(--accent, #0a84ff);
     }
@@ -14743,7 +14743,7 @@
     }
     .tr-select:focus {
       border-color: var(--accent, #0a84ff);
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     .tr-preview {
       width: 100%;
@@ -14861,8 +14861,8 @@
       text-align: center;
     }
     .sp-source-item:hover {
-      background: rgba(10, 132, 255, 0.08);
-      border-color: rgba(10, 132, 255, 0.25);
+      background: color-mix(in srgb, var(--bsp-accent) 8%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 25%, transparent);
     }
     .sp-source-item:active {
       transform: scale(0.96);
@@ -15024,7 +15024,7 @@
       border-color: rgba(255, 255, 255, 0.12);
     }
     .scene-list-item.selected, .source-list-item.selected {
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
       border-color: var(--accent, #0a84ff);
     }
     .scene-list-item.dragging, .source-list-item.dragging {
@@ -15095,7 +15095,7 @@
     }
     .studio-pane-footer-btn.source-fx-toolbar-btn:hover,
     .studio-pane-footer-btn.scene-transition-toolbar-btn:hover {
-      background: rgba(10, 132, 255, 0.18);
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
       color: #3da5ff;
     }
     .studio-pane-footer-btn.scene-transition-toolbar-btn:hover {
@@ -15236,7 +15236,7 @@
       z-index: 9501;
     }
     .sl-context-menu .sl-ctx-item.active {
-      background: rgba(10, 132, 255, 0.14);
+      background: color-mix(in srgb, var(--bsp-accent) 14%, transparent);
       color: #eaf4ff;
     }
     .sl-context-menu .sl-ctx-item:hover {
@@ -15354,8 +15354,8 @@
       background: rgba(255, 255, 255, 0.14);
     }
     .sl-context-menu .sl-ctx-duration-input:focus {
-      border-color: rgba(10, 132, 255, 0.72);
-      box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.24);
+      border-color: color-mix(in srgb, var(--bsp-accent) 72%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--bsp-accent) 24%, transparent);
       background: rgba(255, 255, 255, 0.16);
     }
     .sl-context-menu .sl-ctx-duration-step {
@@ -15500,7 +15500,7 @@
     #source-fx-overlay .source-fx-main-power:hover {
       background: var(--accent-hover, #0070e0);
       box-shadow:
-        0 3px 14px rgba(10, 132, 255, 0.45),
+        0 3px 14px color-mix(in srgb, var(--bsp-accent) 45%, transparent),
         inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
     #source-fx-overlay .source-fx-main-power.off {
@@ -15673,7 +15673,7 @@
     }
     #source-fx-overlay .source-fx-menu-select:focus {
       border-color: var(--accent, #0a84ff);
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     #source-fx-overlay .source-fx-menu-select option {
       background: var(--material-chrome, rgba(30, 30, 30, 0.95));
@@ -15881,8 +15881,8 @@
     }
     #source-fx-overlay .rec-fx-tab-btn.active {
       color: #fff;
-      border-color: rgba(10, 132, 255, 0.4);
-      background: rgba(10, 132, 255, 0.18);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
     }
     #source-fx-overlay .rec-ch-popup-close {
       width: 24px;
@@ -15968,7 +15968,7 @@
       color: var(--text-secondary, rgba(235, 235, 245, 0.6));
     }
     #source-fx-overlay .source-fx-footer-tab.active {
-      background: rgba(10, 132, 255, 0.18);
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
       color: #fff;
     }
     #source-fx-overlay .source-fx-footer-add-btn {
@@ -15995,9 +15995,9 @@
                   transform var(--duration-fast, 150ms) var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1));
     }
     #source-fx-overlay .source-fx-footer-add-btn:hover {
-      background: rgba(10, 132, 255, 0.15);
+      background: color-mix(in srgb, var(--bsp-accent) 15%, transparent);
       color: #fff;
-      border-color: rgba(10, 132, 255, 0.3);
+      border-color: color-mix(in srgb, var(--bsp-accent) 30%, transparent);
     }
     #source-fx-overlay .source-fx-footer-add-btn:active {
       transform: translateY(-50%) scale(0.94);
@@ -16201,7 +16201,7 @@
     #source-fx-overlay .rec-fx-select:focus {
       outline: none;
       border-color: var(--accent, #0a84ff);
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     #source-fx-overlay .rec-fx-select option {
       background: var(--material-chrome, rgba(30, 30, 30, 0.95));
@@ -16216,7 +16216,7 @@
     }
     #source-fx-overlay .rec-fx-input:focus {
       border-color: var(--accent, #0a84ff);
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     #source-fx-overlay .rec-fx-btn.secondary {
       border-color: rgba(255, 255, 255, 0.1);
@@ -16227,9 +16227,9 @@
       background: var(--material-thin, rgba(255, 255, 255, 0.08));
     }
     #source-fx-overlay .rec-fx-btn.secondary.active {
-      border-color: rgba(10, 132, 255, 0.4);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
       color: #fff;
-      background: rgba(10, 132, 255, 0.18);
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
     }
     #source-fx-overlay .rec-fx-btn {
       border: 1px solid rgba(10, 132, 255, 0.4);
@@ -16264,8 +16264,8 @@
       background: var(--header-btn-bg, rgba(255, 255, 255, 0.06));
     }
     #source-fx-overlay .rec-fx-item.active {
-      border-color: rgba(10, 132, 255, 0.4);
-      background: rgba(10, 132, 255, 0.12);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
     }
     #source-fx-overlay .rec-fx-item.sortable-ghost {
       opacity: 1;
@@ -16456,8 +16456,8 @@
     }
     .source-fx-row .fx-toggle.on {
       color: #fff;
-      border-color: rgba(10, 132, 255, 0.4);
-      background: rgba(10, 132, 255, 0.2);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 20%, transparent);
     }
     .source-fx-row .fx-icon-btn {
       width: 22px;
@@ -16473,7 +16473,7 @@
       transition: background var(--duration-instant, 80ms), color var(--duration-instant, 80ms);
     }
     .source-fx-row .fx-icon-btn:hover {
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
       color: var(--text, #e5e5ea);
     }
     .source-fx-row .fx-open-btn {
@@ -16490,7 +16490,7 @@
       transition: background var(--duration-instant, 80ms);
     }
     .source-fx-row .fx-open-btn:hover {
-      background: rgba(10, 132, 255, 0.22);
+      background: color-mix(in srgb, var(--bsp-accent) 22%, transparent);
     }
     .source-fx-row .fx-open-btn.disabled {
       opacity: 0.35;
@@ -16524,8 +16524,8 @@
       background: rgba(255, 255, 255, 0.08);
     }
     .source-fx-master-btn.active {
-      border-color: rgba(10, 132, 255, 0.4);
-      background: rgba(10, 132, 255, 0.18);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
       color: #fff;
     }
 
@@ -16565,9 +16565,9 @@
       transition: background var(--duration-instant, 80ms), color var(--duration-instant, 80ms);
     }
     .source-fx-folder-actions button:hover {
-      border-color: rgba(10, 132, 255, 0.3);
+      border-color: color-mix(in srgb, var(--bsp-accent) 30%, transparent);
       color: #fff;
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
     }
     .source-fx-folder-list {
       display: flex;
@@ -16671,8 +16671,8 @@
       background: rgba(255, 255, 255, 0.08);
     }
     .source-fx-tab-btn.active {
-      border-color: rgba(10, 132, 255, 0.4);
-      background: rgba(10, 132, 255, 0.18);
+      border-color: color-mix(in srgb, var(--bsp-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
       color: #fff;
     }
     .source-fx-mode-panel { display: none; }
@@ -16745,9 +16745,9 @@
       transition: background var(--duration-instant, 80ms), color var(--duration-instant, 80ms);
     }
     .source-fx-preset-actions button:hover {
-      background: rgba(10, 132, 255, 0.12);
+      background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
       color: #fff;
-      border-color: rgba(10, 132, 255, 0.3);
+      border-color: color-mix(in srgb, var(--bsp-accent) 30%, transparent);
     }
     .source-fx-save-row {
       display: flex;
@@ -16863,7 +16863,7 @@
     /* Focus-visible for keyboard nav — Apple ring */
     :focus-visible {
       outline: none;
-      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.4);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 40%, transparent);
       border-radius: var(--radius-sm);
     }
 
@@ -16945,29 +16945,53 @@
 }
 
 /* =====================================================================
-   Reference redesign (measured from the reference window)
-   page #111010 | surface #161414 | border #252323 | control #201e1e
-   text #ffffff | muted #b6b3b0
-   Every theme draws the strip from this palette: one structure, one compact
-   scale, one set of segment shapes, and the ink from the theme's own tokens.
+   Panel tokens — the only source the panel's chrome draws from
+   ---------------------------------------------------------------------
+   Measured from the reference window and filled by every theme, including
+   Amber. Nothing below this line should invent a colour of its own: a
+   component reads a token, and a theme that wants to differ renames a token
+   value in its own block. The instrument scale says a block, pop-up or menu
+   never passes --bsp-r-max; only a field (10), a floating dialog (16) and a
+   pill (999) sit above it.
+
+   colour: surface, surface-raised, border, border-strong, control,
+   control-hover, text, text-secondary, text-muted, accent, accent-ink,
+   disabled, hover, focus-ring.
    ===================================================================== */
-body {
+:root {
+  --bsp-ground: #111010;
   --bsp-surface: #161414;
+  --bsp-surface-raised: #1d1b1c;
   --bsp-border: #252323;
+  --bsp-border-strong: #322f2f;
   --bsp-control: #201e1e;
+  --bsp-control-hover: #262323;
   --bsp-text: #ffffff;
-  --bsp-muted: #b6b3b0;
+  --bsp-text-secondary: #d9d4d2;
+  --bsp-text-muted: #b6b3b0;
   --bsp-hover: rgba(255, 255, 255, 0.04);
   --bsp-disabled: rgba(182, 179, 176, 0.35);
   --bsp-accent: #2f6df6;
+  --bsp-accent-ink: #ffffff;
 }
 
-/* Each theme keeps its own accent; Amber is the one that carries the signal
-   orange the strip used to be painted with whatever the theme was. Thamar
-   Black's steel blue is lifted towards white so it still reads as text on the
-   #161414 rows. */
+/* Dark themes share the instrument's paint — one near-black block surface —
+   and differ in the ink and the accent, which is what a theme is for here.
+   The two light themes bring their own paper and glass. */
+
+/* The ring is derived where the accent is declared, so it follows the theme
+   instead of freezing on whatever --bsp-accent :root resolved first. */
+body {
+  --bsp-focus-ring: color-mix(in srgb, var(--bsp-accent) 55%, transparent);
+}
+
 [data-theme="amber"] body {
   --bsp-accent: #ed622b;
+  --bsp-accent-ink: #ffffff;
+}
+
+[data-theme="skyline"] body {
+  --bsp-accent: #2f6df6;
 }
 
 [data-theme="dark"] body {
@@ -16976,51 +17000,88 @@ body {
   --bsp-accent: #0ea5e9;
 }
 
+[data-theme="thamar-black"] body {
+  --bsp-accent: color-mix(in srgb, #2c5b85 72%, #ffffff);
+}
+
 [data-theme="sunset"] body {
+  --bsp-text-secondary: #ffd6b3;
+  --bsp-text-muted: #e0a98a;
   --bsp-accent: #ff7e5f;
+  --bsp-accent-ink: #3a1508;
 }
 
 [data-theme="neon-horizon"] body {
+  --bsp-text-secondary: #c8f5e6;
+  --bsp-text-muted: #9ad9c6;
   --bsp-accent: #32e0a1;
+  --bsp-accent-ink: #05231a;
 }
 
 [data-theme="midnight-bloom"] body {
+  --bsp-text-secondary: #ddd8ff;
+  --bsp-text-muted: #bbb3f0;
   --bsp-accent: #8b7bff;
+  --bsp-accent-ink: #160f3d;
 }
 
 [data-theme="apple-music"] body {
+  --bsp-surface: #1c1c1e;
+  --bsp-surface-raised: #232325;
+  --bsp-border: #3a3a3c;
+  --bsp-border-strong: #4a4a4d;
+  --bsp-control: #2c2c2e;
+  --bsp-control-hover: #323234;
+  --bsp-text: #f5f5f7;
+  --bsp-text-secondary: #c7c7cc;
+  --bsp-text-muted: #98989d;
   --bsp-accent: #fc3c44;
-}
-
-[data-theme="thamar-black"] body {
-  --bsp-accent: color-mix(in srgb, #2c5b85 72%, #ffffff);
+  --bsp-accent-ink: #ffffff;
 }
 
 /* Paperlight: warm paper stock. The card sits on the page rather than in it,
    so its surface is the lighter of the two and the border is the paper's own
    rule colour. */
 [data-theme="paperlight"] body {
+  --bsp-ground: #f4ecdd;
   --bsp-surface: #fffdf7;
+  --bsp-surface-raised: #fff8ec;
   --bsp-border: #dccbb6;
+  --bsp-border-strong: #c8b298;
   --bsp-control: #f6ecdd;
+  --bsp-control-hover: #f0e2ce;
   --bsp-text: #2b2620;
-  --bsp-muted: #75685c;
+  --bsp-text-secondary: #5a4f45;
+  --bsp-text-muted: #75685c;
   --bsp-hover: rgba(111, 73, 38, 0.07);
   --bsp-disabled: rgba(117, 104, 92, 0.38);
   --bsp-accent: #b86a2f;
+  --bsp-accent-ink: #ffffff;
 }
 
 /* Liquid Glass: the strip keeps its glass fill, but the hairline has to read
    on a pale translucent surface, so it is ink rather than the white --lg-border. */
 [data-theme="liquid-glass"] body {
+  --bsp-ground: rgba(255, 255, 255, 0.18);
   --bsp-surface: rgba(255, 255, 255, 0.38);
+  --bsp-surface-raised: rgba(255, 255, 255, 0.48);
   --bsp-border: rgba(0, 0, 0, 0.10);
+  --bsp-border-strong: rgba(0, 0, 0, 0.16);
   --bsp-control: rgba(255, 255, 255, 0.30);
+  --bsp-control-hover: rgba(255, 255, 255, 0.48);
   --bsp-text: #1c1c1e;
-  --bsp-muted: #5f5f66;
+  --bsp-text-secondary: #48484a;
+  --bsp-text-muted: #5f5f66;
   --bsp-hover: rgba(255, 255, 255, 0.42);
   --bsp-disabled: rgba(110, 110, 115, 0.42);
   --bsp-accent: #007AFF;
+  --bsp-accent-ink: #ffffff;
+}
+
+/* The old name for the muted ink is used by the redesigned list; keep both
+   pointing at one value so a theme only ever sets it once. */
+body {
+  --bsp-muted: var(--bsp-text-muted);
 }
 
 /* --- Media strip: each group becomes one bordered card --------------- */
@@ -17201,7 +17262,7 @@ html:not([data-theme-mode="light"]) .lyric-btn.active:hover {
 }
 
 html:not([data-theme-mode="light"]) .lyric-btn.active {
-  border-color: rgba(237, 98, 43, 0.6) !important;
+  border-color: color-mix(in srgb, var(--bsp-accent) 60%, transparent) !important;
   color: var(--bsp-text);
 }
 
@@ -17238,8 +17299,8 @@ html:not([data-theme-mode="light"]) .lyric-btn .jo-highlight {
   margin: 0;
   padding: 0 3px;
   border-radius: 4px;
-  background: rgba(237, 98, 43, 0.2) !important;
-  box-shadow: inset 0 0 0 1px rgba(237, 98, 43, 0.32);
+  background: color-mix(in srgb, var(--bsp-accent) 20%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bsp-accent) 32%, transparent);
   color: var(--bsp-text);
   word-break: normal;
 }
@@ -17276,8 +17337,8 @@ html:not([data-theme-mode="light"]) .quick-add:focus-visible {
 }
 
 html:not([data-theme-mode="light"]) .quick-add:hover {
-  background: rgba(237, 98, 43, 0.14);
-  border-color: rgba(237, 98, 43, 0.5);
+  background: color-mix(in srgb, var(--bsp-accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--bsp-accent) 50%, transparent);
   color: var(--bsp-accent);
   transform: translateY(-50%);
 }
@@ -17397,7 +17458,7 @@ html:not([data-theme-mode="light"]) .lyric-btn .live-indicator {
   font-weight: 700;
   letter-spacing: 0.5px;
   color: var(--bsp-accent);
-  background: rgba(237, 98, 43, 0.16);
+  background: color-mix(in srgb, var(--bsp-accent) 16%, transparent);
 }
 
 /* Strip spacing at the compact scale */
@@ -18170,7 +18231,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 #newSongModal .nsm-action {
   height: 36px;
   padding: 0 18px;
-  border-radius: var(--bsp-r-field);
+  border-radius: var(--bsp-r-field) !important;
   border: 1px solid var(--border);
   background: var(--panel-content-bg);
   color: var(--text);
@@ -18190,4 +18251,281 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   border-color: var(--bsp-accent);
   background: var(--bsp-accent);
   color: var(--accent-ink, #ffffff);
+}
+
+/* ── Normalised primitives ───────────────────────────────────────────────
+   One treatment per class of object, drawn from the panel tokens above. The
+   panel had a different hover, a different focus ring, a different disabled
+   ink and a different corner for every family that grew up in it; these
+   rules put the primitives the panel actually uses on one set so a button
+   looks like a button in every theme. Everything here is additive and lands
+   last, so it wins on equal specificity without rewriting 18k lines. */
+
+/* ── Buttons ───────────────────────────────────────────────────────────
+   Primary = accent fill. Secondary/ghost = control fill, no fill. Live
+   keeps its tally hue (it is reporting on-air state, not brand). Every one
+   of them shares the block radius, the same hover step, one focus ring and
+   one disabled ink. */
+[data-theme] .btn,
+[data-theme] .nsm-action {
+  border-radius: var(--bsp-r-max) !important;
+  font-family: inherit;
+  font-weight: 600;
+  transition: background-color 120ms var(--ease-out),
+              border-color 120ms var(--ease-out),
+              color 120ms var(--ease-out);
+}
+
+[data-theme] .btn {
+  background: var(--bsp-accent);
+  border: 1px solid var(--bsp-accent);
+  color: var(--bsp-accent-ink);
+}
+
+[data-theme] .btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bsp-accent) 86%, #ffffff);
+  border-color: color-mix(in srgb, var(--bsp-accent) 86%, #ffffff);
+  color: var(--bsp-accent-ink);
+}
+
+[data-theme] .btn:active:not(:disabled) {
+  transform: none;
+  background: color-mix(in srgb, var(--bsp-accent) 88%, #000000);
+}
+
+[data-theme] .btn-ghost,
+[data-theme] .btn-secondary,
+[data-theme] .btn-outline {
+  background: var(--bsp-control);
+  border: 1px solid var(--bsp-border);
+  color: var(--bsp-text);
+}
+
+[data-theme] .btn-ghost:hover:not(:disabled),
+[data-theme] .btn-secondary:hover:not(:disabled),
+[data-theme] .btn-outline:hover:not(:disabled) {
+  background: var(--bsp-control-hover);
+  border-color: var(--bsp-border-strong);
+  color: var(--bsp-text);
+}
+
+[data-theme] .btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--bsp-text-secondary);
+}
+
+[data-theme] .btn-quiet:hover:not(:disabled) {
+  background: var(--bsp-hover);
+  color: var(--bsp-text);
+}
+
+/* Icon-only buttons: same corner, same hover, no outline. */
+[data-theme] .toolbar-icon-btn,
+[data-theme] .media-icon-btn,
+[data-theme] .media-arrow-btn,
+[data-theme] .page-nav-btn,
+[data-theme] .url-clear-btn {
+  border-radius: var(--bsp-r-max);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--bsp-text-secondary);
+  transition: background-color 120ms var(--ease-out),
+              border-color 120ms var(--ease-out),
+              color 120ms var(--ease-out);
+}
+
+[data-theme] .toolbar-icon-btn:hover:not(:disabled),
+[data-theme] .media-icon-btn:hover:not(:disabled),
+[data-theme] .media-arrow-btn:hover:not(:disabled),
+[data-theme] .page-nav-btn:hover:not(:disabled),
+[data-theme] .url-clear-btn:hover:not(:disabled) {
+  background: var(--bsp-control-hover);
+  border-color: var(--bsp-border);
+  color: var(--bsp-text);
+}
+
+/* Live / project buttons: tally colour, instrument shape. */
+[data-theme] .btn-live,
+[data-theme] #project-live-btn {
+  border-radius: var(--bsp-r-max);
+}
+
+/* One disabled treatment for every control in the panel: control fill,
+   disabled ink, no hover, no pointer. */
+[data-theme] :is(.btn, .btn-ghost, .btn-secondary, .btn-outline, .toolbar-icon-btn,
+  .media-icon-btn, .media-arrow-btn, .page-nav-btn, .url-clear-btn, .seg-btn,
+  .t-btn, .settings-select, .settings-input, .nav-input):disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  background: var(--bsp-control) !important;
+  border-color: var(--bsp-border) !important;
+  color: var(--bsp-disabled) !important;
+  box-shadow: none !important;
+}
+
+/* One focus ring, on every interactive primitive. */
+[data-theme] :is(.btn, .btn-ghost, .btn-secondary, .btn-outline, .toolbar-icon-btn,
+  .media-icon-btn, .media-arrow-btn, .page-nav-btn, .url-clear-btn, .seg-btn,
+  .t-btn, .settings-select, .settings-input, .settings-textarea, .nav-input,
+  .sidebar-qa-toggle, .mini-toggle input):focus-visible {
+  outline: none;
+  /* Important so the glass palette's own inset shadow cannot swallow the ring. */
+  box-shadow: 0 0 0 3px var(--bsp-focus-ring) !important;
+}
+
+/* ── Fields ────────────────────────────────────────────────────────────
+   One field: control fill, ink border, the field radius, accent ring on
+   focus. Dropdowns get the same chevron instead of the platform arrow. */
+[data-theme] :is(.settings-input, .settings-select, .settings-textarea, .nav-input,
+  .editor-input, .sp-input, .tr-select, #song-search, .nsm-field) {
+  background-color: var(--bsp-control);
+  border: 1px solid var(--bsp-border);
+  border-radius: var(--bsp-r-field);
+  color: var(--bsp-text);
+  font-family: inherit;
+  transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+
+[data-theme] :is(.settings-input, .settings-select, .settings-textarea, .nav-input,
+  .editor-input, .sp-input, .tr-select, #song-search, .nsm-field):focus {
+  outline: none;
+  border-color: var(--bsp-accent);
+  box-shadow: 0 0 0 3px var(--bsp-focus-ring);
+}
+
+[data-theme] :is(.settings-select, .tr-select) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--bsp-text);
+}
+
+[data-theme] :is(.settings-select, .tr-select) option {
+  background: var(--bsp-surface-raised);
+  color: var(--bsp-text);
+}
+
+/* ── Range / slider: one look everywhere ───────────────────────────────
+   Control track, accent fill, round thumb ringed in the surface colour. */
+[data-theme] :is(.settings-slider, .rec-fx-param input[type="range"],
+  #source-fx-overlay .rec-fx-param input[type="range"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: var(--bsp-r-pill);
+  background: var(--bsp-control);
+  cursor: pointer;
+}
+
+[data-theme] :is(.settings-slider, .rec-fx-param input[type="range"],
+  #source-fx-overlay .rec-fx-param input[type="range"])::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--bsp-r-pill);
+  background: linear-gradient(90deg, var(--bsp-accent) var(--slider-fill), transparent var(--slider-fill)),
+              var(--bsp-control);
+}
+
+[data-theme] :is(.settings-slider, .rec-fx-param input[type="range"],
+  #source-fx-overlay .rec-fx-param input[type="range"])::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: var(--bsp-r-pill);
+  background: var(--bsp-text);
+  border: 2px solid var(--bsp-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Toggles: one pill, accent when on ─────────────────────────────── */
+[data-theme] .sidebar-qa-toggle {
+  width: 38px;
+  height: 22px;
+  border-radius: var(--bsp-r-pill);
+  background: var(--bsp-control);
+  border: 1px solid var(--bsp-border);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+[data-theme] .sidebar-qa-toggle.active {
+  background: var(--bsp-accent);
+  border-color: var(--bsp-accent);
+}
+
+[data-theme] .mini-toggle input[type="checkbox"] {
+  accent-color: var(--bsp-accent);
+}
+
+/* ── Navigation ───────────────────────────────────────────────────────
+   One active tab (ink + accent rule), one selected row (accent tint and a
+   left rule), one hover step for every list. */
+[data-theme] .tab.active::after {
+  background: var(--bsp-accent);
+}
+
+[data-theme] :is(.song-item, .lyric-btn) {
+  border-radius: var(--bsp-r-max);
+  transition: background-color 120ms var(--ease-out),
+              border-color 120ms var(--ease-out),
+              color 120ms var(--ease-out);
+}
+
+[data-theme] .seg-btn {
+  border-radius: var(--bsp-r-max) !important;
+}
+
+[data-theme] .song-item:hover:not(.active) {
+  background: var(--bsp-hover);
+}
+
+[data-theme] .song-item.active {
+  background: color-mix(in srgb, var(--bsp-accent) 16%, var(--bsp-surface));
+  border-left-color: var(--bsp-accent);
+  color: var(--bsp-text);
+}
+
+/* ── Surfaces: pop-ups, menus, dialogs and toasts are one object ────── */
+[data-theme] :is(.preset-popover, .output-popover, .bible-tool-panel,
+  .dual-version-picker-menu, #footer-bible-version-popover,
+  #sidebar-quick-actions-panel, .media-context-menu, .ab-popup-menu,
+  .rec-fx-popup) {
+  background: var(--bsp-surface-raised);
+  border-color: var(--bsp-border);
+  color: var(--bsp-text);
+}
+
+[data-theme] .toast {
+  background: var(--bsp-surface-raised);
+  border: 1px solid var(--bsp-border);
+  border-left: 3px solid var(--bsp-accent);
+  border-radius: var(--bsp-r-max);
+  color: var(--bsp-text);
+}
+
+/* ── Scrollbars: one thumb everywhere ───────────────────────────────── */
+[data-theme] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+[data-theme] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-theme] ::-webkit-scrollbar-thumb {
+  background: var(--bsp-border-strong);
+  border-radius: var(--bsp-r-pill);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+[data-theme] ::-webkit-scrollbar-thumb:hover {
+  background: var(--bsp-text-muted);
+  background-clip: padding-box;
 }
