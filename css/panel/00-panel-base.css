@@ -117,6 +117,15 @@
   --radius-md: 4px;
   --radius-lg: 6px;
   --radius-xl: 6px;
+
+  /* Studio's instrument scale, the one the reference window draws with. A
+     block, a pop-over or a menu never goes past --bsp-r-max; only a field
+     (10px), a floating dialog (16px) and a pill (999px) sit above it. */
+  --bsp-r-base: 4px;
+  --bsp-r-max: 6px;
+  --bsp-r-field: 10px;
+  --bsp-r-modal: 16px;
+  --bsp-r-pill: 999px;
       /* Low-latency animation tokens */
       --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.0);
       --ease-out: cubic-bezier(0.0, 0.0, 0.2, 1.0);
@@ -2287,7 +2296,7 @@
       backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.9) !important;
       -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.9) !important;
       border: 0.5px solid var(--lg-border-strong) !important;
-      border-radius: 16px !important;
+      border-radius: var(--bsp-r-max) !important;
       box-shadow: var(--lg-shadow-popup), var(--lg-border-inner) !important;
     }
 
@@ -2297,7 +2306,7 @@
       backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.9) !important;
       -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.9) !important;
       border: 0.5px solid var(--lg-border-strong) !important;
-      border-radius: 16px !important;
+      border-radius: var(--bsp-r-max) !important;
       box-shadow: var(--lg-shadow-popup), var(--lg-border-inner) !important;
     }
     [data-theme="liquid-glass"] .bible-tool-panel::before {
@@ -2391,7 +2400,7 @@
       backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.8) !important;
       -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.8) !important;
       border: 0.5px solid var(--lg-border-strong) !important;
-      border-radius: 18px !important;
+      border-radius: var(--bsp-r-max) !important;
       box-shadow: var(--lg-shadow-popup), var(--lg-border-inner) !important;
     }
 
@@ -2602,7 +2611,7 @@
       backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.8) !important;
       -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(1.8) !important;
       border: 0.5px solid var(--lg-border-strong) !important;
-      border-radius: 18px !important;
+      border-radius: var(--bsp-r-max) !important;
       box-shadow: var(--lg-shadow-popup), var(--lg-border-inner) !important;
     }
     [data-theme="liquid-glass"] .source-fx-row {
@@ -6391,8 +6400,10 @@
       color: #1c1a18;
     }
 
-    /* Text / Buttons switch: a dark pill with a warm thumb that slides over
-       the labels and throws its light into the track, as in the reference. */
+    /* Text / Buttons switch: a dark pill with the theme's own accent as a
+       thumb that slides over the labels and throws its light into the track,
+       as in the reference. The thumb, its ring and its glow are all derived
+       from the panel accent, so it stops being orange on a blue or red theme. */
     .toolbar-mode-switch {
       position: relative;
       display: inline-flex;
@@ -6400,6 +6411,9 @@
       background: #111010;
       padding: 3px;
       border-radius: 999px;
+      --t-glow-near: 50%;
+      --t-glow-mid: 28%;
+      --t-glow-far: 8%;
       border: 1px solid rgba(255, 255, 255, 0.06);
       box-shadow:
         inset 0 1px 2px rgba(0, 0, 0, 0.55),
@@ -6421,10 +6435,10 @@
       margin-left: -110px;
       transform: translate3d(0, -50%, 0);
       background: radial-gradient(closest-side,
-        rgba(240, 106, 30, 0.5),
-        rgba(226, 87, 0, 0.28) 44%,
-        rgba(226, 87, 0, 0.08) 68%,
-        rgba(226, 87, 0, 0) 86%);
+        color-mix(in srgb, var(--bsp-accent, var(--accent)) var(--t-glow-near), transparent),
+        color-mix(in srgb, var(--bsp-accent, var(--accent)) var(--t-glow-mid), transparent) 44%,
+        color-mix(in srgb, var(--bsp-accent, var(--accent)) var(--t-glow-far), transparent) 68%,
+        transparent 86%);
       pointer-events: none;
       z-index: 0;
       transition: transform 420ms cubic-bezier(0.68, -0.25, 0.3, 1.25);
@@ -6437,11 +6451,13 @@
       width: 34px;
       height: 34px;
       border-radius: 50%;
-      background: linear-gradient(to right, #e06735, #d44900);
+      background: linear-gradient(to right,
+        color-mix(in srgb, var(--bsp-accent, var(--accent)) 78%, #ffffff),
+        color-mix(in srgb, var(--bsp-accent, var(--accent)) 88%, #000000));
       box-shadow:
-        0 0 0 1px #e35200,
+        0 0 0 1px color-mix(in srgb, var(--bsp-accent, var(--accent)) 84%, #000000),
         0 1px 2px rgba(0, 0, 0, 0.45),
-        0 2px 12px rgba(226, 87, 0, 0.38),
+        0 2px 12px color-mix(in srgb, var(--bsp-accent, var(--accent)) 38%, transparent),
         inset 0 1px 0 rgba(255, 255, 255, 0.26);
       pointer-events: none;
       z-index: 1;
@@ -6474,7 +6490,7 @@
 
     .t-btn.active {
       background: transparent;
-      color: #ffffff;
+      color: var(--accent-ink, #ffffff);
       box-shadow: none;
     }
 
@@ -6490,38 +6506,35 @@
     }
 
     .t-btn.active:not(:disabled):hover {
-      color: #ffffff;
+      color: var(--accent-ink, #ffffff);
     }
 
+    /* The pale track needs a quieter glow than the near-black one, or the
+       thumb's light floods the whole pill. */
     [data-theme-mode="light"] .toolbar-mode-switch {
       background: #f0eeec !important;
       border-color: rgba(0, 0, 0, 0.08) !important;
       box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08) !important;
-    }
-
-    [data-theme-mode="light"] .t-mode-glow {
-      background: radial-gradient(closest-side,
-        rgba(240, 106, 30, 0.34),
-        rgba(226, 87, 0, 0.2) 42%,
-        rgba(226, 87, 0, 0.06) 66%,
-        rgba(226, 87, 0, 0) 82%);
+      --t-glow-near: 34%;
+      --t-glow-mid: 20%;
+      --t-glow-far: 6%;
     }
 
     [data-theme-mode="light"] .t-btn {
-      color: #a5a09b !important;
+      color: var(--text-tertiary, #a5a09b) !important;
     }
 
     [data-theme-mode="light"] .t-btn.active {
-      color: #ffffff !important;
+      color: var(--accent-ink, #ffffff) !important;
     }
 
     [data-theme-mode="light"] .t-btn:not(:disabled):hover {
       background: transparent !important;
-      color: #7c7772 !important;
+      color: var(--text-secondary, #7c7772) !important;
     }
 
     [data-theme-mode="light"] .t-btn.active:not(:disabled):hover {
-      color: #ffffff !important;
+      color: var(--accent-ink, #ffffff) !important;
     }
 
     #editor-container {
@@ -16934,40 +16947,80 @@
 /* =====================================================================
    Reference redesign (measured from the reference window)
    page #111010 | surface #161414 | border #252323 | control #201e1e
-   text #ffffff | muted #b6b3b0 | accent #ed622b
-   Dark mode only: light theme keeps its own palette below upstream.
+   text #ffffff | muted #b6b3b0
+   Every theme draws the strip from this palette: one structure, one compact
+   scale, one set of segment shapes, and the ink from the theme's own tokens.
    ===================================================================== */
-html:not([data-theme-mode="light"]) body {
+body {
   --bsp-surface: #161414;
   --bsp-border: #252323;
   --bsp-control: #201e1e;
   --bsp-text: #ffffff;
   --bsp-muted: #b6b3b0;
+  --bsp-hover: rgba(255, 255, 255, 0.04);
+  --bsp-disabled: rgba(182, 179, 176, 0.35);
+  --bsp-accent: #2f6df6;
+}
+
+/* Each theme keeps its own accent; Amber is the one that carries the signal
+   orange the strip used to be painted with whatever the theme was. Thamar
+   Black's steel blue is lifted towards white so it still reads as text on the
+   #161414 rows. */
+[data-theme="amber"] body {
   --bsp-accent: #ed622b;
 }
 
-/* Every dark theme keeps its own accent. Skyline and Dark Mode own the orange
-   in the block above; the others were inheriting it and fighting their own
-   palette. Thamar Black's steel blue is lifted towards white so it still reads
-   as text on the #161414 rows. */
-html:not([data-theme-mode="light"])[data-theme="sunset"] body {
+[data-theme="dark"] body {
+  /* Dark Mode's --accent is its own surface (#101010), so the accent it
+     already uses for active states is its tab colour. */
+  --bsp-accent: #0ea5e9;
+}
+
+[data-theme="sunset"] body {
   --bsp-accent: #ff7e5f;
 }
 
-html:not([data-theme-mode="light"])[data-theme="neon-horizon"] body {
+[data-theme="neon-horizon"] body {
   --bsp-accent: #32e0a1;
 }
 
-html:not([data-theme-mode="light"])[data-theme="midnight-bloom"] body {
+[data-theme="midnight-bloom"] body {
   --bsp-accent: #8b7bff;
 }
 
-html:not([data-theme-mode="light"])[data-theme="apple-music"] body {
+[data-theme="apple-music"] body {
   --bsp-accent: #fc3c44;
 }
 
-html:not([data-theme-mode="light"])[data-theme="thamar-black"] body {
+[data-theme="thamar-black"] body {
   --bsp-accent: color-mix(in srgb, #2c5b85 72%, #ffffff);
+}
+
+/* Paperlight: warm paper stock. The card sits on the page rather than in it,
+   so its surface is the lighter of the two and the border is the paper's own
+   rule colour. */
+[data-theme="paperlight"] body {
+  --bsp-surface: #fffdf7;
+  --bsp-border: #dccbb6;
+  --bsp-control: #f6ecdd;
+  --bsp-text: #2b2620;
+  --bsp-muted: #75685c;
+  --bsp-hover: rgba(111, 73, 38, 0.07);
+  --bsp-disabled: rgba(117, 104, 92, 0.38);
+  --bsp-accent: #b86a2f;
+}
+
+/* Liquid Glass: the strip keeps its glass fill, but the hairline has to read
+   on a pale translucent surface, so it is ink rather than the white --lg-border. */
+[data-theme="liquid-glass"] body {
+  --bsp-surface: rgba(255, 255, 255, 0.38);
+  --bsp-border: rgba(0, 0, 0, 0.10);
+  --bsp-control: rgba(255, 255, 255, 0.30);
+  --bsp-text: #1c1c1e;
+  --bsp-muted: #5f5f66;
+  --bsp-hover: rgba(255, 255, 255, 0.42);
+  --bsp-disabled: rgba(110, 110, 115, 0.42);
+  --bsp-accent: #007AFF;
 }
 
 /* --- Media strip: each group becomes one bordered card --------------- */
@@ -16975,21 +17028,21 @@ html:not([data-theme-mode="light"])[data-theme="thamar-black"] body {
    scale: 10px group labels, 11px segment text, 22px segment rows. */
 /* One dial for the docked strip: raise these two values to scale the whole
    media control block back up. */
-html:not([data-theme-mode="light"]) .main-panel-stacks {
+.main-panel-stacks {
   --stack-label-size: 10px;
   --stack-seg-size: 11px;
   --stack-seg-height: 22px;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks > div {
+.main-panel-stacks > div {
   background: var(--bsp-surface);
   border: 1px solid var(--bsp-border);
-  border-radius: 10px;
+  border-radius: var(--bsp-r-max) !important;
   padding: 6px 8px 7px;
   gap: 4px !important;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks > div > span {
+.main-panel-stacks > div > span {
   font-size: var(--stack-label-size) !important;
   font-weight: 600 !important;
   line-height: 1.1 !important;
@@ -16998,23 +17051,23 @@ html:not([data-theme-mode="light"]) .main-panel-stacks > div > span {
   color: var(--bsp-muted) !important;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks .segmented-picker {
+.main-panel-stacks .segmented-picker {
   background: var(--bsp-control);
   border: 1px solid var(--bsp-border);
-  border-radius: 8px;
+  border-radius: var(--bsp-r-max) !important;
   padding: 2px !important;
   gap: 2px !important;
   min-height: 30px;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks #line-picker,
-html:not([data-theme-mode="light"]) .main-panel-stacks #ratio-picker,
-html:not([data-theme-mode="light"]) .main-panel-stacks #bg-mode-picker,
-html:not([data-theme-mode="light"]) .main-panel-stacks #bg-type-picker {
+.main-panel-stacks #line-picker,
+.main-panel-stacks #ratio-picker,
+.main-panel-stacks #bg-mode-picker,
+.main-panel-stacks #bg-type-picker {
   grid-auto-rows: minmax(var(--stack-seg-height), auto) !important;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn {
+.main-panel-stacks .seg-btn {
   min-height: var(--stack-seg-height) !important;
   padding: 1px 6px !important;
   font-size: var(--stack-seg-size) !important;
@@ -17022,39 +17075,39 @@ html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn {
   line-height: 1.2 !important;
   color: var(--bsp-muted) !important;
   background: transparent;
-  border-radius: 6px;
+  border-radius: var(--bsp-r-max) !important;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn:hover {
+.main-panel-stacks .seg-btn:hover {
   color: var(--bsp-text) !important;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bsp-hover);
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn.active {
+.main-panel-stacks .seg-btn.active {
   background: var(--bsp-accent) !important;
   color: var(--accent-ink, #ffffff) !important;
   box-shadow: none;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn:disabled {
-  color: rgba(182, 179, 176, 0.35) !important;
+.main-panel-stacks .seg-btn:disabled {
+  color: var(--bsp-disabled) !important;
   background: transparent;
 }
 
 /* Background color swatches fill the row next to BG/GB */
-html:not([data-theme-mode="light"]) .main-panel-stacks .bg-color-wrap {
+.main-panel-stacks .bg-color-wrap {
   width: 26px !important;
   min-width: 26px !important;
 }
 
-html:not([data-theme-mode="light"]) .main-panel-stacks .bg-color-wrap input[type="color"] {
-  border-radius: 6px;
+.main-panel-stacks .bg-color-wrap input[type="color"] {
+  border-radius: var(--bsp-r-max);
 }
 
 /* Bible Version / Get-Lyrics wide buttons under Mode */
-html:not([data-theme-mode="light"]) .main-panel-stacks #footer-bible-version-btn,
-html:not([data-theme-mode="light"]) .main-panel-stacks #footer-auto-lyrics-btn,
-html:not([data-theme-mode="light"]) .main-panel-stacks #main-get-lyrics-btn {
+.main-panel-stacks #footer-bible-version-btn,
+.main-panel-stacks #footer-auto-lyrics-btn,
+.main-panel-stacks #main-get-lyrics-btn {
   min-height: var(--stack-seg-height) !important;
   font-size: var(--stack-seg-size) !important;
   font-weight: 700 !important;
@@ -17062,7 +17115,7 @@ html:not([data-theme-mode="light"]) .main-panel-stacks #main-get-lyrics-btn {
   color: var(--bsp-text) !important;
   background: var(--bsp-control) !important;
   border: 1px solid var(--bsp-border);
-  border-radius: 8px;
+  border-radius: var(--bsp-r-max);
   padding: 0 8px !important;
 }
 
@@ -17348,7 +17401,7 @@ html:not([data-theme-mode="light"]) .lyric-btn .live-indicator {
 }
 
 /* Strip spacing at the compact scale */
-html:not([data-theme-mode="light"]) .main-panel-stacks {
+.main-panel-stacks {
   column-gap: 6px !important;
   row-gap: 6px !important;
   gap: 4px !important;
@@ -17357,30 +17410,29 @@ html:not([data-theme-mode="light"]) .main-panel-stacks {
 
 /* OBS docks are often under 560px wide: tighten once more so the four
    groups stay on one row without clipping their labels or segments. */
-html:not([data-theme-mode="light"]) .main-panel-stacks > div > span {
+.main-panel-stacks > div > span {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 @media (max-width: 560px) {
-  html:not([data-theme-mode="light"]) .main-panel-stacks {
+  .main-panel-stacks {
     --stack-label-size: 9px;
     --stack-seg-size: 10px;
     --stack-seg-height: 20px;
     column-gap: 4px !important;
   }
 
-  html:not([data-theme-mode="light"]) .main-panel-stacks > div {
+  .main-panel-stacks > div {
     padding: 5px 6px 6px;
   }
 
-  html:not([data-theme-mode="light"]) .main-panel-stacks .seg-btn {
+  .main-panel-stacks .seg-btn {
     padding: 1px 3px !important;
-    border-radius: 5px;
   }
 
-  html:not([data-theme-mode="light"]) .main-panel-stacks .bg-color-wrap {
+  .main-panel-stacks .bg-color-wrap {
     width: 22px !important;
     min-width: 22px !important;
   }
@@ -17500,6 +17552,10 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 
 [data-theme="midnight-bloom"] {
   --accent-ink: #160f3d;
+}
+
+[data-theme="amber"] {
+  --accent-ink: #ffffff;
 }
 
 .btn[style*="var(--accent)"],
@@ -17915,4 +17971,223 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   padding: 18px 4px;
   font-size: 12px;
   color: var(--text-secondary, #94a3b8);
+}
+
+/* ── Pop-up corner radii ─────────────────────────────────────────────────
+   The toolbar's pop-ups had grown a private scale of their own (7, 8, 9, 10,
+   12, 14, 16 and 18px for the same kind of object), which is what made them
+   read heavier than the reference window. They now share the instrument
+   scale: the pop-up, its inner rows and its menus sit at --bsp-r-max, pills
+   stay pills, and a floating dialog is the one surface allowed the modal
+   radius. Everything here lands after the theme overrides on purpose, so the
+   glass palette's own 16/18px corners are normalised with the rest. */
+[data-theme] .preset-popover,
+[data-theme] .output-popover,
+[data-theme] .bible-tool-panel,
+[data-theme] .dual-version-picker-menu,
+[data-theme] #footer-bible-version-popover,
+[data-theme] .media-context-menu,
+[data-theme] #sidebar-quick-actions-panel,
+[data-theme] #annotate-toolbar,
+[data-theme] .ab-popup-menu,
+[data-theme] #nav-mirror-results,
+[data-theme] #nav-mirror-bible-ref-picker,
+[data-theme] .rec-fx-popup,
+[data-theme] #source-fx-overlay .rec-fx-popup {
+  border-radius: var(--bsp-r-max) !important;
+}
+
+/* Inner rows, list items, tabs and fields of the same family. */
+.output-screen-option,
+.footer-bv-item,
+#sidebar-quick-actions-panel .sidebar-qa-group,
+#footer-bible-version-popover .footer-bv-search input,
+#footer-bible-version-popover .footer-bv-btn,
+#footer-bible-version-popover .footer-bv-del,
+.dual-version-picker-menu .footer-bv-search input,
+.dual-version-picker-menu .footer-bv-item,
+.dual-version-picker-menu .footer-bv-btn,
+.media-context-menu button,
+.bible-tool-panel .settings-select,
+.bible-tool-panel select,
+.bible-tool-panel input,
+.annotate-hex-input,
+.annotate-clear-btn,
+.rec-fx-tab-btn,
+.rec-fx-input,
+.rec-fx-select,
+.rec-fx-type-btn,
+.rec-fx-type-list,
+.rec-fx-btn,
+.rec-fx-list,
+.rec-fx-item,
+.rec-fx-editor,
+.rec-fx-preset-list,
+.rec-fx-preset-row {
+  border-radius: var(--bsp-r-max) !important;
+}
+
+/* The search-field pill inside the version lists stays a pill. */
+#footer-bible-version-popover .footer-bv-flag,
+.dual-version-picker-menu .footer-bv-flag {
+  border-radius: var(--bsp-r-pill) !important;
+}
+
+/* ── New-song dialog ─────────────────────────────────────────────────────
+   The reference window's centred dialog: a scrim (from .modal-overlay), a
+   card at the modal radius, a header carrying the title and the close
+   button, a body that scrolls when it grows, and a footer with the actions
+   on the right. Every colour is a theme token, so the same frame follows all
+   ten themes instead of the near-black literals it used to carry. */
+#newSongModal .modal-content.nsm-card {
+  width: min(860px, 94vw);
+  max-height: 86vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--bsp-r-modal) !important;
+  overflow: hidden;
+}
+
+#newSongModal .nsm-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+#newSongModal .nsm-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+#newSongModal .nsm-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bsp-r-field);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+#newSongModal .nsm-close:hover {
+  background: var(--panel-content-bg);
+  color: var(--text);
+}
+
+#newSongModal .nsm-close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* The body is the only part that scrolls: the header's close button and the
+   footer's actions stay where the operator last saw them. */
+#newSongModal .nsm-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px;
+}
+
+#newSongModal .nsm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#newSongModal .nsm-field {
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--panel-content-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--bsp-r-field);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+#newSongModal .nsm-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+#newSongModal .nsm-field-title {
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+
+#newSongModal .nsm-field-artist {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+#newSongModal .nsm-status {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+#newSongModal .nsm-results {
+  display: none;
+  min-height: 140px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--bsp-r-max);
+  background: var(--panel-content-bg);
+  overflow: auto;
+}
+
+#newSongModal .nsm-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}
+
+#newSongModal .nsm-action {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: var(--bsp-r-field);
+  border: 1px solid var(--border);
+  background: var(--panel-content-bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#newSongModal .nsm-action:hover {
+  filter: brightness(1.08);
+}
+
+/* The dialog's primary actions take the panel accent rather than --accent:
+   Dark Mode's --accent is its own surface colour (#101010), and a black
+   Create button on the near-black card reads as disabled. */
+#newSongModal .nsm-action-primary,
+#newSongModal .nsm-action-primary:hover {
+  border-color: var(--bsp-accent);
+  background: var(--bsp-accent);
+  color: var(--accent-ink, #ffffff);
 }

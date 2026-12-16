@@ -8102,6 +8102,38 @@ isiSembulo
             root.style.setProperty('--success', '#3b9b5f');
             root.style.setProperty('--warning', '#c6862e');
             break;
+          case 'amber':
+            // Amber: Skyline's surfaces with the signal orange the panel was
+            // built around. Every other theme keeps its own accent.
+            root.style.setProperty('--bg-dark', '#0e1117');
+            root.style.setProperty('--bg-panel', '#131923');
+            root.style.setProperty('--accent', '#ed622b');
+            root.style.setProperty('--accent-light', '#ff7a3d');
+            root.style.setProperty('--accent-dark', '#b8461a');
+            root.style.setProperty('--accent-hover', '#d9541f');
+            root.style.setProperty('--text', '#edf2ff');
+            root.style.setProperty('--text-secondary', '#a6afc2');
+            root.style.setProperty('--border', '#2a3343');
+            root.style.setProperty('--panel-content-bg', '#1e232d');
+            root.style.setProperty('--panel-section-bg', 'linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0))');
+            root.style.setProperty('--tab-active-color', '#ff7a3d');
+            root.style.setProperty('--button-border', 'rgba(85, 97, 121, 0.5)');
+            root.style.setProperty('--button-live-border', 'rgba(248, 113, 113, 0.6)');
+            root.style.setProperty('--button-shadow', 'rgba(0, 0, 0, 0.35)');
+            root.style.setProperty('--section-label-color', '#ff7a3d');
+            root.style.setProperty('--settings-footer-color', '#a6afc2');
+            root.style.setProperty('--settings-footer-link-color', '#ff7a3d');
+            root.style.setProperty('--header-toolbar-bg', '#161b24');
+            root.style.setProperty('--header-btn-bg', '#1d2330');
+            root.style.setProperty('--activity-bar-bg', 'linear-gradient(180deg, #0f141d, #0b0f17)');
+            root.style.setProperty('--body-bg', 'linear-gradient(180deg, #0d1016 0%, #0f1218 100%)');
+            root.style.setProperty('--body-radial', 'radial-gradient(1200px 700px at 10% -20%, rgba(237, 98, 43, 0.10), transparent 55%)');
+            root.style.setProperty('--studio-dock-bg', '#171f32');
+            root.style.setProperty('--footer-bar-bg', '#181d27');
+            root.style.setProperty('--studio-pane-bg', '#151b24');
+            root.style.setProperty('--studio-pane-title-bg', '#1a212d');
+            root.style.setProperty('--program-panel-bg', 'linear-gradient(180deg, #0b1020, #090e1a)');
+            break;
           case 'skyline':
             // Skyline theme (default)
             root.style.setProperty('--bg-dark', '#0e1117');
