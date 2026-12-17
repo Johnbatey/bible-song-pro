@@ -731,6 +731,7 @@
         versionSwitchUpdatesLive: document.getElementById('version-switch-updates-live')?.checked,
         dualVersionModeEnabled: dualVersionModeEnabled,
         dualVersionSecondaryId: dualVersionSecondaryId,
+        dualVersionLastSecondaryId: dualVersionLastSecondaryId,
         dualLayout: dualLayout
       };
     }
@@ -1232,6 +1233,7 @@
       if (next.verseShadowEnabled != null) setVerseShadowEnabled(!!next.verseShadowEnabled, { silent: true });
       if (next.referenceTextCapitalized != null) setReferenceCapitalized(!!next.referenceTextCapitalized, { silent: true });
       if (next.dualVersionModeEnabled != null) setDualVersionModeEnabled(!!next.dualVersionModeEnabled, { silent: true });
+      if (next.dualVersionLastSecondaryId) dualVersionLastSecondaryId = next.dualVersionLastSecondaryId;
       if (Object.prototype.hasOwnProperty.call(next, 'dualVersionSecondaryId')) setDualVersionSecondaryId(next.dualVersionSecondaryId || null, { silent: true });
       if (next.dualLayout) setDualLayout(next.dualLayout, { silent: true });
       setLtFontInputValue(getEffectiveLtFont());

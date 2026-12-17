@@ -27,14 +27,10 @@
         const annotateColorHex = document.getElementById('annotate-color-hex');
         const annotatePickerFill = document.getElementById('annotate-picker-fill');
         let annotatePickerColor = '';
-        const dualVersionPanelEl = document.getElementById('dual-version-panel');
 
         // Keep popups at document root so toolbar/container layout can't clip them.
         if (annotateToolbar && annotateToolbar.parentElement !== document.body) {
           document.body.appendChild(annotateToolbar);
-        }
-        if (dualVersionPanelEl && dualVersionPanelEl.parentElement !== document.body) {
-          document.body.appendChild(dualVersionPanelEl);
         }
         if (annotateColorPicker && annotateColorInput && annotateColorInput.parentElement !== annotateColorPicker) {
           annotateColorPicker.appendChild(annotateColorInput);
@@ -256,20 +252,6 @@ function markCssFor(kind, color) {
           const top = Math.min(window.innerHeight - 40, anchor.bottom + 8);
           annotateToolbar.style.left = `${Math.round(left)}px`;
           annotateToolbar.style.top = `${Math.round(top)}px`;
-        }
-
-        function positionDualVersionPanel() {
-          const panel = document.getElementById('dual-version-panel');
-          const button = document.getElementById('btn-bible-tool');
-          if (!panel || !button || !panel.classList.contains('open')) return;
-          const anchor = button.getBoundingClientRect();
-          const panelWidth = panel.offsetWidth || 320;
-          const pad = 8;
-          let left = anchor.right - panelWidth;
-          left = Math.max(pad, Math.min(left, window.innerWidth - panelWidth - pad));
-          const top = Math.min(window.innerHeight - 40, anchor.bottom + 8);
-          panel.style.left = `${Math.round(left)}px`;
-          panel.style.top = `${Math.round(top)}px`;
         }
 
         function getSelectionContainerNode(sel) {
@@ -750,31 +732,9 @@ function markCssFor(kind, color) {
             if (normalized) annotateColorHex.value = normalized;
           });
         }
-        function toggleBibleToolPanel(event) {
-          const panel = document.getElementById('dual-version-panel');
-          if (!panel) return;
-          event.stopPropagation();
-          panel.classList.toggle('open');
-          if (panel.classList.contains('open')) positionDualVersionPanel();
-        }
-        window.addEventListener('click', (event) => {
-          const panel = document.getElementById('dual-version-panel');
-          const button = document.getElementById('btn-bible-tool');
-          if (!panel || !panel.classList.contains('open')) return;
-          if ((button && button.contains(event.target)) || panel.contains(event.target)) return;
-          panel.classList.remove('open');
-        });
-        window.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape') {
-            const panel = document.getElementById('dual-version-panel');
-            panel?.classList.remove('open');
-          }
-        });
         window.addEventListener('resize', () => {
           positionAnnotateToolbar();
-          positionDualVersionPanel();
         });
         window.addEventListener('scroll', () => {
           positionAnnotateToolbar();
-          positionDualVersionPanel();
         }, true);

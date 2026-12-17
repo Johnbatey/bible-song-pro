@@ -892,6 +892,7 @@
     if (ui.dualVersionModeEnabled != null) {
       setDualVersionModeEnabled(!!ui.dualVersionModeEnabled, { silent: true });
     }
+    if (ui.dualVersionLastSecondaryId) dualVersionLastSecondaryId = ui.dualVersionLastSecondaryId;
     if (ui.dualVersionSecondaryId != null) {
       setDualVersionSecondaryId(ui.dualVersionSecondaryId, { silent: true });
     }
@@ -1147,46 +1148,12 @@
       setPresetPopoverOpen(!presetPopoverOpen);
     }
 
-    function measureDualVersionPanelHeight() {
-      const sourcePanel = document.getElementById('dual-version-panel');
-      if (!sourcePanel) return null;
-      const clone = sourcePanel.cloneNode(true);
-      clone.id = '';
-      clone.classList.add('open');
-      clone.style.visibility = 'hidden';
-      clone.style.pointerEvents = 'none';
-      clone.style.left = '-9999px';
-      clone.style.top = '-9999px';
-      clone.style.display = 'flex';
-      const sourceRow = document.getElementById('dual-version-select-row');
-      const cloneRow = clone.querySelector('#dual-version-select-row');
-      if (cloneRow) {
-        cloneRow.id = '';
-        cloneRow.style.display = 'flex';
-      }
-      const cloneToggle = clone.querySelector('#dual-version-mode-toggle');
-      if (cloneToggle) {
-        cloneToggle.id = '';
-        cloneToggle.checked = true;
-      }
-      document.body.appendChild(clone);
-      const measuredHeight = Math.ceil(clone.getBoundingClientRect().height);
-      clone.remove();
-      return measuredHeight || null;
-    }
-
     function syncPresetPopoverHeight() {
       const pop = document.getElementById('preset-popover');
       if (!pop) return;
       pop.style.height = '';
       pop.style.minHeight = '';
       pop.style.maxHeight = '';
-      const matchedHeight = measureDualVersionPanelHeight();
-      if (matchedHeight) {
-        pop.style.height = `${matchedHeight}px`;
-        pop.style.minHeight = `${matchedHeight}px`;
-        pop.style.maxHeight = `${matchedHeight}px`;
-      }
     }
 
     function positionPresetPopover() {

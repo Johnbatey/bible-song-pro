@@ -260,12 +260,7 @@
         }
         if (!isMod && !e.altKey && !e.shiftKey && keyLower === 'd') {
           e.preventDefault();
-          const panel = document.getElementById('dual-version-panel');
-          if (panel) {
-            const willOpen = !panel.classList.contains('open');
-            panel.classList.toggle('open', willOpen);
-            if (willOpen && typeof positionDualVersionPanel === 'function') positionDualVersionPanel();
-          }
+          if (typeof toggleDualBibleMode === 'function') toggleDualBibleMode();
           return;
         }
         if (!isMod && !e.altKey && !e.shiftKey && keyLower === 'i') {

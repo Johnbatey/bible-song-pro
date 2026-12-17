@@ -959,6 +959,7 @@
     function setDualVersionSecondaryId(id, opts = {}) {
       const normalized = (id && bibles && bibles[id]) ? id : null;
       dualVersionSecondaryId = normalized;
+      if (normalized) dualVersionLastSecondaryId = normalized;
       const select = document.getElementById('dual-version-secondary-select');
       if (select) {
         select.value = normalized || '';
@@ -968,10 +969,8 @@
     }
 
     function closeDualVersionMenus() {
-      const primaryMenu = document.getElementById('dual-version-primary-menu');
-      const secondaryMenu = document.getElementById('dual-version-secondary-menu');
-      if (primaryMenu) primaryMenu.classList.remove('open');
-      if (secondaryMenu) secondaryMenu.classList.remove('open');
+      const menu = document.getElementById('dual-version-secondary-menu');
+      if (menu) menu.classList.remove('open');
     }
 
     function toggleDualVersionMenu(kind, event) {
@@ -979,7 +978,8 @@
         event.preventDefault();
         event.stopPropagation();
       }
-      const menu = document.getElementById(kind === 'secondary' ? 'dual-version-secondary-menu' : 'dual-version-primary-menu');
+      if (kind !== 'secondary') return;
+      const menu = document.getElementById('dual-version-secondary-menu');
       if (!menu) return;
       const isOpen = menu.classList.contains('open');
       closeDualVersionMenus();
@@ -995,119 +995,67 @@
     }
 
     function selectDualVersionOption(kind, value) {
-      if (kind === 'secondary') {
-        const select = document.getElementById('dual-version-secondary-select');
-        if (select) select.value = value || '';
-        handleDualSecondarySelectChange();
-      } else {
-        const select = document.getElementById('dual-version-primary-select');
-        if (select) select.value = value || '';
-        handleDualPrimarySelectChange();
-      }
+      if (kind !== 'secondary') return;
+      const select = document.getElementById('dual-version-secondary-select');
+      if (select) select.value = value || '';
+      handleDualSecondarySelectChange();
       closeDualVersionMenus();
     }
 
+    /* The dock gives the second translation its own dropdown beside the first,
+       prefixed with a plus, so the two translations read as one choice rather
+       than a form. The menu is searchable and the translation on air is not an
+       option for it. */
     function renderDualVersionPickers() {
       const versions = Object.keys(bibles || {});
-      const primaryBtn = document.getElementById('dual-version-primary-btn');
-      const secondaryBtn = document.getElementById('dual-version-secondary-btn');
-      const primaryMenu = document.getElementById('dual-version-primary-menu');
-      const secondaryMenu = document.getElementById('dual-version-secondary-menu');
-      const primarySelect = document.getElementById('dual-version-primary-select');
-      const secondarySelect = document.getElementById('dual-version-secondary-select');
-      if (!primaryBtn || !secondaryBtn || !primaryMenu || !secondaryMenu || !primarySelect || !secondarySelect) return;
+      const btn = document.getElementById('dual-version-secondary-btn');
+      const menu = document.getElementById('dual-version-secondary-menu');
+      const select = document.getElementById('dual-version-secondary-select');
+      if (!btn || !menu || !select) return;
 
-      const primaryValue = primarySelect.value || '';
-      const secondaryValue = secondarySelect.value || '';
-      primaryBtn.textContent = primaryValue || 'Select version';
-      secondaryBtn.textContent = secondaryValue || t('ui_select_secondary_version');
-      primaryBtn.disabled = versions.length === 0;
-      secondaryBtn.disabled = versions.length < 2;
+      syncDualSecondaryLabel();
+      btn.disabled = versions.length < 2;
 
-      primaryMenu.innerHTML = '';
-      const primarySearchWrap = document.createElement('div');
-      primarySearchWrap.className = 'dual-version-picker-search';
-      const primarySearchInput = document.createElement('input');
-      primarySearchInput.type = 'text';
-      primarySearchInput.placeholder = t('ui_search_generic');
-      primarySearchInput.autocomplete = 'off';
-      primarySearchInput.setAttribute('aria-label', t('ui_search_generic'));
-      primarySearchWrap.appendChild(primarySearchInput);
-      primaryMenu.appendChild(primarySearchWrap);
-      const primaryRows = [];
+      menu.innerHTML = '';
+      const searchWrap = document.createElement('div');
+      searchWrap.className = 'dual-version-picker-search';
+      const search = document.createElement('input');
+      search.type = 'text';
+      search.placeholder = t('ui_search_generic');
+      search.autocomplete = 'off';
+      search.setAttribute('aria-label', t('ui_search_generic'));
+      searchWrap.appendChild(search);
+      menu.appendChild(searchWrap);
+
+      const rows = [];
       versions.forEach((ver) => {
+        const disabled = ver === activeBibleVersion;
         const wrapper = document.createElement('div');
-        wrapper.className = `footer-bv-item ${primaryValue === ver ? 'active' : ''}`;
+        wrapper.className = `footer-bv-item ${select.value === ver ? 'active' : ''}${disabled ? ' disabled' : ''}`;
         wrapper.dataset.searchLabel = normalizeSearchText(ver);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'footer-bv-btn';
-        btn.innerHTML = `
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'footer-bv-btn';
+        row.innerHTML = `
           <svg class="footer-bv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
           </svg>
-          <span>${esc(ver)}</span>
+          <span>+ ${esc(ver)}</span>
         `;
-        btn.onclick = () => selectDualVersionOption('primary', ver);
-        wrapper.appendChild(btn);
-        primaryRows.push(wrapper);
-        primaryMenu.appendChild(wrapper);
+        row.disabled = disabled;
+        row.onclick = () => selectDualVersionOption('secondary', ver);
+        wrapper.appendChild(row);
+        rows.push(wrapper);
+        menu.appendChild(wrapper);
       });
-      primarySearchInput.addEventListener('input', () => {
-        const q = normalizeSearchText(primarySearchInput.value || '').trim();
-        primaryRows.forEach(row => {
+      search.addEventListener('input', () => {
+        const query = normalizeSearchText(search.value || '').trim();
+        rows.forEach((row) => {
           const label = row.dataset.searchLabel || '';
-          row.style.display = !q || label.includes(q) ? '' : 'none';
+          row.style.display = !query || label.includes(query) ? '' : 'none';
         });
       });
-
-      secondaryMenu.innerHTML = '';
-      const secondarySearchWrap = document.createElement('div');
-      secondarySearchWrap.className = 'dual-version-picker-search';
-      const secondarySearchInput = document.createElement('input');
-      secondarySearchInput.type = 'text';
-      secondarySearchInput.placeholder = t('ui_search_generic');
-      secondarySearchInput.autocomplete = 'off';
-      secondarySearchInput.setAttribute('aria-label', t('ui_search_generic'));
-      secondarySearchWrap.appendChild(secondarySearchInput);
-      secondaryMenu.appendChild(secondarySearchWrap);
-      const secondaryRows = [];
-      versions.forEach((ver) => {
-        const disabled = (ver === activeBibleVersion);
-        const wrapper = document.createElement('div');
-        wrapper.className = `footer-bv-item ${secondaryValue === ver ? 'active' : ''}${disabled ? ' disabled' : ''}`;
-        wrapper.dataset.searchLabel = normalizeSearchText(ver);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'footer-bv-btn';
-        btn.innerHTML = `
-          <svg class="footer-bv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
-          <span>${esc(ver)}</span>
-        `;
-        btn.disabled = disabled;
-        btn.onclick = () => selectDualVersionOption('secondary', ver);
-        wrapper.appendChild(btn);
-        secondaryRows.push(wrapper);
-        secondaryMenu.appendChild(wrapper);
-      });
-      secondarySearchInput.addEventListener('input', () => {
-        const q = normalizeSearchText(secondarySearchInput.value || '').trim();
-        secondaryRows.forEach(row => {
-          const label = row.dataset.searchLabel || '';
-          row.style.display = !q || label.includes(q) ? '' : 'none';
-        });
-      });
-    }
-
-    function shouldApplyDualFontOverride() {
-      return dualVersionModeEnabled &&
-        !!dualVersionSecondaryId &&
-        activeRatio === 'full' &&
-        sidebarTab === 'bible';
     }
 
     function captureFullFontSize() {
@@ -1221,25 +1169,8 @@
     }
 
     function updateDualVersionSelects() {
-      const primarySelect = document.getElementById('dual-version-primary-select');
       const secondarySelect = document.getElementById('dual-version-secondary-select');
       const versions = Object.keys(bibles || []);
-      if (primarySelect) {
-        primarySelect.innerHTML = '';
-        versions.forEach(ver => {
-          const opt = document.createElement('option');
-          opt.value = ver;
-          opt.textContent = ver;
-          primarySelect.appendChild(opt);
-        });
-        if (versions.length) {
-          primarySelect.value = activeBibleVersion && versions.includes(activeBibleVersion)
-            ? activeBibleVersion
-            : versions[0];
-        } else {
-          primarySelect.value = '';
-        }
-      }
       if (secondarySelect) {
         secondarySelect.innerHTML = '';
         const placeholder = document.createElement('option');
@@ -1253,9 +1184,7 @@
           opt.value = ver;
           opt.textContent = ver;
           if (ver === activeBibleVersion) opt.disabled = true;
-          if (ver === dualVersionSecondaryId) {
-            opt.selected = true;
-          }
+          if (ver === dualVersionSecondaryId) opt.selected = true;
           secondarySelect.appendChild(opt);
         });
         if (dualVersionSecondaryId && !versions.includes(dualVersionSecondaryId)) {
@@ -1268,81 +1197,85 @@
       renderDualVersionPickers();
     }
 
+    /* The dock's toggle is an icon, not a checkbox: single and dual are two
+       states of the same button, and the second translation's own picker sits
+       beside it. Nothing here clears the picker's choice on the way out, so
+       turning dual off and on again lands back on the translation that was
+       chosen, not on a default. */
     function setDualVersionModeEnabled(enabled, opts = {}) {
-      const toggle = document.getElementById('dual-version-mode-toggle');
-      const row = document.getElementById('dual-version-select-row');
-      const hasMultipleVersions = Object.keys(bibles || []).length > 1;
-      const prevState = dualVersionModeEnabled;
+      const hasMultipleVersions = Object.keys(bibles || {}).length > 1;
       dualVersionModeEnabled = !!enabled && hasMultipleVersions;
-      if (toggle) {
-        toggle.checked = dualVersionModeEnabled;
-        toggle.disabled = !hasMultipleVersions;
-      }
-      if (row) {
-        row.style.display = dualVersionModeEnabled ? 'flex' : 'none';
-      }
-      if (!dualVersionModeEnabled && prevState) {
-        restoreLongVerseFullFontOverride(true);
-        setDualVersionSecondaryId(null, { silent: true });
-      }
-      if (!dualVersionModeEnabled) {
-        setDualVersionSecondaryId(null, { silent: true });
+      if (dualVersionModeEnabled && !dualVersionSecondaryId) {
+        setDualVersionSecondaryId(pickDualSecondaryVersion(), { silent: true });
       }
       syncBibleToolIcon();
       if (!opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
     }
 
+    function pickDualSecondaryVersion() {
+      const versions = Object.keys(bibles || {});
+      if (!versions.length) return null;
+      const remembered = dualVersionSecondaryId || dualVersionLastSecondaryId;
+      if (remembered && versions.includes(remembered) && remembered !== activeBibleVersion) return remembered;
+      const preferred = versions.find((ver) => ver !== activeBibleVersion);
+      return preferred || versions[0];
+    }
+
     function updateDualVersionAvailability() {
-      const hasMultipleVersions = Object.keys(bibles || []).length > 1;
-      const toggle = document.getElementById('dual-version-mode-toggle');
-      if (toggle) {
-        toggle.disabled = !hasMultipleVersions;
-      }
+      const hasMultipleVersions = Object.keys(bibles || {}).length > 1;
       if (!hasMultipleVersions && dualVersionModeEnabled) {
         setDualVersionModeEnabled(false, { silent: true });
       }
-      const panel = document.getElementById('dual-version-panel');
-      if (!hasMultipleVersions && panel) {
-        panel.classList.remove('open');
-        closeDualVersionMenus();
-      }
+      closeDualVersionMenus();
+      syncBibleToolIcon();
     }
 
-    function handleDualVersionModeToggle() {
-      const toggle = document.getElementById('dual-version-mode-toggle');
-      if (!toggle) return;
-      setDualVersionModeEnabled(toggle.checked);
+    function toggleDualBibleMode() {
+      setDualVersionModeEnabled(!dualVersionModeEnabled);
     }
 
-    /* The button shows what the button does: an open Bible while one version
-       is on air, the paired covers once the second translation is beside it. */
+    function toggleDualBibleLayout() {
+      setDualLayout(dualLayout === 'vertical' ? 'horizontal' : 'vertical');
+    }
+
+    /* The button advertises the state it switches to: the paired covers while
+       one version is on air, the single open Bible while the second is beside
+       it. The same call keeps the two dual-only controls in step — the split
+       button and the second translation's picker appear and disappear with the
+       mode, and the split button draws the split that is on air. */
     function syncBibleToolIcon() {
       const btn = document.getElementById('btn-bible-tool');
-      if (!btn) return;
-      btn.dataset.mode = dualVersionModeEnabled ? 'dual' : 'single';
+      if (btn) {
+        btn.dataset.mode = dualVersionModeEnabled ? 'dual' : 'single';
+        btn.title = dualVersionModeEnabled ? 'Single Bible version' : 'Dual Bible versions';
+      }
+      const layoutBtn = document.getElementById('btn-bible-layout');
+      if (layoutBtn) {
+        layoutBtn.hidden = !dualVersionModeEnabled;
+        layoutBtn.dataset.layout = dualLayout;
+        layoutBtn.title = dualLayout === 'horizontal'
+          ? 'Dual layout: stacked — click for side by side'
+          : 'Dual layout: side by side — click to stack';
+      }
+      const secondaryWrap = document.getElementById('bible-secondary-wrap');
+      if (secondaryWrap) secondaryWrap.hidden = !dualVersionModeEnabled;
+      syncDualSecondaryLabel();
     }
 
-    function syncDualLayoutPills() {
-      const vertical = document.getElementById('dual-layout-vertical');
-      const horizontal = document.getElementById('dual-layout-horizontal');
-      if (vertical) vertical.classList.toggle('active', dualLayout !== 'horizontal');
-      if (horizontal) horizontal.classList.toggle('active', dualLayout === 'horizontal');
+    function syncDualSecondaryLabel() {
+      const btn = document.getElementById('dual-version-secondary-btn');
+      if (!btn) return;
+      const select = document.getElementById('dual-version-secondary-select');
+      const value = (select && select.value) || dualVersionSecondaryId || '';
+      btn.textContent = value ? `+ ${value}` : '+ Second version';
     }
 
     function setDualLayout(next, opts = {}) {
       const value = (next === 'horizontal') ? 'horizontal' : 'vertical';
       const changed = dualLayout !== value;
       dualLayout = value;
-      syncDualLayoutPills();
+      syncBibleToolIcon();
       if (changed && !opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
-    }
-
-    function handleDualPrimarySelectChange() {
-      const select = document.getElementById('dual-version-primary-select');
-      if (!select) return;
-      const version = select.value;
-      if (!version) return;
-      changeActiveBibleVersion(version);
     }
 
     function handleDualSecondarySelectChange() {

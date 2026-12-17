@@ -5508,18 +5508,80 @@
       opacity: 0.75;
     }
 
-    /* The Bible tool button draws its own state: one open Bible while a single
-       version is on air, the paired covers once a second translation joins. */
+    /* The Bible tool button advertises the state it switches to: the paired
+       covers while one version is on air, the single open Bible once the second
+       translation is beside it. */
     #btn-bible-tool .bible-tool-icon-dual {
-      display: none;
+      display: block;
     }
 
-    #btn-bible-tool[data-mode="dual"] .bible-tool-icon-single {
+    #btn-bible-tool .bible-tool-icon-single {
       display: none;
     }
 
     #btn-bible-tool[data-mode="dual"] .bible-tool-icon-dual {
+      display: none;
+    }
+
+    #btn-bible-tool[data-mode="dual"] .bible-tool-icon-single {
       display: block;
+    }
+
+    /* The split button appears with the second translation and draws the split
+       that is on air: two plates side by side, or two plates stacked. */
+    #btn-bible-layout .bible-layout-icon-stacked {
+      display: none;
+    }
+
+    #btn-bible-layout[data-layout="horizontal"] .bible-layout-icon-side {
+      display: none;
+    }
+
+    #btn-bible-layout[data-layout="horizontal"] .bible-layout-icon-stacked {
+      display: block;
+    }
+
+    /* The second translation's picker sits in the toolbar beside the icons, the
+       way the dock's `+ version` dropdown sits beside its primary one. */
+    #bible-secondary-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    #bible-secondary-wrap[hidden] {
+      display: none !important;
+    }
+
+    #btn-bible-layout[hidden] {
+      display: none !important;
+    }
+
+    .bible-secondary-btn {
+      height: 30px;
+      min-height: 30px;
+      padding: 0 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+      background: transparent;
+      color: var(--text-secondary, #8b98ae);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      gap: 6px;
+      justify-content: flex-start;
+    }
+
+    .bible-secondary-btn:hover {
+      color: var(--text, #e7ebf3);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    #dual-version-secondary-menu {
+      left: auto;
+      right: 0;
+      min-width: 210px;
+      max-height: 300px;
     }
 
     .sidebar-qa-select-wrap .sidebar-qa-select {
@@ -5544,37 +5606,6 @@
       letter-spacing: 0.04em;
       box-shadow: 0 4px 10px rgba(0,0,0,0.22);
       pointer-events: none;
-    }
-
-    /* Dual layout choice: a pair of pills, in the panel's own colours. */
-    .dual-layout-pill-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .dual-layout-pill {
-      height: 22px;
-      padding: 0 9px;
-      border-radius: 4px;
-      border: 1px solid var(--border, rgba(255,255,255,0.12));
-      background: transparent;
-      color: var(--text-secondary, #8b98ae);
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      cursor: pointer;
-      transition: color 0.15s ease, background 0.15s ease;
-    }
-
-    .dual-layout-pill:hover {
-      color: var(--text, #e7ebf3);
-    }
-
-    .dual-layout-pill.active {
-      background: var(--tab-active-color, var(--accent, #0A84FF));
-      border-color: transparent;
-      color: #fff;
     }
 
     body.sidebar-layout-docked-active #left-workspace {

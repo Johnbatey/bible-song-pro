@@ -329,7 +329,6 @@
     .dual-compare { display: flex; align-items: stretch; justify-content: center; gap: 48px; width: 100%; }
     .dual-compare.dual-compare-horizontal { flex-direction: column; gap: 20px; }
     .dual-compare-pane { flex: 1 1 0; min-width: 0; }
-    .dual-compare .dual-compare-pane .jo-body { width: auto; }
     .dual-compare-divider { width: 1px; background: rgba(255,255,255,0.2); }
     .dual-compare.dual-compare-horizontal .dual-compare-divider { width: 100%; height: 1px; }
     .dual-compare.dual-compare-lt { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }

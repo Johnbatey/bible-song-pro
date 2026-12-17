@@ -328,7 +328,7 @@
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" style="display:block"><g fill="currentColor" transform="rotate(-40 12 12) translate(12 12) scale(1.07) translate(-12 -12)"><path d="M10.5 0.9h3a2 2 0 0 1 2 2v7.9H8.5V2.9a2 2 0 0 1 2-2Z"/><path d="M8.2 11.8h8.1l-1.6 4.9-7.1 1.05a1.25 1.25 0 0 1-1.4-1.55Z"/><path d="M6.6 19.6l3.7-.75.9 1.7a1.15 1.15 0 0 1-.95 1.7H6.4a1.15 1.15 0 0 1-.95-1.7Z"/></g></svg>
           </button>
           <div class="bible-tool-wrap">
-          <button class="btn toolbar-icon-btn" id="btn-bible-tool" title="Bible version display" data-i18n-title="ui_dual_bible_versions" data-mode="single" onclick="toggleBibleToolPanel(event)">
+          <button class="btn toolbar-icon-btn" id="btn-bible-tool" title="Bible versions" data-i18n-title="ui_dual_bible_versions" data-mode="single" onclick="toggleDualBibleMode()">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true">
                 <g class="bible-tool-icon-single">
                   <path d="M12 6.4C9.8 4.8 7 4.2 3.6 4.4v12.6c3.4-.2 6.2.4 8.4 2"/>
@@ -344,36 +344,22 @@
                 </g>
               </svg>
             </button>
-            <div id="dual-version-panel" class="bible-tool-panel">
-              <label class="mini-toggle">
-                <input type="checkbox" id="dual-version-mode-toggle" onchange="handleDualVersionModeToggle()">
-                <span data-i18n="ui_dual_bible_versions">Dual Bible Versions</span>
-              </label>
-              <div id="dual-version-layout-row" style="display:flex;align-items:center;gap:6px;margin-top:10px;">
-                <span class="settings-label" style="margin-right:2px">Layout</span>
-                <div class="dual-layout-pill-group">
-                  <button type="button" id="dual-layout-vertical" class="dual-layout-pill active" onclick="setDualLayout('vertical')">Vertical</button>
-                  <button type="button" id="dual-layout-horizontal" class="dual-layout-pill" onclick="setDualLayout('horizontal')">Horizontal</button>
-                </div>
-              </div>
-              <div id="dual-version-select-row" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;">
-                <div class="settings-field" style="flex:1;min-width:180px">
-                  <label class="settings-label" data-i18n="ui_primary_version">Primary Version</label>
-                  <div class="dual-version-select-wrap">
-                    <button type="button" id="dual-version-primary-btn" class="settings-select dual-version-picker-btn" onclick="toggleDualVersionMenu('primary', event)"></button>
-                    <div id="dual-version-primary-menu" class="dual-version-picker-menu"></div>
-                    <select id="dual-version-primary-select" class="settings-select dual-version-native-select" onchange="handleDualPrimarySelectChange()"></select>
-                  </div>
-                </div>
-                <div class="settings-field" style="flex:1;min-width:180px">
-                  <label class="settings-label" data-i18n="ui_secondary_version">Secondary Version</label>
-                  <div class="dual-version-select-wrap">
-                    <button type="button" id="dual-version-secondary-btn" class="settings-select dual-version-picker-btn" onclick="toggleDualVersionMenu('secondary', event)"></button>
-                    <div id="dual-version-secondary-menu" class="dual-version-picker-menu"></div>
-                    <select id="dual-version-secondary-select" class="settings-select dual-version-native-select" onchange="handleDualSecondarySelectChange()"></select>
-                  </div>
-                </div>
-              </div>
+          <button class="btn toolbar-icon-btn" id="btn-bible-layout" title="Dual layout" data-layout="vertical" onclick="toggleDualBibleLayout()" hidden>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true">
+                <g class="bible-layout-icon-side">
+                  <rect x="4.6" y="3.6" width="6.6" height="16.8" rx="1.5"/>
+                  <rect x="12.8" y="3.6" width="6.6" height="16.8" rx="1.5"/>
+                </g>
+                <g class="bible-layout-icon-stacked">
+                  <rect x="3.6" y="4.6" width="16.8" height="6.6" rx="1.5"/>
+                  <rect x="3.6" y="12.8" width="16.8" height="6.6" rx="1.5"/>
+                </g>
+              </svg>
+            </button>
+            <div class="bible-secondary-wrap" id="bible-secondary-wrap" hidden>
+              <button type="button" id="dual-version-secondary-btn" class="settings-select dual-version-picker-btn bible-secondary-btn" title="Second translation" onclick="toggleDualVersionMenu('secondary', event)"></button>
+              <div id="dual-version-secondary-menu" class="dual-version-picker-menu"></div>
+              <select id="dual-version-secondary-select" class="settings-select dual-version-native-select" onchange="handleDualSecondarySelectChange()"></select>
             </div>
           </div>
           <div id="annotate-toolbar">

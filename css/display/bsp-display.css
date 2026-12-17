@@ -383,12 +383,6 @@
       min-width: 0;
     }
 
-    /* A pane's verse is written with its own side margins, so it must not also
-       take the surface's full width: 100% plus a 20px margin on both sides is a
-       label that paints 20px past the pane on every frame. */
-    .dual-compare .dual-compare-pane .jo-body {
-      width: auto;
-    }
 
     .dual-compare-divider {
       width: 1px;
@@ -554,7 +548,6 @@
     
     .lt-bible.mode-custom .jo-body {
       padding-left: 0 !important;
-      width: 100%;
     }
 
     /* Song LT Mode */
@@ -574,7 +567,6 @@
     
     .lt-song.mode-lt .jo-body {
       text-align: center;
-      width: 100%;
     }
 
     /* Full Screen Mode */
@@ -593,7 +585,6 @@
     
     .mode-full .jo-body {
       text-align: center;
-      width: 100%;
     }
     
     .mode-full .jo-ref-line {
