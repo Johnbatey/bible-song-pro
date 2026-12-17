@@ -99,6 +99,35 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
 .media-tools-row { display: flex; gap: 8px; }
 #media-tools-popover .media-tools-row .media-tools-action { flex: 1 1 0; margin: 0; }
 
+/* The tool window's dropdowns carry their own chevron and ink in every theme:
+   the shared light rule paints the field with a background shorthand, which
+   strips the caret the base sheet draws as background gradients. */
+#media-tools-popover .settings-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 7px 30px 7px 10px;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  border-radius: var(--bsp-r-field, 6px);
+  background-color: var(--bsp-control, rgba(255, 255, 255, .06)) !important;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--bsp-muted, var(--text-secondary)) 50%),
+    linear-gradient(135deg, var(--bsp-muted, var(--text-secondary)) 50%, transparent 50%) !important;
+  background-position: calc(100% - 17px) calc(50% + 1px), calc(100% - 12px) calc(50% + 1px) !important;
+  background-size: 5px 5px, 5px 5px !important;
+  background-repeat: no-repeat !important;
+  color: var(--bsp-text, var(--text)) !important;
+  cursor: pointer;
+}
+
+#media-tools-popover .settings-select:hover {
+  border-color: var(--bsp-accent, var(--accent)) !important;
+}
+
+#media-tools-popover .settings-select option {
+  background: var(--bg-panel, #161414);
+  color: var(--bsp-text, var(--text));
+}
+
 #media-tools-popover .media-tools-action {
   display: inline-flex;
   align-items: center;
@@ -821,11 +850,63 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   position: absolute;
   inset: 0;
   display: block;
+  overflow: hidden;
   background: linear-gradient(135deg, #1b2029, #232a35);
+}
+
+/* A page the board has not filled yet sweeps its own surface, so an empty card
+   reads as "rendering" instead of as a dead grey box. */
+.media-thumb-pending::after {
+  content: '';
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .14) 50%, transparent 62%);
+  transform: translateX(-60%);
+  animation: media-thumb-fill 1.5s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 
 [data-theme-mode="light"] .media-thumb-pending {
   background: linear-gradient(135deg, #efe9df, #f7f2e9);
+}
+
+/* A spinner sits on the page so even a paused frame reads as "rendering"
+   rather than as a box the board forgot to fill. */
+.media-thumb-pending::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid rgba(255, 255, 255, .18);
+  border-top-color: rgba(255, 255, 255, .68);
+  border-radius: 50%;
+  animation: media-thumb-spin .9s linear infinite;
+  z-index: 1;
+}
+
+[data-theme-mode="light"] .media-thumb-pending::after {
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%);
+}
+
+[data-theme-mode="light"] .media-thumb-pending::before {
+  border-color: rgba(110, 84, 54, .16);
+  border-top-color: rgba(110, 84, 54, .62);
+}
+
+@keyframes media-thumb-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes media-thumb-fill {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(60%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-thumb-pending::after { animation: none; opacity: 0; }
+  .media-thumb-pending::before { animation: none; }
 }
 
 .media-dock-thumb img,
