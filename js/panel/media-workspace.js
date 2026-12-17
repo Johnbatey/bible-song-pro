@@ -457,6 +457,30 @@
     return slide.thumb;
   }
 
+  // A page that has just been drawn replaces the picture in its own card. The
+  // board is not rebuilt for it: a full render() is 38 ms, and forty-eight of
+  // them were a sixth of the fill.
+  function updateTileVisual(index) {
+    const tile = document.querySelector(`.media-nav-tile[data-slide-index="${index}"]`);
+    const slide = slides[index];
+    if (!tile || !slide) return false;
+    const src = slide.thumb || slide.src;
+    const thumb = tile.querySelector('.media-nav-thumb');
+    if (!src || !thumb) return false;
+    let img = thumb.querySelector('img');
+    if (!img) {
+      img = document.createElement('img');
+      img.alt = '';
+      img.src = src;
+      const pending = thumb.querySelector('.media-thumb-pending');
+      if (pending) pending.replaceWith(img);
+      else thumb.insertBefore(img, thumb.firstChild);
+      return true;
+    }
+    if (img.getAttribute('src') !== src) img.src = src;
+    return true;
+  }
+
   function pageIndex(slide) {
     return Math.max(0, Number(String(slide.name).match(/P(\d+)\)$/)?.[1] || 1) - 1);
   }
@@ -478,7 +502,7 @@
         const slide = slides[index];
         if (!slide || slide.thumb) continue;
         await ensureDeckThumb(slide);
-        render();
+        if (!updateTileVisual(index)) render();
       }
       deckRenderRunning = false;
     };
