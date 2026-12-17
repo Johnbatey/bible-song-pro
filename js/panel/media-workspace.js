@@ -376,7 +376,7 @@
     });
   }
 
-  async function rasterizeDeckPage(deckSlide, slideSizeEmu, fontScale, width) {
+  async function rasterizeDeckPage(deckSlide, slideSizeEmu, fontScale, width, opts = {}) {
     const size = deckPageSize(slideSizeEmu, width);
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-20000px;top:0;width:${size.width}px;height:${size.height}px;overflow:hidden;background:#fff;pointer-events:none`;
@@ -392,6 +392,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, size.width, size.height);
       ctx.drawImage(img, 0, 0, size.width, size.height);
+      if (opts.thumbOnly) return { src: canvas.toDataURL('image/png'), width: size.width, height: size.height, photographic: false };
       const photographic = deckPageIsPhotographic(deckSlide);
       const src = photographic ? canvasToDataUrl(canvas, 0.92) : canvas.toDataURL('image/png');
       return { src, width: size.width, height: size.height, photographic };
@@ -428,8 +429,7 @@
     const width = outputPixelWidth();
     if (slide.src && slide.bitmapWidth >= width) return slide.src;
     if (!slide.deckSlide && slide.deck) {
-      const index = Number(String(slide.name).match(/P(\d+)\)$/)?.[1] || 0) - 1;
-      slide.deckSlide = await slide.deck.loadSlide(index);
+      slide.deckSlide = await slide.deck.loadSlide(pageIndex(slide));
       if (!slide.deckSlide) return slide.src;
     }
     const rendered = await rasterizeDeckPage(slide.deckSlide, slide.slideSizeEmu, slide.fontScale, width);
@@ -442,14 +442,33 @@
     return slide.src;
   }
 
-  // Background pass over a deck so the navigator fills in page by page; the
-  // page the operator is looking at always takes priority over this queue.
+  // The board only needs a small picture of each page, so the background pass
+  // draws at thumb width; the full-size page is drawn when one is shown.
+  async function ensureDeckThumb(slide) {
+    if (!isDeckPage(slide) || slide.thumb) return slide && slide.thumb;
+    if (!slide.deckSlide && slide.deck) {
+      slide.deckSlide = await slide.deck.loadSlide(pageIndex(slide));
+      if (!slide.deckSlide) return null;
+    }
+    const size = deckPageSize(slide.slideSizeEmu, 480);
+    const rendered = await rasterizeDeckPage(slide.deckSlide, slide.slideSizeEmu, slide.fontScale, size.width, { thumbOnly: true });
+    if (!rendered) return null;
+    slide.thumb = rendered.src;
+    return slide.thumb;
+  }
+
+  function pageIndex(slide) {
+    return Math.max(0, Number(String(slide.name).match(/P(\d+)\)$/)?.[1] || 1) - 1);
+  }
+
+  // Background pass over a deck so the board fills in page by page; the page
+  // the operator is looking at always takes priority over this queue.
   let deckRenderQueue = [];
   let deckRenderRunning = false;
 
   function queueDeckRenders(groupName) {
     slides.forEach((slide, index) => {
-      if (isDeckPage(slide) && slide.project === groupName && !slide.src) deckRenderQueue.push(index);
+      if (isDeckPage(slide) && slide.project === groupName && !slide.thumb) deckRenderQueue.push(index);
     });
     if (deckRenderRunning) return;
     deckRenderRunning = true;
@@ -457,8 +476,8 @@
       while (deckRenderQueue.length) {
         const index = deckRenderQueue.shift();
         const slide = slides[index];
-        if (!slide || slide.src) continue;
-        await ensureDeckBitmap(slide);
+        if (!slide || slide.thumb) continue;
+        await ensureDeckThumb(slide);
         render();
       }
       deckRenderRunning = false;
@@ -651,6 +670,15 @@
 
   // Page changes must not rebuild the dock and the navigator: the tiles carry
   // data URLs now, so a full render costs more than the raster it follows.
+  function updatePagePosition() {
+    const el = $('media-page-pos');
+    if (!el) return;
+    const group = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
+    const items = group ? slides.filter((slide) => projectOf(slide) === group) : [];
+    const at = currentIndex >= 0 ? items.findIndex((slide) => slide === slides[currentIndex]) : -1;
+    el.textContent = at >= 0 ? `page ${at + 1} / ${items.length}` : '';
+  }
+
   function refreshSelection() {
     const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
     const dock = $('media-dock-strip');
@@ -665,21 +693,58 @@
         tile.classList.toggle('active', Number(tile.dataset.slideIndex) === currentIndex);
       });
     }
+    const chipBar = $('media-deck-chips');
+    if (chipBar) {
+      chipBar.querySelectorAll('.media-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.title === activeName);
+      });
+    }
+    updatePagePosition();
   }
 
   function render() {
     const query = String($('media-search-in')?.value || '').toLowerCase();
-    const zoom = clamp(Number($('media-zoom')?.value) || 95, 30, 100);
     const groups = projects();
     const matches = (slide) => !query || String(slide.name || '').toLowerCase().includes(query);
     const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : (groups[0] ? groups[0].name : null);
     const activeGroup = groups.find((group) => group.name === activeName) || null;
+    const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
 
+    // Decks as chips across the top: the fastest way to say which deck the
+    // stage is on, with + Add at the end of the row.
+    const chipBar = $('media-deck-chips');
+    if (chipBar) {
+      chipBar.innerHTML = '';
+      shown.forEach((group) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `media-chip${group === activeGroup ? ' active' : ''}`;
+        chip.title = group.name;
+        chip.textContent = group.name;
+        const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
+        chip.onclick = () => setPreview(first);
+        chipBar.appendChild(chip);
+      });
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'media-chip media-chip-add';
+      add.title = 'Add media';
+      add.textContent = '+ Add';
+      add.onclick = () => window.bspMedia.openFilePicker();
+      chipBar.appendChild(add);
+    }
+
+    const pageCount = $('media-page-count');
+    if (pageCount) {
+      const total = activeGroup ? activeGroup.items.length : 0;
+      pageCount.textContent = total ? `${total} ${total === 1 ? 'page' : 'pages'}` : '';
+    }
+
+    // The rail: one stacked card per deck with its first page, narrow enough
+    // that it never argues with the board.
     const dock = $('media-dock-strip');
     if (dock) {
-      dock.style.setProperty('--media-dock-width', `${Math.round(112 + zoom * 0.92)}px`);
       dock.innerHTML = '';
-      const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
       shown.forEach((group) => {
         const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
         const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
@@ -712,15 +777,13 @@
       }
     }
 
+    // The board: every page of the selected deck, the current one ringed.
     const strip = $('media-nav-strip');
     if (strip) {
-      strip.style.setProperty('--media-nav-width', `${Math.round(112 + zoom)}px`);
       strip.innerHTML = '';
       const items = activeGroup ? activeGroup.items.filter((it) => matches(it.slide)) : [];
-      const title = $('media-nav-title');
-      const count = $('media-nav-count');
-      if (title) title.textContent = activeGroup ? activeGroup.name : 'Slides';
-      if (count) count.textContent = items.length ? `${items.length} ${items.length === 1 ? 'slide' : 'slides'}` : '';
+      const board = $('media-board');
+      if (board) board.dataset.empty = items.length ? '' : '1';
       items.forEach(({ slide, index }) => {
         const tile = document.createElement('button');
         tile.type = 'button';
@@ -739,6 +802,7 @@
       }
     }
 
+    updatePagePosition();
     updateTransportUi();
   }
 

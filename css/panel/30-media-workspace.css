@@ -338,6 +338,31 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   z-index: 6;
 }
 
+/* Docked stage: the picture takes the column's width at 16:9 and the
+   transport sits under it, so nothing covers the frame. */
+.media-stage-col .media-preview-stage { display: block; min-height: 0; min-width: 0; }
+.media-stage-col #media-preview-frame {
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+@media (max-width: 760px) {
+  .media-stage-col #media-preview-frame { max-height: none; }
+}
+
+/* Docked stage: the transport sits under the preview, not over it, so the
+   picture is never covered by its own controls. */
+.media-stage-col .media-output-controls {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  margin-top: 8px;
+  z-index: auto;
+}
+
 .media-scrub {
   height: 4px;
   background: rgba(255,255,255,.16);
@@ -397,23 +422,152 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   color: var(--danger, #ff453a);
 }
 
-/* ── Media page: project dock on top, slide navigator underneath ────────
-   PewBeam's slide page turned a quarter turn: the files that own the slides
-   sit in a strip along the top, the selected file's slides in a strip along
-   the bottom, and the preview keeps the middle. */
-#media-workspace > .media-dock,
-#media-workspace > .media-navigator {
+/* ── Media page: stage first, browsing second ───────────────────────────
+   A row of deck chips on top, the decks stacked in a narrow rail, every page
+   of the selected deck on the board, and the preview docked beside it. */
+.media-chip-row {
   flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.media-chip-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.media-chip {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--duration-fast, .15s) var(--ease-out, ease), color var(--duration-fast, .15s) var(--ease-out, ease);
+}
+
+.media-chip.active {
+  border-color: var(--bsp-accent);
+  color: var(--bsp-accent);
+  box-shadow: inset 0 0 0 1px var(--bsp-accent);
+}
+
+.media-chip:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
+
+.media-chip-add { color: var(--text); }
+
+.media-chip-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.media-chip-tools .media-input {
+  flex: 0 0 180px;
+  width: 180px;
+  min-width: 90px;
+}
+
+.media-page-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.media-board-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(300px, 40%);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
   padding: 10px 12px;
   min-width: 0;
   background: var(--bg-panel);
 }
 
-#media-workspace > .media-dock { border-bottom: 1px solid var(--border); }
-#media-workspace > .media-navigator { border-top: 1px solid var(--border); }
+/* The rail never takes width from the board: it is a column of cards, and
+   under about 1000px it steps out of the way entirely. */
+.media-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+.media-rail .media-dock-card { width: 100%; }
+
+.media-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.media-board[data-empty="1"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-stage-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.media-page-pos {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+@media (max-width: 1000px) {
+  .media-board-row {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 45%);
+  }
+  .media-rail { display: none; }
+}
+
+/* Narrow: the preview takes the top row at full width and the board sits
+   under it, so neither has to fight the other for a column. */
+@media (max-width: 900px) {
+  .media-board-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+  .media-stage-col { grid-row: 1; grid-column: 1; }
+  .media-board { grid-row: 2; grid-column: 1; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+}
 
 .media-dock-head,
 .media-nav-head {
@@ -439,20 +593,6 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   color: var(--text-tertiary);
   white-space: nowrap;
 }
-
-.media-dock-head .media-search-tools {
-  flex: 0 1 auto;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  min-width: 0;
-  max-width: 420px;
-  margin-left: auto;
-}
-
-.media-dock-head .media-input { flex: 1 1 180px; min-width: 90px; }
-.media-dock-head .media-slider { flex: 0 0 120px; width: 120px; }
 
 .media-dock-strip,
 .media-nav-strip {
@@ -483,8 +623,8 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   overflow: hidden;
 }
 
-.media-dock-card { width: var(--media-dock-width, 176px); }
-.media-nav-tile { width: var(--media-nav-width, 200px); }
+.media-dock-card { width: 100%; }
+.media-nav-tile { width: 100%; min-width: 0; }
 
 .media-dock-card { position: relative; }
 
@@ -513,7 +653,10 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 .media-nav-tile:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
 
 .media-dock-card.active,
-.media-nav-tile.active { border-color: var(--accent-light); }
+.media-nav-tile.active {
+  border-color: var(--bsp-accent);
+  box-shadow: inset 0 0 0 1px var(--bsp-accent);
+}
 
 .media-dock-foot {
   display: flex;
@@ -563,6 +706,10 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   inset: 0;
   display: block;
   background: linear-gradient(135deg, #1b2029, #232a35);
+}
+
+[data-theme-mode="light"] .media-thumb-pending {
+  background: linear-gradient(135deg, #efe9df, #f7f2e9);
 }
 
 .media-dock-thumb img,

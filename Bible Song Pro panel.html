@@ -526,55 +526,51 @@
         </div>
         <div id="media-workspace">
           <div id="media-context-menu" class="media-context-menu" role="menu" aria-hidden="true"></div>
-          <div class="media-dock">
-            <div class="media-dock-head">
-              <span class="media-dock-title">Media</span>
-              <button type="button" class="media-dock-add" onclick="bspMedia.openFilePicker()" title="Add media">+ Add</button>
-              <div class="media-search-tools">
-                <input type="text" id="media-search-in" class="media-input" placeholder="Search media..." oninput="bspMedia.render()" autocomplete="off">
-                <input type="range" id="media-zoom" class="media-slider" min="30" max="100" value="95" oninput="bspMedia.render()" title="Thumbnail size">
-              </div>
-            </div>
-            <div class="media-dock-strip" id="media-dock-strip"></div>
-          </div>
-          <div class="media-preview-stage">
-            <div id="media-preview-frame">
-              <div class="media-preview-placeholder">Add media to begin.</div>
-            </div>
-            <div class="media-preview-tools">
-              <button class="media-icon-btn" id="media-preview-mute" type="button" onclick="bspMedia.togglePreviewMute()" title="Preview mute" aria-label="Preview mute">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19 6a9 9 0 0 1 0 12"/></svg>
-              </button>
-            </div>
-            <div id="media-pan-overlay" class="media-pan-overlay">
-              <div class="media-pan-hint">Fill mode: drag to reframe, scroll to move up/down.</div>
-            </div>
-            <div class="media-output-controls">
-              <div class="media-scrub" onclick="bspMedia.startScrub(event)"><div id="media-scrub-progress"></div></div>
-              <div class="media-mini-controls" id="media-mini-controls-main">
-                <div class="media-tool-group" style="justify-content:center;width:100%">
-                  <button class="media-icon-btn" type="button" onclick="bspMedia.vAction('seek',0)" title="Restart" aria-label="Restart">⏮</button>
-                  <button class="media-icon-btn" type="button" onclick="bspMedia.vAction('toggle')" title="Play/Pause" aria-label="Play/Pause">▶</button>
-                  <input id="media-vol-ui" class="media-slider" style="width:90px" type="range" min="0" max="1" step="0.1" value="0.8" oninput="bspMedia.vAction('volume', this.value)" title="Output volume">
-                  <button class="media-icon-btn" type="button" data-media-loop onclick="bspMedia.vAction('loop')" title="Loop" aria-label="Loop">↻</button>
-                </div>
-              </div>
-              <div class="media-nav-row">
-                <button class="btn media-clear-btn" type="button" onclick="bspMedia.clearOutput()" title="Clear output"><span data-i18n="common_clear">Clear</span></button>
-                <button class="btn btn-live media-live-btn" type="button" onclick="bspMedia.project()"><span data-i18n="common_project_live">Project Live</span></button>
-                <div class="media-nav-arrows">
-                  <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(-1, true)" title="Previous" aria-label="Previous">←</button>
-                  <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(1, true)" title="Next" aria-label="Next">→</button>
-                </div>
-              </div>
+          <div class="media-chip-row">
+            <div class="media-chip-bar" id="media-deck-chips"></div>
+            <div class="media-chip-tools">
+              <input type="text" id="media-search-in" class="media-input" placeholder="Search media..." oninput="bspMedia.render()" autocomplete="off">
+              <span class="media-page-count" id="media-page-count"></span>
             </div>
           </div>
-          <div class="media-navigator">
-            <div class="media-nav-head">
-              <span class="media-nav-title" id="media-nav-title">Slides</span>
-              <span class="media-nav-count" id="media-nav-count"></span>
+          <div class="media-board-row">
+            <div class="media-rail" id="media-dock-strip"></div>
+            <div class="media-board" id="media-nav-strip"></div>
+            <div class="media-stage-col">
+              <div class="media-preview-stage">
+                <div id="media-preview-frame">
+                  <div class="media-preview-placeholder">Add media to begin.</div>
+                </div>
+                <div class="media-preview-tools">
+                  <button class="media-icon-btn" id="media-preview-mute" type="button" onclick="bspMedia.togglePreviewMute()" title="Preview mute" aria-label="Preview mute">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19 6a9 9 0 0 1 0 12"/></svg>
+                  </button>
+                </div>
+                <div id="media-pan-overlay" class="media-pan-overlay">
+                  <div class="media-pan-hint">Fill mode: drag to reframe, scroll to move up/down.</div>
+                </div>
+                <div class="media-output-controls">
+                  <div class="media-scrub" onclick="bspMedia.startScrub(event)"><div id="media-scrub-progress"></div></div>
+                  <div class="media-mini-controls" id="media-mini-controls-main">
+                    <div class="media-tool-group" style="justify-content:center;width:100%">
+                      <button class="media-icon-btn" type="button" onclick="bspMedia.vAction('seek',0)" title="Restart" aria-label="Restart">⏮</button>
+                      <button class="media-icon-btn" type="button" onclick="bspMedia.vAction('toggle')" title="Play/Pause" aria-label="Play/Pause">▶</button>
+                      <input id="media-vol-ui" class="media-slider" style="width:90px" type="range" min="0" max="1" step="0.1" value="0.8" oninput="bspMedia.vAction('volume', this.value)" title="Output volume">
+                      <button class="media-icon-btn" type="button" data-media-loop onclick="bspMedia.vAction('loop')" title="Loop" aria-label="Loop">↻</button>
+                    </div>
+                  </div>
+                  <div class="media-nav-row">
+                    <button class="btn media-clear-btn" type="button" onclick="bspMedia.clearOutput()" title="Clear output"><span data-i18n="common_clear">Clear</span></button>
+                    <button class="btn btn-live media-live-btn" type="button" onclick="bspMedia.project()"><span data-i18n="common_project_live">Project Live</span></button>
+                    <div class="media-nav-arrows">
+                      <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(-1, true)" title="Previous" aria-label="Previous">←</button>
+                      <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(1, true)" title="Next" aria-label="Next">→</button>
+                    </div>
+                    <span class="media-page-pos" id="media-page-pos"></span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="media-nav-strip" id="media-nav-strip"></div>
           </div>
         </div>
       </div>
