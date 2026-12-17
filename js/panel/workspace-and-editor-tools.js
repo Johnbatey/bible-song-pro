@@ -970,7 +970,9 @@
 
     function closeDualVersionMenus() {
       const menu = document.getElementById('dual-version-secondary-menu');
-      if (menu) menu.classList.remove('open');
+      if (!menu) return;
+      if (typeof closeToolbarOverlay === 'function') closeToolbarOverlay(menu);
+      else menu.classList.remove('open');
     }
 
     function toggleDualVersionMenu(kind, event) {
@@ -980,11 +982,15 @@
       }
       if (kind !== 'secondary') return;
       const menu = document.getElementById('dual-version-secondary-menu');
-      if (!menu) return;
+      const btn = document.getElementById('dual-version-secondary-btn');
+      if (!menu || !btn) return;
       const isOpen = menu.classList.contains('open');
       closeDualVersionMenus();
       if (!isOpen) {
-        menu.classList.add('open');
+        /* Opened through the toolbar overlay so the column that clips the
+           toolbar cannot cut the menu off or paint the workspace over it. */
+        if (typeof openToolbarOverlay === 'function') openToolbarOverlay(menu, btn);
+        else menu.classList.add('open');
         requestAnimationFrame(() => {
           const input = menu.querySelector('.dual-version-picker-search input');
           if (input) {

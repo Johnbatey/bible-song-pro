@@ -5584,6 +5584,43 @@
       max-height: 300px;
     }
 
+    /* The layer every toolbar menu is opened into: fixed to the viewport so no
+       clipping column can cut a menu off, above the header and the workspace,
+       and transparent to the pointer except where a menu is. */
+    #bsp-toolbar-overlay-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      pointer-events: none;
+    }
+
+    #bsp-toolbar-overlay-layer > * {
+      pointer-events: auto;
+    }
+
+    #bsp-toolbar-overlay-layer .dual-version-picker-menu.open {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #bsp-toolbar-overlay-layer .dual-version-picker-menu {
+      left: auto;
+      right: auto;
+      top: auto;
+      bottom: auto;
+    }
+
+    /* A popup that used to pin itself to a viewport corner takes the layer's
+       coordinates instead, so it sits against its own button. */
+    #bsp-toolbar-overlay-layer .bsp-ai-pop {
+      position: absolute;
+      right: auto;
+      top: auto;
+      max-height: min(70vh, calc(100vh - 32px));
+    }
+
     .sidebar-qa-select-wrap .sidebar-qa-select {
       padding-right: 40px;
     }

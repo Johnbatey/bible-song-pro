@@ -254,6 +254,97 @@ function markCssFor(kind, color) {
           annotateToolbar.style.top = `${Math.round(top)}px`;
         }
 
+        /* A toolbar menu lives inside columns that clip their overflow, so an
+           absolutely positioned menu is cut off by its own column and painted
+           under the workspace — the toolbar's ancestors are all `overflow:
+           hidden`. A menu opened through here is moved into a fixed layer on
+           <body>, outside every clipping ancestor, then sized from its anchor's
+           viewport rect: clamped to the viewport, and flipped above the anchor
+           when the room below it is short. One layer serves every toolbar menu,
+           and the open one is repositioned on scroll and resize. */
+        const TOOLBAR_OVERLAY_LAYER_ID = 'bsp-toolbar-overlay-layer';
+        let openToolbarOverlayState = null;
+
+        function toolbarOverlayLayer() {
+          let layer = document.getElementById(TOOLBAR_OVERLAY_LAYER_ID);
+          if (!layer) {
+            layer = document.createElement('div');
+            layer.id = TOOLBAR_OVERLAY_LAYER_ID;
+            document.body.appendChild(layer);
+          }
+          return layer;
+        }
+
+        function mountToolbarOverlay(menu) {
+          if (!menu) return;
+          if (menu.dataset.toolbarOverlayMounted === '1') return;
+          const placeholder = document.createComment('toolbar-overlay-home');
+          menu.parentNode.insertBefore(placeholder, menu);
+          menu.toolbarOverlayHome = placeholder;
+          menu.dataset.toolbarOverlayMounted = '1';
+          menu.classList.add('toolbar-overlay-menu');
+          toolbarOverlayLayer().appendChild(menu);
+        }
+
+        function unmountToolbarOverlay(menu) {
+          if (!menu || menu.dataset.toolbarOverlayMounted !== '1') return;
+          const home = menu.toolbarOverlayHome;
+          if (home && home.parentNode) home.parentNode.replaceChild(menu, home);
+          menu.toolbarOverlayHome = null;
+          menu.dataset.toolbarOverlayMounted = '0';
+          menu.style.left = '';
+          menu.style.top = '';
+        }
+
+        function placeToolbarOverlay(menu, anchor, opts = {}) {
+          if (!menu || !anchor) return;
+          const gap = opts.gap == null ? 6 : opts.gap;
+          const pad = 8;
+          const rect = anchor.getBoundingClientRect();
+          menu.style.position = 'absolute';
+          menu.style.right = 'auto';
+          menu.style.bottom = 'auto';
+          const width = menu.offsetWidth;
+          const height = menu.offsetHeight;
+          const align = opts.align || 'end';
+          let left = align === 'start' ? rect.left
+            : (align === 'center' ? rect.left + (rect.width / 2) - (width / 2) : rect.right - width);
+          left = Math.max(pad, Math.min(left, window.innerWidth - width - pad));
+          let top = rect.bottom + gap;
+          if (top + height > window.innerHeight - pad) {
+            const above = rect.top - gap - height;
+            top = above >= pad ? above : Math.max(pad, window.innerHeight - height - pad);
+          }
+          menu.style.left = `${Math.round(left)}px`;
+          menu.style.top = `${Math.round(top)}px`;
+        }
+
+        function openToolbarOverlay(menu, anchor, opts = {}) {
+          if (!menu || !anchor) return;
+          mountToolbarOverlay(menu);
+          menu.classList.add('open');
+          /* Measured after the class lands, so the layer has real dimensions. */
+          placeToolbarOverlay(menu, anchor, opts);
+          requestAnimationFrame(() => placeToolbarOverlay(menu, anchor, opts));
+          openToolbarOverlayState = { menu, anchor, opts };
+        }
+
+        function closeToolbarOverlay(menu) {
+          if (!menu) return;
+          menu.classList.remove('open');
+          unmountToolbarOverlay(menu);
+          if (openToolbarOverlayState && openToolbarOverlayState.menu === menu) openToolbarOverlayState = null;
+        }
+
+        function repositionOpenToolbarOverlay() {
+          const state = openToolbarOverlayState;
+          if (!state || !state.menu.classList.contains('open')) return;
+          placeToolbarOverlay(state.menu, state.anchor, state.opts);
+        }
+
+        window.addEventListener('resize', repositionOpenToolbarOverlay);
+        window.addEventListener('scroll', repositionOpenToolbarOverlay, true);
+
         function getSelectionContainerNode(sel) {
           if (!sel || sel.rangeCount === 0) return null;
           return sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement;
