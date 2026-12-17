@@ -88,6 +88,7 @@
       'versionSwitchUpdatesLive',
       'dualVersionModeEnabled',
       'dualVersionSecondaryId',
+      'dualVersionLastSecondaryId',
       'dualLayout'
     ];
     const DEFAULT_SONG_BILINGUAL_SETTINGS = {
@@ -279,6 +280,7 @@
     let dualVersionModeEnabled = false;
     let dualLayout = 'vertical';
     let dualVersionSecondaryId = null;
+    let dualVersionLastSecondaryId = null;
     let longVerseFullFontSnapshot = null;
     let longVerseFullFontActive = false;
     let longVerseFullVerseKey = null;
