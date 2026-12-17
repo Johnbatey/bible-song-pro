@@ -87,7 +87,8 @@
       'showVerseNos',
       'versionSwitchUpdatesLive',
       'dualVersionModeEnabled',
-      'dualVersionSecondaryId'
+      'dualVersionSecondaryId',
+      'dualLayout'
     ];
     const DEFAULT_SONG_BILINGUAL_SETTINGS = {
       bilingualEnabled: false,
@@ -204,7 +205,6 @@
     let currentProgramDisplaySource = 'lyrics';
     let programPreviewZoom = 0.82;
     let singleLineFontSizeSnapshot = null;
-    let preDualFontSize = null;
     let currentSearchPos = null;
     let lastBibleSearchQuery = '';
     let activeBibleVersion = null, pendingImport = null;
@@ -277,11 +277,8 @@
     let referenceTextCapitalized = true;
     let ltRefFontSize = 30;
     let dualVersionModeEnabled = false;
+    let dualLayout = 'vertical';
     let dualVersionSecondaryId = null;
-    let dualModeFontOverrideSnapshot = null;
-    let dualModeFontOverrideActive = false;
-    let dualModeLtSnapshot = null;
-    let dualModeLtActive = false;
     let longVerseFullFontSnapshot = null;
     let longVerseFullFontActive = false;
     let longVerseFullVerseKey = null;

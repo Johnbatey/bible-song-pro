@@ -185,7 +185,6 @@
       setLtFontInputValue(getEffectiveLtFont());
       updateLtBibleVerseAlignVisibility();
       updateLtAlignButtons();
-      handleDualFontOverrideState();
       updateLinePickerAvailability();
       updateCustomModeAvailability();
       updateTextEditorModeAvailability();
@@ -433,7 +432,7 @@
       sidebarQuickActionsRenderPending = true;
       requestAnimationFrame(() => {
         sidebarQuickActionsRenderPending = false;
-        if (!isSidebarQuickActionsVisible()) {
+        if (!isSidebarQuickActionsVisible() && !sidebarQuickActionsOpen) {
           positionSidebarQuickActions();
           return;
         }
@@ -526,6 +525,12 @@
           const label = document.createElement('span');
           const itemLabel = item.label || t(item.labelKey);
           label.textContent = itemLabel;
+          if (item.badgeKey) {
+            const hint = document.createElement('span');
+            hint.className = 'sidebar-qa-hint';
+            hint.textContent = (item.badgeKey === 'mode_full') ? 'FS' : t(item.badgeKey);
+            label.appendChild(hint);
+          }
 
           row.appendChild(label);
           if (item.type === 'select') {
@@ -543,13 +548,6 @@
             select.title = itemLabel;
             select.onchange = () => setSidebarQuickActionValue(item, select.value);
             selectWrap.appendChild(select);
-            if (item.badgeKey) {
-              const badge = document.createElement('span');
-              badge.className = 'sidebar-qa-select-badge';
-              const badgeText = t(item.badgeKey);
-              badge.textContent = (item.badgeKey === 'mode_full') ? 'FS' : badgeText;
-              selectWrap.appendChild(badge);
-            }
             row.appendChild(selectWrap);
           } else {
             const toggle = document.createElement('button');
@@ -559,7 +557,7 @@
             toggle.classList.toggle('active', checked);
             toggle.setAttribute('aria-pressed', checked ? 'true' : 'false');
             toggle.title = itemLabel;
-            toggle.onclick = () => setSidebarQuickActionValue(item, !checked);
+            toggle.onclick = () => setSidebarQuickActionValue(item, !getSidebarQuickActionValue(item));
             row.appendChild(toggle);
           }
           section.appendChild(row);
@@ -571,38 +569,32 @@
       positionSidebarQuickActions();
     }
 
+    /* Quick actions hangs off the button in the footer bar: the panel opens
+       upward from it, kept inside the window the way a menu is. */
     function positionSidebarQuickActions() {
-      const sidebar = document.getElementById('sidebar');
-      const main = document.getElementById('main');
       const btn = document.getElementById('sidebar-quick-actions-btn');
       const panel = document.getElementById('sidebar-quick-actions-panel');
-      if (!sidebar || !main || !btn || !panel) return;
+      if (!btn || !panel) return;
 
-      const visible = isSidebarQuickActionsVisible();
-      if (!visible) {
-        btn.style.display = 'none';
+      btn.classList.toggle('active', sidebarQuickActionsOpen);
+      btn.setAttribute('aria-expanded', sidebarQuickActionsOpen ? 'true' : 'false');
+
+      if (!sidebarQuickActionsOpen) {
         panel.classList.remove('open');
         panel.setAttribute('aria-hidden', 'true');
-        sidebarQuickActionsOpen = false;
         return;
       }
 
-      const sidebarRect = sidebar.getBoundingClientRect();
-      const mainRect = main.getBoundingClientRect();
-      const gap = 0;
-      const anchorLeft = Math.round(mainRect.left);
-      const top = Math.max(64, sidebarRect.top + 110);
-      btn.style.display = 'flex';
-      btn.style.left = `${anchorLeft}px`;
-      btn.style.top = `${Math.round(top)}px`;
-      btn.classList.toggle('active', sidebarQuickActionsOpen);
-
-      if (!sidebarQuickActionsOpen) return;
-
       panel.classList.add('open');
       panel.setAttribute('aria-hidden', 'false');
-      panel.style.left = `${Math.round(anchorLeft + btn.offsetWidth + gap + 6)}px`;
-      panel.style.top = `${Math.round(Math.max(56, Math.min(top - 10, window.innerHeight - panel.offsetHeight - 14)))}px`;
+
+      const anchor = btn.getBoundingClientRect();
+      const width = panel.offsetWidth || 280;
+      const height = panel.offsetHeight || 320;
+      const left = Math.max(8, Math.min(Math.round(anchor.left), window.innerWidth - width - 12));
+      const top = Math.max(8, Math.round(anchor.top - height - 10));
+      panel.style.left = `${left}px`;
+      panel.style.top = `${top}px`;
     }
 
     function toggleSidebarQuickActions(forceOpen) {

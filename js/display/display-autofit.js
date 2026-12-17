@@ -1,10 +1,9 @@
-// Measured auto-fit for the display, ported from the desktop studio's program
-// surface. Scripture is fitted to its box on both axes in full screen and in the
-// lower third: the configured size is the starting point, and only the scale the
-// content actually needs is taken off it.
+// Measured auto-fit for the display. Scripture is fitted to its box on both axes
+// in full screen and in the lower third: the configured size is the starting
+// point, and only the scale the content actually needs is taken off it.
 //
-// The studio measures the real text nodes and searches for the largest scale
-// that still fits instead of trusting a line count, which is what keeps a long
+// The real text nodes are measured and the largest scale that still fits is
+// searched for, instead of trusting a line count, which is what keeps a long
 // verse, a long word and a dual-version passage inside the frame. The winning
 // size is left on the element it measured.
 //
@@ -15,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  /* The studio's floor: text is never fitted below this, so a pathological
+  /* The floor: text is never fitted below this, so a pathological
      passage stops shrinking at an unreadable size rather than vanishing. */
   const MIN_FIT_PX = 6;
   /* Same search tolerance as fitScaleForVerse: 0.2% of the configured size. */
@@ -30,6 +29,13 @@
   let scale = 1;
   let scheduled = 0;
   let observers = [];
+
+  /* The reference lines scale with the verse, not just the verse:
+     their font sizes are set on the nodes themselves, so fitting only the
+     container would leave a long passage's reference at full size and the
+     measurement would call the frame full while the label still overflows. */
+  let refNodes = [];
+  let refBasePx = [];
 
   function container() {
     return document.getElementById('display-container');
@@ -63,11 +69,20 @@
     if (px > 0) basePx = px;
   }
 
+  function collectRefs() {
+    refNodes = element ? Array.from(element.querySelectorAll('[data-bsp-ref]')) : [];
+    refBasePx = refNodes.map((node) => parseFloat(getComputedStyle(node).fontSize) || 0);
+  }
+
   function apply(next) {
     if (!element || !(basePx > 0)) return;
     writing = true;
     try {
       element.style.fontSize = `${basePx * next}px`;
+      for (let i = 0; i < refNodes.length; i++) {
+        const base = refBasePx[i];
+        if (base > 0) refNodes[i].style.fontSize = `${base * next}px`;
+      }
     } finally {
       writing = false;
     }
@@ -77,40 +92,27 @@
     element.dataset.bspFitApplied = String(Math.round(basePx * next * 100) / 100);
   }
 
-  /* Content extent from layout offsets rather than getBoundingClientRect: the
-     surface carries translate/scale transitions, and offsets are the layout that
-     the fit actually has to satisfy. A centred column overflows on both sides,
-     so both edges are checked. */
+  /* The scroll box of the inner wrapper, measured against the frame's content
+     box, rather than the frame's own scroll box. Overflow a descendant paints
+     outside its parent counts — exactly what a pane of two translations produces
+     when its reference label is wider than its share of the frame. A clipping
+     frame's own scroll box reports none of it. */
+  function inner() {
+    return element ? element.querySelector('.text-anim-content') : null;
+  }
+
   function overflow() {
-    const cs = getComputedStyle(element);
-    const padTop = parseFloat(cs.paddingTop) || 0;
-    const padBottom = parseFloat(cs.paddingBottom) || 0;
-    const padLeft = parseFloat(cs.paddingLeft) || 0;
-    const padRight = parseFloat(cs.paddingRight) || 0;
-    const boxWidth = element.clientWidth;
-    const boxHeight = element.clientHeight;
-
-    let top = Infinity;
-    let bottom = -Infinity;
-    let left = Infinity;
-    let right = -Infinity;
-
-    for (const child of element.children) {
-      const h = child.offsetHeight;
-      const w = child.offsetWidth;
-      if (!h && !w) continue;
-      const childTop = child.offsetTop;
-      const childLeft = child.offsetLeft;
-      if (childTop < top) top = childTop;
-      if (childTop + h > bottom) bottom = childTop + h;
-      if (childLeft < left) left = childLeft;
-      if (childLeft + w > right) right = childLeft + w;
-    }
-
-    if (top === Infinity) return { x: 0, y: 0 };
+    if (!element) return { x: 0, y: 0 };
+    const styles = getComputedStyle(element);
+    const padX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+    const padY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+    const boxWidth = element.clientWidth - padX;
+    const boxHeight = element.clientHeight - padY;
+    if (!(boxWidth > 0) || !(boxHeight > 0)) return { x: 0, y: 0 };
+    const target = inner() || element;
     return {
-      x: Math.max(0, padLeft - left, right - (boxWidth - padRight)),
-      y: Math.max(0, padTop - top, bottom - (boxHeight - padBottom))
+      x: Math.max(0, target.scrollWidth - boxWidth),
+      y: Math.max(0, target.scrollHeight - boxHeight)
     };
   }
 
@@ -137,7 +139,7 @@
     }
   }
 
-  /* The studio's search: measure at the configured size first (a lower third is
+  /* The search: measure at the configured size first (a lower third is
      only as tall as its text once the text is at its fullest), then binary-search
      the largest scale that fits, keeping the size that was measured on the nodes. */
   function fitNow() {
@@ -148,6 +150,9 @@
 
     return withoutTransitions(() => {
       apply(1);
+      /* Read the reference bases at the configured size, before any candidate
+         has been written onto them. */
+      collectRefs();
       if (fits()) return 1;
 
       const floor = Math.min(1, MIN_FIT_PX / basePx);
@@ -188,6 +193,7 @@
     writing = false;
     scale = 1;
     captureBase();
+    collectRefs();
 
     /* Text arrives with a scene change, either as new nodes or as new words in
        the same node. */
