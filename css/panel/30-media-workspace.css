@@ -169,18 +169,37 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   white-space: nowrap;
 }
 
+/* Page turning carries the Bible and Song row's arrow pair (.nav-arrow-pair):
+   round, bordered, 50px on the dark surfaces — one control across the pages. */
 .media-nav-arrows {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
 }
 
-.media-nav-row .media-arrow-btn {
+.media-nav-row .media-nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 0 12px;
+  padding: 0 10px;
+}
+
+html:not([data-theme-mode="light"]) .media-nav-arrows {
+  gap: 8px;
+}
+
+html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
+  width: 50px !important;
+  min-width: 50px !important;
+  height: 50px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: var(--bsp-surface) !important;
+  border: 1px solid var(--bsp-border) !important;
+  color: var(--bsp-text) !important;
+  font-size: 15px !important;
 }
 
 #media-workspace {

@@ -563,12 +563,8 @@
                 <button class="btn media-clear-btn" type="button" onclick="bspMedia.clearOutput()" title="Clear output"><span data-i18n="common_clear">Clear</span></button>
                 <button class="btn btn-live media-live-btn" type="button" onclick="bspMedia.project()"><span data-i18n="common_project_live">Project Live</span></button>
                 <div class="media-nav-arrows">
-                  <button class="btn media-arrow-btn" type="button" onclick="bspMedia.nav(-1, true)" title="Previous" aria-label="Previous">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-                  </button>
-                  <button class="btn media-arrow-btn" type="button" onclick="bspMedia.nav(1, true)" title="Next" aria-label="Next">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-                  </button>
+                  <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(-1, true)" title="Previous" aria-label="Previous">←</button>
+                  <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(1, true)" title="Next" aria-label="Next">→</button>
                 </div>
               </div>
             </div>
