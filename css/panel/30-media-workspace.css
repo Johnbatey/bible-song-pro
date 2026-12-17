@@ -220,7 +220,7 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #000;
+  background: transparent;
 }
 
 #media-preview-frame {
@@ -494,7 +494,7 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) minmax(300px, 40%);
+  grid-template-columns: 150px minmax(0, 1fr) minmax(420px, 50%);
   grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   padding: 10px 12px;
@@ -521,6 +521,10 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   align-content: start;
+  /* A page keeps its 16:9 height: the row is sized by the page, not the
+     page stretched to fill whatever row the board had left over. */
+  align-items: start;
+  grid-auto-rows: max-content;
   gap: 10px;
   min-width: 0;
   min-height: 0;
@@ -539,6 +543,8 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 .media-stage-col {
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
 }
@@ -565,14 +571,23 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 
 /* Narrow: the preview takes the top row at full width and the board sits
    under it, so neither has to fight the other for a column. */
-@media (max-width: 900px) {
+/* Narrow: a flex column instead of a grid, so the preview takes the top at
+   full width and the board keeps every remaining pixel. */
+@media (max-width: 1200px) {
   .media-board-row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
-  .media-stage-col { grid-row: 1; grid-column: 1; }
-  .media-board { grid-row: 2; grid-column: 1; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .media-rail { display: none; }
+  .media-stage-col { order: -1; flex: 0 0 auto; }
+  .media-preview-stage { flex: 0 0 auto; }
+  .media-stage-col #media-preview-frame { max-height: 42vh; }
+  .media-board {
+    flex: 1 1 auto;
+    min-height: 220px;
+    padding: 2px;
+  }
 }
 
 .media-dock-head,
@@ -630,7 +645,7 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 }
 
 .media-dock-card { width: 100%; }
-.media-nav-tile { width: 100%; min-width: 0; }
+.media-nav-tile { width: 100%; min-width: 0; position: relative; }
 
 .media-dock-card { position: relative; }
 
@@ -704,6 +719,25 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   background: #000;
 }
 
+/* A 16:9 box keeps its height in a tile; it is never the item that shrinks
+   to fit a shorter row. */
+.media-nav-tile .media-nav-thumb,
+.media-dock-card .media-dock-thumb {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* Board pages are the picture: the tile's own 16:9 decides the row height,
+   and the thumb is taken out of flow so it cannot shrink the tile. */
+.media-board .media-nav-tile { aspect-ratio: 16 / 9; }
+.media-board .media-nav-tile .media-nav-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
 /* Absolute so a tall portrait frame cannot push the 16:9 box open. */
 /* A deck page that has not been rasterised yet keeps the box, not a broken
    image: pages render the first time they are shown. */
@@ -731,14 +765,33 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 
 .media-nav-num {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, .7);
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, .15);
+  background: rgba(0, 0, 0, .75);
   color: #fff;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* The page that is on the screen carries its own tally, top-right, so a
+   second click on it is the obvious way to take it back down. */
+.media-nav-tile.live { border-color: var(--bsp-accent); }
+.media-nav-tile.live::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bsp-accent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .55);
 }
 
 .media-dock-name,

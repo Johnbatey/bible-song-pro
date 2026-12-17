@@ -659,13 +659,25 @@
   }
 
   function tileActions(el, index) {
-    el.onclick = () => setPreview(index);
-    el.ondblclick = () => project();
+    el.onclick = () => takePage(index);
     el.oncontextmenu = (event) => {
       event.preventDefault();
       setPreview(index);
       openContextMenu(index, event.clientX, event.clientY);
     };
+  }
+
+  // Studio's page cards, one click does the whole job: the page goes on the
+  // screen, and the page already on the screen comes back down when clicked
+  // again. Selecting without taking is what the rail preview is for.
+  async function takePage(index) {
+    const wasLive = lastOutputIndex === index;
+    await setPreview(index);
+    if (wasLive) {
+      clearOutput();
+      return;
+    }
+    await project();
   }
 
   // Page changes must not rebuild the dock and the navigator: the tiles carry
@@ -690,7 +702,9 @@
     const strip = $('media-nav-strip');
     if (strip) {
       strip.querySelectorAll('.media-nav-tile').forEach((tile) => {
-        tile.classList.toggle('active', Number(tile.dataset.slideIndex) === currentIndex);
+        const index = Number(tile.dataset.slideIndex);
+        tile.classList.toggle('active', index === currentIndex);
+        tile.classList.toggle('live', index === lastOutputIndex);
       });
     }
     const chipBar = $('media-deck-chips');
@@ -788,11 +802,11 @@
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.dataset.slideIndex = String(index);
-        tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${slide.enabled === false ? ' disabled' : ''}`;
+        const live = index === lastOutputIndex ? ' live' : '';
+        tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${live}${slide.enabled === false ? ' disabled' : ''}`;
         tile.title = slide.name || `Media ${index + 1}`;
         tile.innerHTML = `
           <span class="media-nav-thumb">${slide.thumb || slide.src ? `<img src="${esc(slide.thumb || slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}<span class="media-nav-num">${index + 1}</span></span>
-          <span class="media-nav-name">${esc(slide.name || `Media ${index + 1}`)}</span>
         `;
         tileActions(tile, index);
         strip.appendChild(tile);
@@ -926,12 +940,14 @@
       window.bspPostMediaLoad(payload);
     }
     lastOutputIndex = currentIndex;
+    refreshSelection();
     autosave();
   }
 
   function clearOutput() {
     if (typeof window.bspPostMediaClear === 'function') window.bspPostMediaClear();
     lastOutputIndex = -1;
+    refreshSelection();
     autosave();
   }
 
@@ -956,6 +972,13 @@
       if (slides[index] && slides[index].enabled !== false) return index;
     }
     return -1;
+  }
+
+  // Studio's Pro Slides keys: right/down/page-down forward, left/up/page-up back.
+  function pageStepForKey(key) {
+    if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown') return 1;
+    if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'PageUp') return -1;
+    return 0;
   }
 
   async function nav(dir, send) {
@@ -1249,7 +1272,20 @@
       if (!target.closest || !target.closest('.media-popover')) closeMediaPopovers();
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeMediaPopovers();
+      if (event.key === 'Escape') {
+        closeMediaPopovers();
+        return;
+      }
+      if (!isMediaTab()) return;
+      const target = event.target;
+      const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select'
+        || (target && target.isContentEditable);
+      if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = pageStepForKey(event.key);
+      if (!step) return;
+      event.preventDefault();
+      nav(step, lastOutputIndex >= 0);
     });
     window.addEventListener('resize', () => {
       if ($('media-fx-popover')?.classList.contains('open')) placeMediaPopover($('media-fx-popover'), $('btn-media-fx'));
@@ -1270,6 +1306,7 @@
     render,
     redraw: drawPreview,
     setPreview,
+    takePage,
     project,
     clearOutput,
     nav,
