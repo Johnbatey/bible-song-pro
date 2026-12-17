@@ -730,7 +730,8 @@
         showVerseNos: document.getElementById('show-verse-nos')?.checked,
         versionSwitchUpdatesLive: document.getElementById('version-switch-updates-live')?.checked,
         dualVersionModeEnabled: dualVersionModeEnabled,
-        dualVersionSecondaryId: dualVersionSecondaryId
+        dualVersionSecondaryId: dualVersionSecondaryId,
+        dualLayout: dualLayout
       };
     }
 
@@ -824,7 +825,8 @@
       'ltPresetSelection',
       'ltPresetUpdatesLive',
       'dualVersionModeEnabled',
-      'dualVersionSecondaryId'
+      'dualVersionSecondaryId',
+      'dualLayout'
     ]));
     const SETTINGS_TARGET_TABS = ['bible', 'songs', 'schedule'];
     // Media is a settings target but not a projection-settings profile: it keeps its own
@@ -878,7 +880,7 @@
         hAlignLTBible: ltHAlignBible, vAlignLTBible: ltVAlignBible, hAlignLTBibleVerse: ltHAlignBibleVerse,
         referenceShadowEnabled, verseShadowEnabled,
         referenceTextCapitalized: document.getElementById('capitalize-ref-text')?.checked,
-        refBgEnabled, dualVersionModeEnabled, dualVersionSecondaryId
+        refBgEnabled, dualVersionModeEnabled, dualVersionSecondaryId, dualLayout
       };
     }
 
@@ -1231,6 +1233,7 @@
       if (next.referenceTextCapitalized != null) setReferenceCapitalized(!!next.referenceTextCapitalized, { silent: true });
       if (next.dualVersionModeEnabled != null) setDualVersionModeEnabled(!!next.dualVersionModeEnabled, { silent: true });
       if (Object.prototype.hasOwnProperty.call(next, 'dualVersionSecondaryId')) setDualVersionSecondaryId(next.dualVersionSecondaryId || null, { silent: true });
+      if (next.dualLayout) setDualLayout(next.dualLayout, { silent: true });
       setLtFontInputValue(getEffectiveLtFont());
       updateFullAlignButtons();
       updateLtAlignButtons();

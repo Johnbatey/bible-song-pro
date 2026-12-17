@@ -895,6 +895,8 @@
     if (ui.dualVersionSecondaryId != null) {
       setDualVersionSecondaryId(ui.dualVersionSecondaryId, { silent: true });
     }
+    setDualLayout(ui.dualLayout || 'vertical', { silent: true });
+    syncBibleToolIcon();
       if (ui.songTransitionType) document.getElementById('song-transition-type').value = ui.songTransitionType;
       if (ui.songTransitionDuration != null) document.getElementById('song-transition-duration').value = ui.songTransitionDuration;
       if (ui.animateBgTransitions != null) document.getElementById('animate-bg-transitions').checked = !!ui.animateBgTransitions;
@@ -1108,7 +1110,6 @@
       connectRelay();
       restoreVmixSettingsUi();
       applyHostModeUi();
-      handleDualFontOverrideState({ suppressLiveUpdate: true });
       syncBgOpacitySlider();
       renderVersionBar();
       renderSongs();

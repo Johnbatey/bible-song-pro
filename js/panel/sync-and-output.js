@@ -1490,11 +1490,6 @@
         livePointer.kind === 'bible';
       const isStoredDualActive = !!storedDualSnapshot;
       const dualActive = isStoredDualActive || globalDualActive;
-      const shouldAutoReduceForDual = globalDualActive && !isStoredDualActive && livePointer.source !== 'schedule';
-      const dualMeasurementRaw = shouldAutoReduceForDual
-        ? resolveDualSecondaryRawForMeasurement(storedDualSnapshot, dualVersionSecondaryId, livePointer, liveLineCursor, liveItem)
-        : '';
-      const prefitDualSecondaryRaw = dualMeasurementRaw || (storedDualSnapshot ? (storedDualSnapshot.raw || '') : '');
       const ltRefSize = ltRefFontSize || refFontSize;
       const allowLtRefBg = true;
       const ltRefAlignValue = (ltHAlignBible === 'justify')
@@ -1563,7 +1558,7 @@
             alignValue: ltRefAlignValue,
             verseShadowStyle,
             allowBackground: allowLtRefBg,
-            padding: '3px 16px',
+            padding: '0.06em 0.3em',
             borderRadius: '5px',
             refTextTransform: activeLtRefTextTransform
           });
@@ -1616,7 +1611,7 @@
               alignValue: ltRefAlignValue,
               verseShadowStyle,
               allowBackground: allowLtRefBg,
-              padding: '3px 16px',
+              padding: '0.06em 0.3em',
               borderRadius: '5px',
               refTextTransform: activeLtRefTextTransform
             });
@@ -1662,7 +1657,7 @@
                   alignValue: ltRefAlignValue,
                   verseShadowStyle,
                   allowBackground: allowLtRefBg,
-                  padding: '3px 16px',
+                  padding: '0.06em 0.3em',
                   borderRadius: '5px',
                   refTextTransform: activeLtRefTextTransform
                 });
@@ -1670,11 +1665,14 @@
           }
         }
         if (secondarySegment) {
-          dualSectionHtml = `<div class="dual-secondary-wrapper">${secondarySegment}</div>`;
+          dualSectionHtml = buildDualCompareHtml(outHtml, secondarySegment, {
+            layout: dualLayout,
+            card: mode !== 'full'
+          });
         }
       }
       if (dualSectionHtml) {
-        outHtml = `<div class="dual-primary-block">${outHtml}</div>${dualSectionHtml}`;
+        outHtml = dualSectionHtml;
       }
       const payload = {
         text: outHtml,

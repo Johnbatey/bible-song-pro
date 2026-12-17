@@ -167,7 +167,6 @@
           {
             labelKey: 'settings_lower_third_mode',
             type: 'select',
-            badgeKey: 'mode_lt',
             getValue: () => ltAnchorMode,
             onChange: (nextValue) => setLtAnchorMode(nextValue),
             options: [
@@ -724,7 +723,6 @@
         liveRatio = r;
       }
       
-      handleDualFontOverrideState();
       syncBgOpacitySlider();
       updateSongTextTransformControl();
       handleSongFullFontState({ suppressLiveUpdate: true });
@@ -1112,131 +1110,6 @@
         sidebarTab === 'bible';
     }
 
-    function captureDualFontSizes() {
-      const verseInput = document.getElementById('font-size-val');
-      const refInput = document.getElementById('ref-font-size-val');
-      if (!verseInput || !refInput) return null;
-      return {
-        verse: Number(verseInput.value || DEFAULT_BIBLE_FULL_FONT),
-        ref: Number(refInput.value || 45)
-      };
-    }
-
-    function applyDualFontOverride(opts = {}) {
-      if (dualModeFontOverrideActive) return;
-      const verseInput = document.getElementById('font-size-val');
-      const refInput = document.getElementById('ref-font-size-val');
-      if (!verseInput || !refInput) return;
-      if (!dualModeFontOverrideSnapshot) {
-        const snapshot = captureDualFontSizes();
-        if (!snapshot) return;
-        dualModeFontOverrideSnapshot = snapshot;
-      }
-      dualModeFontOverrideActive = true;
-    }
-
-    function restoreDualFontOverride(force = false, opts = {}) {
-      if (!dualModeFontOverrideActive && !force) return;
-      const snapshot = dualModeFontOverrideSnapshot;
-      if (!snapshot) {
-        dualModeFontOverrideActive = false;
-        return;
-      }
-      const verseInput = document.getElementById('font-size-val');
-      const refInput = document.getElementById('ref-font-size-val');
-      if (verseInput) {
-        verseInput.value = String(snapshot.verse);
-      }
-      if (refInput) {
-        refInput.value = String(snapshot.ref);
-      }
-      dualModeFontOverrideActive = false;
-      dualModeFontOverrideSnapshot = null;
-      if (!opts.suppressLiveUpdate && typeof onAnyControlChange === 'function') onAnyControlChange();
-    }
-
-    function shouldApplyDualLtOverride() {
-      return dualVersionModeEnabled &&
-        !!dualVersionSecondaryId &&
-        activeRatio === '16-9' &&
-        sidebarTab === 'bible';
-    }
-
-    function captureDualLtSettings() {
-      const verseInput = document.getElementById('font-size-lt-val');
-      const refInput = document.getElementById('ref-font-size-lt-val');
-      if (!verseInput || !refInput) return null;
-      return {
-        verse: Number(verseInput.value || 36),
-        ref: Number(refInput.value || 26)
-      };
-    }
-
-    function applyDualLtOverride(opts = {}) {
-      if (dualModeLtActive) return;
-      const verseInput = document.getElementById('font-size-lt-val');
-      const refInput = document.getElementById('ref-font-size-lt-val');
-      if (!verseInput || !refInput) return;
-      if (!dualModeLtSnapshot) {
-        const snapshot = captureDualLtSettings();
-        if (!snapshot) return;
-        dualModeLtSnapshot = snapshot;
-      }
-      /* Dual version keeps the sizes the operator chose: no ceiling, and no
-         silent switch to shrink-to-fit. */
-      const nextVerseSize = Number(verseInput.value || ltFontBible || 30);
-      ltFontBible = nextVerseSize;
-      verseInput.value = String(nextVerseSize);
-      refInput.value = String(Number(refInput.value || ltRefFontSize || 30));
-      ltRefFontSize = Number(refInput.value || 30);
-      dualModeLtActive = true;
-      if (!opts.suppressLiveUpdate && typeof onAnyControlChange === 'function') onAnyControlChange();
-    }
-
-    function restoreDualLtOverride(force = false, opts = {}) {
-      if (!dualModeLtActive && !force) return;
-      const snapshot = dualModeLtSnapshot;
-      if (!snapshot) {
-        dualModeLtActive = false;
-        return;
-      }
-      const verseInput = document.getElementById('font-size-lt-val');
-      const refInput = document.getElementById('ref-font-size-lt-val');
-      if (verseInput) {
-        verseInput.value = String(snapshot.verse);
-        ltFontBible = snapshot.verse;
-      }
-      if (refInput) {
-        refInput.value = String(snapshot.ref);
-        ltRefFontSize = snapshot.ref;
-      }
-      dualModeLtActive = false;
-      dualModeLtSnapshot = null;
-      if (!opts.suppressLiveUpdate && typeof onAnyControlChange === 'function') onAnyControlChange();
-    }
-
-    function handleDualFontOverrideState(opts = {}) {
-      if (sidebarTab !== 'bible') {
-        if (!dualVersionModeEnabled) {
-          restoreDualLtOverride(false, opts);
-          restoreDualFontOverride(false, opts);
-        }
-        return;
-      }
-      if (shouldApplyDualFontOverride()) {
-        restoreDualLtOverride(false, opts);
-        applyDualFontOverride(opts);
-      } else if (shouldApplyDualLtOverride()) {
-        restoreDualFontOverride(true, opts);
-        applyDualLtOverride(opts);
-      } else {
-        restoreDualLtOverride(false, opts);
-        if (!dualVersionModeEnabled || !dualVersionSecondaryId) {
-          restoreDualFontOverride(false, opts);
-        }
-      }
-    }
-
     function captureFullFontSize() {
       const fontInput = document.getElementById('font-size-val');
       if (!fontInput) return null;
@@ -1408,25 +1281,15 @@
       if (row) {
         row.style.display = dualVersionModeEnabled ? 'flex' : 'none';
       }
-      if (dualVersionModeEnabled && !prevState) {
-        const fontInput = document.getElementById('font-size-val');
-        preDualFontSize = Number(fontInput?.value || DEFAULT_BIBLE_FULL_FONT);
-      }
       if (!dualVersionModeEnabled && prevState) {
-        if (preDualFontSize != null) {
-          const fontInput = document.getElementById('font-size-val');
-          if (fontInput) fontInput.value = String(preDualFontSize);
-          preDualFontSize = null;
-        }
         restoreLongVerseFullFontOverride(true);
-        restoreDualFontOverride(true);
         setDualVersionSecondaryId(null, { silent: true });
       }
       if (!dualVersionModeEnabled) {
         setDualVersionSecondaryId(null, { silent: true });
       }
+      syncBibleToolIcon();
       if (!opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
-      handleDualFontOverrideState();
     }
 
     function updateDualVersionAvailability() {
@@ -1451,20 +1314,41 @@
       setDualVersionModeEnabled(toggle.checked);
     }
 
+    /* The button shows what the button does: an open Bible while one version
+       is on air, the paired covers once the second translation is beside it. */
+    function syncBibleToolIcon() {
+      const btn = document.getElementById('btn-bible-tool');
+      if (!btn) return;
+      btn.dataset.mode = dualVersionModeEnabled ? 'dual' : 'single';
+    }
+
+    function syncDualLayoutPills() {
+      const vertical = document.getElementById('dual-layout-vertical');
+      const horizontal = document.getElementById('dual-layout-horizontal');
+      if (vertical) vertical.classList.toggle('active', dualLayout !== 'horizontal');
+      if (horizontal) horizontal.classList.toggle('active', dualLayout === 'horizontal');
+    }
+
+    function setDualLayout(next, opts = {}) {
+      const value = (next === 'horizontal') ? 'horizontal' : 'vertical';
+      const changed = dualLayout !== value;
+      dualLayout = value;
+      syncDualLayoutPills();
+      if (changed && !opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
     function handleDualPrimarySelectChange() {
       const select = document.getElementById('dual-version-primary-select');
       if (!select) return;
       const version = select.value;
       if (!version) return;
       changeActiveBibleVersion(version);
-      handleDualFontOverrideState();
     }
 
     function handleDualSecondarySelectChange() {
       const select = document.getElementById('dual-version-secondary-select');
       if (!select) return;
       setDualVersionSecondaryId(select.value);
-      handleDualFontOverrideState();
     }
 
     function handleReferenceCapitalizedToggle() {
@@ -1485,7 +1369,11 @@
         `text-transform:${opts.textTransform || 'uppercase'}`
       ];
       const allowBackground = (opts.allowBackground !== undefined) ? opts.allowBackground : true;
-      const paddingValue = opts.padding || '16px 80px';
+      /* Padding is written in em so the badge shrinks with the type it holds.
+         At the configured size it is the same 16x80 the badge has always had,
+         but a fitted dual pane can no longer be overflowed by a fixed 160px of
+         side padding wrapped around a smaller label. */
+      const paddingValue = opts.padding || '0.375em 1.875em';
       if (refBgEnabled && allowBackground) {
         styles.push(`background:${backgroundColor || '#000000'}`);
         styles.push(`padding:${paddingValue}`);
@@ -1497,23 +1385,23 @@
         styles.push('box-shadow:none;');
         styles.push(referenceShadowEnabled ? 'text-shadow:0 10px 24px rgba(0,0,0,0.65);' : 'text-shadow:none;');
       }
-      return `<span style="${styles.join(';')}">${text}</span>`;
+      return `<span data-bsp-ref="${fontSizePt}" style="${styles.join(';')}">${text}</span>`;
     }
 
     function buildFullBibleSegment({ referenceLabel, verseHtml, refSize, refColor, refBgColor, verseAlign, refAlign, verseShadowStyle, refPosition, refTextTransform }) {
       const normalizedAlign = (['left', 'right', 'center'].includes(refAlign) ? refAlign : 'center');
       const containerAlign = (refAlign === 'justify') ? 'left' : normalizedAlign;
       const refBadge = buildReferenceBadgeSpan(referenceLabel, refSize, refColor, refBgColor, { textTransform: refTextTransform || fullRefTextTransform });
-      const refHtml = `<div style="text-align:${containerAlign};margin:0 20px 20px;width:100%">${refBadge}</div>`;
+      const refHtml = `<div style="text-align:${containerAlign};margin:0 20px 20px">${refBadge}</div>`;
       const extraSpacingStyle = verseAlign === 'justify'
         ? 'word-spacing:0;letter-spacing:0;text-justify:inter-word;'
         : '';
-      const bodyHtml = `<div class="jo-body" style="text-align:${verseAlign};margin:0 20px;width:100%;${verseShadowStyle}${extraSpacingStyle}">${verseHtml}</div>`;
+      const bodyHtml = `<div class="jo-body" style="text-align:${verseAlign};margin:0 20px;${verseShadowStyle}${extraSpacingStyle}">${verseHtml}</div>`;
       const spacerHtml = '<div style="height:0.6em;width:100%"></div>';
       return (refPosition === 'bottom') ? (bodyHtml + spacerHtml + refHtml) : (refHtml + bodyHtml);
     }
 
-    function buildLtBibleSegment({ referenceLabel, verseHtml, refSize, refColor, refBgColor, alignValue, verseShadowStyle, allowBackground, padding = '1px 6px', borderRadius = '5px', refTextTransform }) {
+    function buildLtBibleSegment({ referenceLabel, verseHtml, refSize, refColor, refBgColor, alignValue, verseShadowStyle, allowBackground, padding = '0.025em 0.15em', borderRadius = '5px', refTextTransform }) {
       const refBadge = buildReferenceBadgeSpan(
         referenceLabel,
         refSize,
@@ -1525,6 +1413,23 @@
       // it, as a line of the card rather than a label above the verse.
       return `<div class="jo-body" style="${verseShadowStyle}">${verseHtml}</div>` +
              `<div class="jo-ref-line" style="margin-top:0.45rem;width:100%;text-align:${alignValue};opacity:0.9">${refBadge}</div>`;
+    }
+
+    /* Two translations on one surface: vertical puts the panes side by side
+       with a rule between them, horizontal stacks them with the rule above the
+       second pane. The lower third draws the same comparison as columns inside
+       its card. */
+    function buildDualCompareHtml(primaryHtml, secondaryHtml, opts = {}) {
+      const horizontal = opts.layout === 'horizontal';
+      const card = !!opts.card;
+      const modifier = horizontal ? ' dual-compare-horizontal' : '';
+      const pane = (html) => `<div class="dual-compare-pane">${html}</div>`;
+      const body = pane(primaryHtml) + pane(secondaryHtml);
+      if (card) {
+        return `<div class="dual-compare dual-compare-lt${modifier}">${body}</div>`;
+      }
+      return `<div class="dual-compare${modifier}">` + pane(primaryHtml) +
+        `<div class="dual-compare-divider"></div>` + pane(secondaryHtml) + `</div>`;
     }
 
     function isBibleContentActive() {
@@ -2791,8 +2696,11 @@
         : 52;
       const gap = 12;
       const leftStart = Math.max(12, Math.round(sidebarRight + gap));
-      const leftEnd = Math.round(centerX - (primaryWidth / 2) - gap);
-      toolsLeft.style.left = `${Math.max(leftStart, leftEnd - toolsWidth)}px`;
+      const primaryLeft = Math.round(centerX - (primaryWidth / 2) - gap);
+      /* Quick actions sits at the far left of the bar, not tucked beside the
+         tabs; only a window too narrow to hold both pushes it back. */
+      const wouldOverlap = leftStart + toolsWidth + gap > primaryLeft;
+      toolsLeft.style.left = `${Math.max(8, wouldOverlap ? (primaryLeft - toolsWidth) : leftStart)}px`;
     }
 
     window.addEventListener('resize', () => {

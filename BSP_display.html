@@ -57,9 +57,15 @@
        ignores them: adding or recolouring a mark never replays the slide
        transition, the mark itself just draws on. */
     function plainTextKey(html) {
-      return String(html || '')
+      const words = String(html || '')
         .replace(/<[^>]*>/g, '')
         .replace(/\[(?:hl|ul|box)=#[0-9a-fA-F]{6}\]|\[\/(?:hl|ul|box)\]/g, '');
+      /* The same words in the other dual layout are a different drawing: the
+         key carries the shape so switching leaves or stacks rebuilds the
+         comparison instead of patching the old panes in place. */
+      const layout = /dual-compare-horizontal/.test(html) ? '|compare-horizontal'
+        : (/dual-compare/.test(html) ? '|compare-vertical' : '');
+      return words + layout;
     }
 
     /* A highlight changes the markup but not the words. When that is all that
@@ -191,6 +197,7 @@
     let rafId = null;
     let lastUpdateTime = 0;
     let lastSeq = 0;
+    let lastTs = 0;
     let controlSession = null;
     let lastLtBgMode = 'solid';
     let lastBGMode = 'solid';
@@ -555,11 +562,35 @@
     }
     
     // Handle incoming messages
-    function acceptSeq(seq) {
-      if (!seq) return true;
-      if (seq <= lastSeq) return false;
-      lastSeq = seq;
-      return true;
+    /* The seq counter belongs to one panel session, and a restarted panel starts
+       it again at one. A display that has already seen that session's mirror — or
+       a relay that is still holding its last frame — would drop every fresh frame
+       as stale until the counter climbed back past the old mark, which it never
+       does at a lower rate. The timestamp says the frame is newer, so take it and
+       rebase the counter onto it. */
+    function acceptMessage(d, seq) {
+      const stamp = Number(d && d.ts) || 0;
+      const value = Number(seq) || 0;
+      /* A relay that replays the frame it was holding hands back an older frame
+         with a higher seq. The timestamp is the only thing that tells the two
+         counters apart, so a frame stamped well before the newest one this
+         display has shown is stale no matter how large its seq is. */
+      if (stamp && lastTs && stamp + 1000 < lastTs) return false;
+      if (!value) {
+        if (stamp > lastTs) lastTs = stamp;
+        return true;
+      }
+      if (value > lastSeq) {
+        lastSeq = value;
+        if (stamp > lastTs) lastTs = stamp;
+        return true;
+      }
+      if (stamp && stamp > lastTs) {
+        lastSeq = value;
+        lastTs = stamp;
+        return true;
+      }
+      return false;
     }
 
     function applyUpdateWithThrottle(data) {
@@ -688,6 +719,7 @@
       if (source !== 'idb' && d.session && d.session !== controlSession) {
         controlSession = d.session;
         lastSeq = 0;
+        lastTs = 0;
         lastMirrorSeq = 0;
       }
       // Once a live session is known, mirrored records from a dead one are stale.
@@ -702,22 +734,22 @@
           }
           case 'CLEAR':
             hasSynced = true;
-            if (acceptSeq(d.seq)) clearDisplay({ fade: d.fade !== false, duration: d.transitionDuration });
+            if (acceptMessage(d, d.seq)) clearDisplay({ fade: d.fade !== false, duration: d.transitionDuration });
             break;
           case 'UPDATE':
             hasSynced = true;
-            if (!acceptSeq(d.seq)) return;
+            if (!acceptMessage(d, d.seq)) return;
             clearMediaStage();
             applyUpdateWithThrottle(d);
             break;
           case 'MEDIA_LOAD':
             hasSynced = true;
-            if (!acceptSeq(d.seq)) return;
+            if (!acceptMessage(d, d.seq)) return;
             handleMediaLoad(d);
             break;
           case 'MEDIA_CLEAR':
             hasSynced = true;
-            if (acceptSeq(d.seq)) clearDisplay({ fade: d.fade !== false, duration: d.transitionDuration });
+            if (acceptMessage(d, d.seq)) clearDisplay({ fade: d.fade !== false, duration: d.transitionDuration });
             break;
           case 'MEDIA_REMOTE':
             handleMediaRemote(d.remote || d);
@@ -730,7 +762,7 @@
             const payload = state.payload || null;
             const seq = payload && payload.seq ? payload.seq : d.seq;
             hasSynced = true;
-            if (!acceptSeq(seq)) return;
+            if (!acceptMessage(payload || d, seq)) return;
             if (state.kind === 'clear') {
               clearDisplay();
             } else if (state.kind === 'update' && payload) {

@@ -362,28 +362,69 @@
       transition: all 0.3s ease;
     }
     
-    .dual-primary-block {
-      display: block;
+    /* Two translations, one surface: the divider is a hairline between equal
+       panes, and it turns with the layout — a vertical rule between
+       side-by-side panes, a horizontal one above the second. */
+    .dual-compare {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 58px;
+      width: 100%;
     }
 
-    .dual-secondary-wrapper {
-      margin-top: 14px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.2);
+    .dual-compare.dual-compare-horizontal {
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .dual-compare-pane {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    /* A pane's verse is written with its own side margins, so it must not also
+       take the surface's full width: 100% plus a 20px margin on both sides is a
+       label that paints 20px past the pane on every frame. */
+    .dual-compare .dual-compare-pane .jo-body {
+      width: auto;
+    }
+
+    .dual-compare-divider {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .dual-compare.dual-compare-horizontal .dual-compare-divider {
       width: 100%;
+      height: 1px;
+    }
+
+    /* Inside the lower third card the comparison is a grid so both panes start
+       at the same top line, and the rule is a border on the first pane. */
+    .dual-compare.dual-compare-lt {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .dual-compare.dual-compare-lt .dual-compare-pane:first-child {
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      padding-right: 16px;
+    }
+
+    .dual-compare.dual-compare-lt.dual-compare-horizontal {
       display: flex;
       flex-direction: column;
-      gap: 0;
+      gap: 12px;
     }
 
-    .dual-secondary-wrapper .jo-ref-line {
-      margin-bottom: 2px !important;
-      opacity: 0.85;
-    }
-
-    .dual-secondary-body {
-      opacity: 0.9;
-      font-size: 0.95em;
+    .dual-compare.dual-compare-lt.dual-compare-horizontal .dual-compare-pane:first-child {
+      border-right: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      padding-right: 0;
+      padding-bottom: 8px;
     }
     
     .jo-highlight {
@@ -774,13 +815,6 @@
   text-transform: uppercase;
 }
 
-/* The dual version's second language sits under the first, dimmed as it is on
-   the studio's display. */
-.lt-bible.mode-lt .dual-secondary-body {
-  opacity: 0.85;
-  margin-top: 0.25em;
-}
-
 
 /* ── The same card for Custom Mode ───────────────────────────────────
    A saved custom style was showing the old flat bar with the reference in a
@@ -840,11 +874,6 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.lt-bible.mode-custom .dual-secondary-body {
-  opacity: 0.85;
-  margin-top: 0.25em;
 }
 
 
