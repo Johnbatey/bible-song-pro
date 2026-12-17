@@ -18554,3 +18554,39 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   background: var(--bsp-text-muted);
   background-clip: padding-box;
 }
+
+/* ── Bible picker: accent on the chosen book, readable testament ink ──
+   The book chips keep their testament meaning — amber Old Testament,
+   indigo New — but the ink is mixed toward the theme's own text colour, so
+   it reads on the paper cards as well as the dark ones, and the chosen book
+   wears the theme accent instead of a fixed blue. */
+[data-theme] .bgp-card-selected {
+  border-color: var(--bsp-accent);
+  background: color-mix(in srgb, var(--bsp-accent) 16%, var(--bsp-surface));
+  color: var(--bsp-text);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bsp-accent) 32%, transparent);
+}
+
+[data-theme] .bgp-abbrev-ot,
+[data-theme] .bgp-section-title-ot {
+  color: color-mix(in srgb, #d97706 62%, var(--bsp-text));
+}
+
+[data-theme] .bgp-abbrev-nt,
+[data-theme] .bgp-section-title-nt {
+  color: color-mix(in srgb, #6366f1 62%, var(--bsp-text));
+}
+
+[data-theme] .bgp-section-badge-ot {
+  background: color-mix(in srgb, #d97706 18%, transparent);
+  color: color-mix(in srgb, #d97706 62%, var(--bsp-text));
+}
+
+[data-theme] .bgp-section-badge-nt {
+  background: color-mix(in srgb, #6366f1 18%, transparent);
+  color: color-mix(in srgb, #6366f1 62%, var(--bsp-text));
+}
+
+[data-theme] .bgp-tab {
+  border-radius: var(--bsp-r-max);
+}
