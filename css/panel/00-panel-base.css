@@ -5281,55 +5281,83 @@
       opacity: 0.8;
     }
 
-    #sidebar-quick-actions-btn {
-      position: fixed;
-      z-index: 9205;
-      width: 26px;
-      height: 74px;
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 0 12px 12px 0;
-      background: linear-gradient(180deg, rgba(20,24,34,0.96), rgba(12,14,22,0.92));
-      color: var(--text);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.32);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+    /* Quick actions sits at the far left of the footer bar: an icon button in
+       the same language as the settings gear on the right. Scoped through the
+       bar so it keeps its 30px square against the footer tool rules. */
+    #page-nav-bar #sidebar-quick-actions-btn {
+      width: 30px;
+      min-width: 30px;
+      height: 30px;
       padding: 0;
+      border-radius: 9px;
+      color: #8b98ae;
     }
 
-    #sidebar-quick-actions-btn span {
-      writing-mode: vertical-rl;
-      transform: rotate(180deg);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      opacity: 0.92;
+    #page-nav-bar #sidebar-quick-actions-btn:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #eef2f7;
     }
 
-    #sidebar-quick-actions-btn.active {
-      border-color: color-mix(in srgb, var(--bsp-accent) 42%, transparent);
-      background: linear-gradient(180deg, rgba(10,132,255,0.28), rgba(16,22,34,0.96));
+    #page-nav-bar #sidebar-quick-actions-btn.active {
+      color: #ffffff;
+      background: color-mix(in srgb, var(--accent, #0A84FF) 22%, rgba(255, 255, 255, 0.06));
     }
 
+    #page-nav-bar #sidebar-quick-actions-btn:active {
+      transform: scale(0.92);
+    }
+
+    [data-theme-mode="light"] #page-nav-bar #sidebar-quick-actions-btn {
+      color: #8a857f;
+    }
+
+    [data-theme-mode="light"] #page-nav-bar #sidebar-quick-actions-btn:hover,
+    [data-theme-mode="light"] #page-nav-bar #sidebar-quick-actions-btn.active {
+      color: #1c1c1e;
+    }
+
+    #page-nav-bar #sidebar-quick-actions-btn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+
+    /* The bar's underline marks the dock you are on; this button opens a menu,
+       so the press reads from the tint alone. */
+    #page-nav-bar #sidebar-quick-actions-btn::after {
+      display: none !important;
+    }
+
+    /* Quick actions — a quiet menu, not a card: flat surface, hairline rules
+       between sections, small type and small switches. Every colour is a theme
+       token so the sheet belongs to whichever theme is active, and the radius
+       stays at the minimum the rest of the chrome uses. */
     #sidebar-quick-actions-panel {
       position: fixed;
       z-index: 9206;
-      width: min(280px, 34vw);
-      min-width: 240px;
-      max-height: min(70vh, 560px);
+      width: 244px;
+      min-width: 208px;
+      max-height: min(70vh, 520px);
       overflow: auto;
+      overscroll-behavior: contain;
       display: none;
-      padding: 12px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.10);
-      background: linear-gradient(180deg, rgba(18,22,30,0.97), rgba(10,12,18,0.95));
-      box-shadow: 0 18px 42px rgba(0,0,0,0.38);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      color: var(--text);
+      padding: 0;
+      border-radius: 3px;
+      border: 1px solid var(--border, rgba(255,255,255,0.10));
+      background: var(--bg-panel, #16181c);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.42);
+      color: var(--text, #e7ebf3);
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--text, #fff) 18%, transparent) transparent;
+    }
+
+    #sidebar-quick-actions-panel::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    #sidebar-quick-actions-panel::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--text, #fff) 18%, transparent);
+      border-radius: 2px;
     }
 
     #sidebar-quick-actions-panel.open {
@@ -5340,108 +5368,158 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
+      padding: 8px 10px 7px;
+      border-bottom: 1px solid var(--border, rgba(255,255,255,0.09));
     }
 
     .sidebar-qa-title {
-      font-size: 12px;
+      font-size: 9.5px;
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--text-secondary);
+      color: var(--text-secondary, #8b98ae);
     }
 
     .sidebar-qa-group {
-      border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 12px;
-      padding: 10px;
-      background: rgba(255,255,255,0.03);
+      padding: 7px 10px 8px;
     }
 
     .sidebar-qa-group + .sidebar-qa-group {
-      margin-top: 10px;
+      border-top: 1px solid var(--border, rgba(255,255,255,0.09));
     }
 
     .sidebar-qa-group-title {
-      font-size: 11px;
+      font-size: 9px;
       font-weight: 700;
-      color: var(--accent-light);
-      margin-bottom: 8px;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      color: var(--text-secondary, #8b98ae);
+      opacity: 0.8;
+      margin-bottom: 4px;
     }
 
     .sidebar-qa-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 7px 0;
-      font-size: 12px;
-      color: var(--text);
+      gap: 8px;
+      padding: 4px 0;
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--text, #e7ebf3);
     }
 
-    .sidebar-qa-item + .sidebar-qa-item {
-      border-top: 1px solid rgba(255,255,255,0.05);
+    .sidebar-qa-item > span:first-child {
+      min-width: 0;
+      overflow-wrap: break-word;
     }
 
     .sidebar-qa-toggle {
       position: relative;
-      width: 42px;
-      height: 24px;
+      width: 28px;
+      height: 16px;
       border: none;
       border-radius: 999px;
-      background: rgba(255,255,255,0.14);
+      background: color-mix(in srgb, var(--text, #fff) 20%, transparent);
       padding: 0;
       flex-shrink: 0;
-      transition: background 0.18s ease;
+      cursor: pointer;
+      transition: background 0.16s ease;
     }
 
     .sidebar-qa-toggle::after {
       content: '';
       position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 18px;
-      height: 18px;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       background: #fff;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
-      transition: transform 0.18s ease;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.28);
+      transition: transform 0.16s ease;
+    }
+
+    .sidebar-qa-toggle:hover {
+      background: color-mix(in srgb, var(--text, #fff) 30%, transparent);
     }
 
     .sidebar-qa-toggle.active {
-      background: linear-gradient(135deg, var(--bsp-accent), color-mix(in srgb, var(--bsp-accent) 55%, #ffffff));
+      background: var(--tab-active-color, var(--accent, #0A84FF));
+    }
+
+    .sidebar-qa-toggle.active:hover {
+      background: var(--tab-active-color, var(--accent, #0A84FF));
+      filter: brightness(1.08);
     }
 
     .sidebar-qa-toggle.active::after {
-      transform: translateX(18px);
-    }
-
-    .sidebar-qa-select {
-      min-width: 118px;
-      max-width: 132px;
-      height: 30px;
-      border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.06);
-      color: var(--text);
-      padding: 0 28px 0 10px;
-      font-size: 12px;
-      outline: none;
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='rgba(255,255,255,0.45)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 10px center;
-      background-size: 10px 6px;
-      flex-shrink: 0;
+      transform: translateX(12px);
     }
 
     .sidebar-qa-select-wrap {
       position: relative;
       flex-shrink: 0;
+    }
+
+    .sidebar-qa-select {
+      min-width: 88px;
+      max-width: 116px;
+      height: 22px;
+      border-radius: 3px;
+      border: 1px solid var(--border, rgba(255,255,255,0.10));
+      background-color: color-mix(in srgb, var(--text, #fff) 6%, transparent);
+      color: var(--text, #e7ebf3);
+      padding: 0 20px 0 7px;
+      font-size: 11px;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      flex-shrink: 0;
+    }
+
+    .sidebar-qa-select:focus {
+      border-color: var(--tab-active-color, var(--accent, #0A84FF));
+    }
+
+    /* The chevron is drawn from the theme's own muted colour, so it reads on a
+       paper theme as well as on a night one. */
+    .sidebar-qa-select-wrap::after {
+      content: '';
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      margin-top: -3px;
+      border-right: 1.4px solid var(--text-secondary, #8b98ae);
+      border-bottom: 1.4px solid var(--text-secondary, #8b98ae);
+      border-radius: 1px;
+      transform: rotate(45deg);
+      pointer-events: none;
+    }
+
+    .sidebar-qa-hint {
+      margin-left: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary, #8b98ae);
+      opacity: 0.75;
+    }
+
+    /* The Bible tool button draws its own state: one open Bible while a single
+       version is on air, the paired covers once a second translation joins. */
+    #btn-bible-tool .bible-tool-icon-dual {
+      display: none;
+    }
+
+    #btn-bible-tool[data-mode="dual"] .bible-tool-icon-single {
+      display: none;
+    }
+
+    #btn-bible-tool[data-mode="dual"] .bible-tool-icon-dual {
+      display: block;
     }
 
     .sidebar-qa-select-wrap .sidebar-qa-select {
@@ -5466,6 +5544,37 @@
       letter-spacing: 0.04em;
       box-shadow: 0 4px 10px rgba(0,0,0,0.22);
       pointer-events: none;
+    }
+
+    /* Dual layout choice: a pair of pills, in the panel's own colours. */
+    .dual-layout-pill-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dual-layout-pill {
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 4px;
+      border: 1px solid var(--border, rgba(255,255,255,0.12));
+      background: transparent;
+      color: var(--text-secondary, #8b98ae);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .dual-layout-pill:hover {
+      color: var(--text, #e7ebf3);
+    }
+
+    .dual-layout-pill.active {
+      background: var(--tab-active-color, var(--accent, #0A84FF));
+      border-color: transparent;
+      color: #fff;
     }
 
     body.sidebar-layout-docked-active #left-workspace {
@@ -9561,7 +9670,7 @@
       align-items: center;
       justify-content: flex-start;
       position: relative;
-      padding: 0 12px 0 64px;
+      padding: 0 12px;
       box-sizing: border-box;
       flex-shrink: 0;
       user-select: none;
@@ -17534,8 +17643,6 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 #sidebar,
 #sidebar-width-handle,
 #sidebar-resize-handle,
-#sidebar-quick-actions-btn,
-#sidebar-quick-actions-panel,
 #sidebar-popup-backdrop,
 #footer-sidebar-btn {
   display: none !important;

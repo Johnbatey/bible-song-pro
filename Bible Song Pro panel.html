@@ -268,7 +268,6 @@
       </div>
     </div>
     <div id="sidebar-width-handle"><div class="grip"></div></div>
-    <button type="button" id="sidebar-quick-actions-btn" aria-label="Quick actions" data-i18n-aria-label="ui_quick_actions" title="Quick actions" data-i18n-title="ui_quick_actions" onclick="toggleSidebarQuickActions()"><span>Quick</span></button>
     <div id="sidebar-quick-actions-panel" aria-hidden="true"></div>
     <div id="sidebar-resize-handle" style="display:none;align-items:center;justify-content:center;height:14px;cursor:ns-resize;background:var(--bg-panel);border-bottom:1px solid var(--border);user-select:none;-webkit-user-select:none;touch-action:none;flex-shrink:0">
       <div style="width:40px;height:4px;border-radius:2px;background:var(--text-secondary);opacity:0.5"></div>
@@ -329,11 +328,20 @@
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" style="display:block"><g fill="currentColor" transform="rotate(-40 12 12) translate(12 12) scale(1.07) translate(-12 -12)"><path d="M10.5 0.9h3a2 2 0 0 1 2 2v7.9H8.5V2.9a2 2 0 0 1 2-2Z"/><path d="M8.2 11.8h8.1l-1.6 4.9-7.1 1.05a1.25 1.25 0 0 1-1.4-1.55Z"/><path d="M6.6 19.6l3.7-.75.9 1.7a1.15 1.15 0 0 1-.95 1.7H6.4a1.15 1.15 0 0 1-.95-1.7Z"/></g></svg>
           </button>
           <div class="bible-tool-wrap">
-          <button class="btn toolbar-icon-btn" id="btn-bible-tool" title="Dual Bible version" data-i18n-title="ui_dual_bible_versions" onclick="toggleBibleToolPanel(event)">
-              <svg width="18" height="18" viewBox="2 1 17 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block">
-                <path d="M4 3h12a2 2 0 0 1 2 2v14l-7-3-7 3V5a2 2 0 0 1 2-2z"/>
-                <path d="M8 6h8M12 10v10" stroke-linecap="round"/>
-                <path d="M9 12h6"/>
+          <button class="btn toolbar-icon-btn" id="btn-bible-tool" title="Bible version display" data-i18n-title="ui_dual_bible_versions" data-mode="single" onclick="toggleBibleToolPanel(event)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true">
+                <g class="bible-tool-icon-single">
+                  <path d="M12 6.4C9.8 4.8 7 4.2 3.6 4.4v12.6c3.4-.2 6.2.4 8.4 2"/>
+                  <path d="M12 6.4c2.2-1.6 5-2.2 8.4-2v12.6c-3.4-.2-6.2.4-8.4 2"/>
+                  <path d="M12 6.4v12.6"/>
+                  <path d="M8.6 10.2h6.8"/>
+                </g>
+                <g class="bible-tool-icon-dual">
+                  <path d="M8.6 6.6V4.4a2 2 0 0 1 2-2h7.4a2 2 0 0 1 2 2v12.4a2 2 0 0 1-2 2h-1.2"/>
+                  <rect x="3.6" y="6.6" width="12.4" height="15" rx="2.2"/>
+                  <path d="M9.8 10.2v7"/>
+                  <path d="M7.4 12.8h4.8"/>
+                </g>
               </svg>
             </button>
             <div id="dual-version-panel" class="bible-tool-panel">
@@ -341,6 +349,13 @@
                 <input type="checkbox" id="dual-version-mode-toggle" onchange="handleDualVersionModeToggle()">
                 <span data-i18n="ui_dual_bible_versions">Dual Bible Versions</span>
               </label>
+              <div id="dual-version-layout-row" style="display:flex;align-items:center;gap:6px;margin-top:10px;">
+                <span class="settings-label" style="margin-right:2px">Layout</span>
+                <div class="dual-layout-pill-group">
+                  <button type="button" id="dual-layout-vertical" class="dual-layout-pill active" onclick="setDualLayout('vertical')">Vertical</button>
+                  <button type="button" id="dual-layout-horizontal" class="dual-layout-pill" onclick="setDualLayout('horizontal')">Horizontal</button>
+                </div>
+              </div>
               <div id="dual-version-select-row" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;">
                 <div class="settings-field" style="flex:1;min-width:180px">
                   <label class="settings-label" data-i18n="ui_primary_version">Primary Version</label>
@@ -1216,7 +1231,13 @@
         <line x1="13" y1="16" x2="21" y2="16"></line>
       </svg>
     </button>
-    <div class="page-nav-tool-left"></div>
+    <div class="page-nav-tool-left">
+      <button type="button" class="page-nav-btn page-nav-quick-btn" id="sidebar-quick-actions-btn" aria-label="Quick actions" data-i18n-aria-label="ui_quick_actions" title="Quick actions" data-i18n-title="ui_quick_actions" aria-haspopup="true" aria-expanded="false" onclick="toggleSidebarQuickActions()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13 2.5 4.5 13.2h5.9L10.6 21.5 19.5 10.6h-6.1z"></path>
+        </svg>
+      </button>
+    </div>
     <div class="page-nav-primary" aria-label="Primary navigation">
       <button class="page-nav-btn active" data-side-tab="bible" onclick="switchBottomNavSidebarTab('bible')" data-i18n="ui_tab_bible">Bible</button>
       <button class="page-nav-btn" data-side-tab="songs" onclick="switchBottomNavSidebarTab('songs')" data-i18n="ui_tab_songs">Songs</button>

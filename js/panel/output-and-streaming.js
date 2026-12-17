@@ -326,8 +326,16 @@
     #stage.mode-lt #text-layer { max-width: min(96vw, 1900px); text-align: center; }
     .jo-ref-line { margin-bottom: 8px; font-weight: 800; letter-spacing: 0.03em; display: inline-block; }
     .jo-body { font-weight: 700; }
-    .dual-primary-block { margin-bottom: 20px; }
-    .dual-secondary-wrapper { margin-top: 12px; opacity: 0.96; }
+    .dual-compare { display: flex; align-items: stretch; justify-content: center; gap: 48px; width: 100%; }
+    .dual-compare.dual-compare-horizontal { flex-direction: column; gap: 20px; }
+    .dual-compare-pane { flex: 1 1 0; min-width: 0; }
+    .dual-compare .dual-compare-pane .jo-body { width: auto; }
+    .dual-compare-divider { width: 1px; background: rgba(255,255,255,0.2); }
+    .dual-compare.dual-compare-horizontal .dual-compare-divider { width: 100%; height: 1px; }
+    .dual-compare.dual-compare-lt { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    .dual-compare.dual-compare-lt .dual-compare-pane:first-child { border-right: 1px solid rgba(255,255,255,0.18); padding-right: 14px; }
+    .dual-compare.dual-compare-lt.dual-compare-horizontal { display: flex; flex-direction: column; gap: 10px; }
+    .dual-compare.dual-compare-lt.dual-compare-horizontal .dual-compare-pane:first-child { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.18); padding-right: 0; padding-bottom: 8px; }
     #hud { position: fixed; right: 10px; top: 10px; z-index: 9; font-size: 11px; color: rgba(255,255,255,0.65); background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.15); border-radius: 7px; padding: 4px 8px; }
   </style>
 </head>
