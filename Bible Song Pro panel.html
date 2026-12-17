@@ -242,8 +242,8 @@
       <div class="sidebar-tabs">
         <div class="tab active" id="tab-bible" onclick="setSidebarTab('bible')" data-i18n="ui_tab_bible">Bible</div>
         <div class="tab" id="tab-songs" onclick="setSidebarTab('songs')" data-i18n="ui_tab_songs">Songs</div>
-        <div class="tab" id="tab-schedule" onclick="setSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</div>
         <div class="tab" id="tab-media" onclick="setSidebarTab('media')">Media</div>
+        <div class="tab" id="tab-schedule" onclick="setSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</div>
       </div>
 
       <div class="search-container">
@@ -288,21 +288,11 @@
           <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.redo()" title="Redo" aria-label="Redo">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 14 20 9l-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h1"/></svg>
           </button>
-          <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.exportDeck()" title="Save deck" aria-label="Save deck">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-          </button>
-          <button class="btn toolbar-icon-btn" type="button" onclick="document.getElementById('media-deck-input').click()" title="Open deck" aria-label="Open deck">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          </button>
-          <button class="btn toolbar-icon-btn media-toolbar-danger" type="button" onclick="bspMedia.clearAll()" title="Clear media list" aria-label="Clear media list">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </button>
-          <button class="btn toolbar-icon-btn" id="btn-media-fx" type="button" onclick="bspMedia.toggleFxPopover(event)" title="Transitions" aria-label="Transitions">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
-          </button>
-          <button class="btn toolbar-icon-btn media-toolbar-text-btn" id="btn-media-fit" type="button" onclick="bspMedia.toggleFitPopover(event)" title="Fit and output" aria-label="Fit and output">Fit</button>
-          <button class="btn toolbar-icon-btn" type="button" onclick="bspMedia.resetCoverPosition()" title="Reset output fill" aria-label="Reset output fill">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+          <!-- Everything the media program needs to be set up lives in this one
+               tool window: playback, fit, deck files and clearing the library.
+               They used to be four separate icons on a bar of nine. -->
+          <button class="btn toolbar-icon-btn media-toolbar-text-btn" id="btn-media-tools" type="button" onclick="bspMedia.toggleToolsPopover(event)" title="Media tools" aria-label="Media tools" aria-haspopup="true" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg>
           </button>
         </div>
         <div class="toolbar-mode-switch" id="toolbar-mode-switch">
@@ -424,46 +414,73 @@
           </label>
         </div>
       </div>
-      <div id="media-fx-popover" class="preset-popover media-popover" role="dialog" aria-label="Media transitions">
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:8px">
+      <!-- One tool window for the media program: playback, fit, deck files and the
+           library reset. Clear stays on the transport under the preview, so the
+           destructive library action is named and lives down here, not on the bar. -->
+      <div id="media-tools-popover" class="preset-popover media-popover media-tools-popover" role="dialog" aria-label="Media tools">
+        <div class="media-tools-head">
           <div class="workspace-state-chip">Media</div>
         </div>
-        <div class="settings-field">
-          <label class="settings-label" style="margin-bottom:6px" for="media-transition" data-i18n="common_transition">Transition</label>
-          <select id="media-transition" class="settings-select" onchange="bspMedia.onOutputOptionChange()">
-            <option value="fade">Fade</option>
-            <option value="cut">Cut</option>
-            <option value="slide">Slide</option>
-            <option value="zoom">Zoom</option>
-          </select>
+
+        <div class="media-tools-section">
+          <div class="media-tools-title">Playback</div>
+          <div class="settings-field">
+            <label class="settings-label" for="media-transition" data-i18n="common_transition">Transition</label>
+            <select id="media-transition" class="settings-select" onchange="bspMedia.onOutputOptionChange()">
+              <option value="fade">Fade</option>
+              <option value="cut">Cut</option>
+              <option value="slide">Slide</option>
+              <option value="zoom">Zoom</option>
+            </select>
+          </div>
+          <div class="settings-field">
+            <label class="settings-label" for="media-easing">Easing</label>
+            <select id="media-easing" class="settings-select" onchange="bspMedia.onOutputOptionChange()">
+              <option value="ease">Ease</option>
+              <option value="linear">Linear</option>
+              <option value="ease-in">In</option>
+              <option value="ease-out">Out</option>
+            </select>
+          </div>
         </div>
-      </div>
-      <div id="media-fit-popover" class="preset-popover media-popover" role="dialog" aria-label="Media fit">
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:8px">
-          <div class="workspace-state-chip">Media</div>
+
+        <div class="media-tools-section">
+          <div class="media-tools-title">Fit and fill</div>
+          <div class="settings-field">
+            <label class="settings-label" for="media-fit">Fit Mode</label>
+            <select id="media-fit" class="settings-select" onchange="bspMedia.onOutputOptionChange()">
+              <option value="contain">Contain</option>
+              <option value="cover">Fill</option>
+              <option value="blur">Blur Fill</option>
+            </select>
+          </div>
+          <div class="settings-field">
+            <label class="settings-label" for="media-bg-color">Background Color</label>
+            <input type="color" id="media-bg-color" class="settings-select media-popover-color" value="#000000" onchange="bspMedia.onOutputOptionChange()">
+          </div>
+          <button class="btn media-tools-action" type="button" onclick="bspMedia.resetCoverPosition()">Reset Output Fill</button>
         </div>
-        <div class="settings-field">
-          <label class="settings-label" style="margin-bottom:6px" for="media-fit">Fit Mode</label>
-          <select id="media-fit" class="settings-select" onchange="bspMedia.onOutputOptionChange()">
-            <option value="contain">Contain</option>
-            <option value="cover">Fill</option>
-            <option value="blur">Blur Fill</option>
-          </select>
+
+        <div class="media-tools-section">
+          <div class="media-tools-title">Deck file</div>
+          <div class="media-tools-row">
+            <button class="btn media-tools-action" type="button" onclick="bspMedia.exportDeck()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Save deck
+            </button>
+            <button class="btn media-tools-action" type="button" onclick="document.getElementById('media-deck-input').click()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              Open deck
+            </button>
+          </div>
         </div>
-        <div class="settings-field" style="margin-top:10px">
-          <label class="settings-label" style="margin-bottom:6px" for="media-easing">Easing</label>
-          <select id="media-easing" class="settings-select" onchange="bspMedia.onOutputOptionChange()">
-            <option value="ease">Ease</option>
-            <option value="linear">Linear</option>
-            <option value="ease-in">In</option>
-            <option value="ease-out">Out</option>
-          </select>
+
+        <div class="media-tools-section media-tools-section--danger">
+          <button class="btn media-tools-action media-tools-danger" type="button" onclick="bspMedia.clearAll()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            Clear all media
+          </button>
         </div>
-        <div class="settings-field" style="margin-top:10px">
-          <label class="settings-label" style="margin-bottom:6px" for="media-bg-color">Background Color</label>
-          <input type="color" id="media-bg-color" class="settings-select media-popover-color" value="#000000" onchange="bspMedia.onOutputOptionChange()">
-        </div>
-        <button class="btn" type="button" style="width:100%;margin-top:12px;padding:8px 10px;font-size:11px;background:var(--bg-dark)" onclick="bspMedia.resetCoverPosition()">Reset Output Fill</button>
       </div>
       <div id="output-popover" class="preset-popover output-popover">
         <h4 data-i18n="output_screens">Output Screens</h4>
@@ -1232,8 +1249,8 @@
     <div class="page-nav-primary" aria-label="Primary navigation">
       <button class="page-nav-btn active" data-side-tab="bible" onclick="switchBottomNavSidebarTab('bible')" data-i18n="ui_tab_bible">Bible</button>
       <button class="page-nav-btn" data-side-tab="songs" onclick="switchBottomNavSidebarTab('songs')" data-i18n="ui_tab_songs">Songs</button>
-      <button class="page-nav-btn" data-side-tab="schedule" onclick="switchBottomNavSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</button>
       <button class="page-nav-btn" data-side-tab="media" onclick="switchBottomNavSidebarTab('media')">Media</button>
+      <button class="page-nav-btn" data-side-tab="schedule" onclick="switchBottomNavSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</button>
     </div>
     <div class="page-nav-tool-right">
       <button class="page-nav-btn page-nav-settings-btn" id="btn-settings" onclick="openModal('settingsModal')" title="Settings" data-i18n-title="common_settings" aria-label="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="display:block"><path fill="currentColor" fill-rule="evenodd" d="M22.16,7.79 22.82,10 22.67,10.36 22.22,10.74 21.61,11.12 20.98,11.45 20.5,11.74 20.3,12 20.3,12 20.12,13.73 20.26,14.02 20.67,14.41 21.22,14.86 21.74,15.35 22.1,15.83 22.16,16.21 22.16,16.21 21.07,18.23 20.71,18.39 20.12,18.34 19.42,18.17 18.74,17.96 18.19,17.82 17.87,17.87 17.87,17.87 16.52,18.96 16.41,19.27 16.43,19.83 16.49,20.54 16.52,21.26 16.44,21.85 16.21,22.16 16.21,22.16 14,22.82 13.64,22.67 13.26,22.22 12.88,21.61 12.55,20.98 12.26,20.5 12,20.3 12,20.3 10.27,20.12 9.98,20.26 9.59,20.67 9.14,21.22 8.65,21.74 8.17,22.1 7.79,22.16 7.79,22.16 5.77,21.07 5.61,20.71 5.66,20.12 5.83,19.42 6.04,18.74 6.18,18.19 6.13,17.87 6.13,17.87 5.04,16.52 4.73,16.41 4.17,16.43 3.46,16.49 2.74,16.52 2.15,16.44 1.84,16.21 1.84,16.21 1.18,14 1.33,13.64 1.78,13.26 2.39,12.88 3.02,12.55 3.5,12.26 3.7,12 3.7,12 3.88,10.27 3.74,9.98 3.33,9.59 2.78,9.14 2.26,8.65 1.9,8.17 1.84,7.79 1.84,7.79 2.93,5.77 3.29,5.61 3.88,5.66 4.58,5.83 5.26,6.04 5.81,6.18 6.13,6.13 6.13,6.13 7.48,5.04 7.59,4.73 7.57,4.17 7.51,3.46 7.48,2.74 7.56,2.15 7.79,1.84 7.79,1.84 10,1.18 10.36,1.33 10.74,1.78 11.12,2.39 11.45,3.02 11.74,3.5 12,3.7 12,3.7 13.73,3.88 14.02,3.74 14.41,3.33 14.86,2.78 15.35,2.26 15.83,1.9 16.21,1.84 16.21,1.84 18.23,2.93 18.39,3.29 18.34,3.88 18.17,4.58 17.96,5.26 17.82,5.81 17.87,6.13 17.87,6.13 18.96,7.48 19.27,7.59 19.83,7.57 20.54,7.51 21.26,7.48 21.85,7.56 22.16,7.79ZM15.4,12a3.4,3.4 0 1,0 -6.8,0a3.4,3.4 0 1,0 6.8,0Z"/></svg></button>

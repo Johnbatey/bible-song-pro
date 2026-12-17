@@ -13,7 +13,12 @@ body[data-sidebar-tab="media"] #btn-toolbar-add,
 body[data-sidebar-tab="media"] #btn-preset,
 body[data-sidebar-tab="media"] .annotate-wrap,
 body[data-sidebar-tab="media"] .toolbar-mode-switch,
-body[data-sidebar-tab="media"] #workspace-font-size-control {
+body[data-sidebar-tab="media"] #workspace-font-size-control,
+/* The AI helper, HUD and its settings panel belong to Bible and Songs; the
+   Media program has no verse to help with. Import is the workspace's own
+   "+ Add" chip, so the top-bar icon is a second door to the same room. */
+body[data-sidebar-tab="media"] .ai-tool-group,
+body[data-sidebar-tab="media"] #btn-import {
   display: none !important;
 }
 
@@ -54,7 +59,76 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
 .media-popover {
   height: auto !important;
   min-height: 0 !important;
-  max-height: min(70vh, 420px) !important;
+  max-height: min(70vh, 560px) !important;
+  overflow-y: auto;
+}
+
+/* The media tool window: playback, fit, deck files and the library reset in
+   one place, sectioned so nothing reads as its own toolbar button any more. */
+.media-tools-popover {
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.media-tools-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.media-tools-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, .08));
+}
+
+.media-tools-section:first-of-type { border-top: 0; padding-top: 0; }
+
+.media-tools-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+
+.media-tools-row { display: flex; gap: 8px; }
+#media-tools-popover .media-tools-row .media-tools-action { flex: 1 1 0; margin: 0; }
+
+#media-tools-popover .media-tools-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .12));
+  border-radius: 6px;
+  background: var(--panel-content-bg, rgba(255, 255, 255, .04));
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#media-tools-popover .media-tools-action:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, .22));
+  background: var(--bg-panel, rgba(255, 255, 255, .06));
+}
+#media-tools-popover .media-tools-action svg { flex: 0 0 auto; }
+
+.media-tools-section--danger { padding-top: 10px; }
+
+#media-tools-popover .media-tools-danger { color: var(--danger, #ff453a); }
+#media-tools-popover .media-tools-danger:hover {
+  border-color: rgba(255, 69, 58, .5);
+  background: rgba(255, 69, 58, .1);
 }
 
 .media-popover-color {

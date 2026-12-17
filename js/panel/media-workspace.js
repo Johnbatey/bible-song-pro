@@ -1174,13 +1174,12 @@
     if (mute) mute.classList.toggle('active', previewMuted);
   }
 
+  // One tool window on the media bar now holds playback, fit, deck files and the
+  // library reset, so there is a single popover to open and close.
   function closeMediaPopovers(except) {
-    ['media-fx-popover', 'media-fit-popover'].forEach((id) => {
-      if (id === except) return;
-      $(id)?.classList.remove('open');
-    });
-    if (except !== 'media-fx-popover') $('btn-media-fx')?.classList.remove('active');
-    if (except !== 'media-fit-popover') $('btn-media-fit')?.classList.remove('active');
+    if (except !== 'media-tools-popover') $('media-tools-popover')?.classList.remove('open');
+    if (except !== 'media-tools-popover') $('btn-media-tools')?.classList.remove('active');
+    $('btn-media-tools')?.setAttribute('aria-expanded', except === 'media-tools-popover' ? 'true' : 'false');
   }
 
   // Same anchoring as positionPresetPopover: centred under its toolbar button, clamped to
@@ -1288,8 +1287,7 @@
       nav(step, lastOutputIndex >= 0);
     });
     window.addEventListener('resize', () => {
-      if ($('media-fx-popover')?.classList.contains('open')) placeMediaPopover($('media-fx-popover'), $('btn-media-fx'));
-      if ($('media-fit-popover')?.classList.contains('open')) placeMediaPopover($('media-fit-popover'), $('btn-media-fit'));
+      if ($('media-tools-popover')?.classList.contains('open')) placeMediaPopover($('media-tools-popover'), $('btn-media-tools'));
     });
     loadSettings();
     applySettingsDefaults();
@@ -1320,8 +1318,7 @@
     resetCoverPosition,
     openFilePicker: () => $('media-file-input')?.click(),
     openDeckPicker: () => $('media-deck-input')?.click(),
-    toggleFxPopover: (event) => togglePopover('media-fx-popover', 'btn-media-fx', event),
-    toggleFitPopover: (event) => togglePopover('media-fit-popover', 'btn-media-fit', event),
+    toggleToolsPopover: (event) => togglePopover('media-tools-popover', 'btn-media-tools', event),
     closePopovers: () => closeMediaPopovers(),
     onOutputOptionChange,
     onSettingsChange,
