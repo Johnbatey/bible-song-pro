@@ -74,9 +74,12 @@
     } catch (_) {}
   }
 
+  // Imported deck pages are parsed slide models, not data the storage can
+  // hold; serialize everything else and keep the deck in memory.
   function autosave() {
     try {
-      const payload = JSON.stringify({ slides, currentIndex, outputVolume, isLooping, coverPos });
+      const persistable = slides.filter((slide) => !isDeckPage(slide));
+      const payload = JSON.stringify({ slides: persistable, currentIndex, outputVolume, isLooping, coverPos });
       // A slide deck can be larger than the whole storage quota; keep it in
       // memory then, rather than losing the session to a silent throw.
       if (payload.length > 4_000_000) return;
@@ -293,8 +296,44 @@
   // slide engine (johnbatey/bible-song-pro-studio, src/renderer/slide-engine +
   // components/SlideCanvas): it parses the OOXML package and lays the slide out
   // as positioned DOM, the same code the Studio editor renders with. Here that
-  // DOM is painted into an <img> at import time, because the dock, the
-  // navigator and the stage all take images.
+  // DOM is painted into the bitmap the dock, the navigator and the stage take.
+  //
+  // A deck page is text and flat vector art, so it is rasterised at the
+  // display's own pixel width, encoded as PNG, and only re-rendered when the
+  // output size grows. Photographic pages stay JPEG. Nothing is rendered until
+  // it is about to be shown, and the bitmap is cached on the slide, with the
+  // navigator's thumbnail cut from the same bitmap rather than re-rendered.
+
+  const PHOTO_COVERAGE = 0.55;
+  let deckFontCss = null;
+
+  function outputPixelWidth() {
+    try {
+      const config = JSON.parse(localStorage.getItem('projection_stream_config_v1') || '{}');
+      const raw = String(config.canvasResolution || config.resolution || '');
+      const width = Number(raw.split('x')[0]);
+      if (width >= 640) return Math.min(3840, Math.round(width));
+    } catch (_) {}
+    if (document.getElementById('program-display-shell')?.dataset?.aspect === '9:16') return 1080;
+    return 1920;
+  }
+
+  function deckPageSize(slideSizeEmu, width) {
+    const cx = (slideSizeEmu && slideSizeEmu.cx) || 12192000;
+    const cy = (slideSizeEmu && slideSizeEmu.cy) || 6858000;
+    return { width, height: Math.max(1, Math.round(width * (cy / cx))) };
+  }
+
+  // A page that is mostly picture is the one case where JPEG pays off; text and
+  // flat art come out sharper and no bigger as PNG.
+  function deckPageIsPhotographic(deckSlide) {
+    let area = 0;
+    (deckSlide.shapes || []).forEach((shape) => {
+      if (shape.kind !== 'image' && shape.kind !== 'imagefill') return;
+      area += (Number(shape.width) / 100) * (Number(shape.height) / 100);
+    });
+    return area >= PHOTO_COVERAGE;
+  }
 
   // An SVG drawn as an image gets no stylesheet, so the deck's faces are
   // declared inside it — otherwise every slide falls back to the UI face.
@@ -306,18 +345,24 @@
     return deckFontCss;
   }
 
-  let deckFontCss = null;
+  function loadImageEl(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
 
-  function rasterizeSlide(host, slide, slideSizeEmu, width, fontScale) {
-    window.BSPPptxEngine.render(host, slide, slideSizeEmu, { width, fontScale });
+  function rasterizeSlide(host, slide, slideSizeEmu, size, fontScale) {
+    window.BSPPptxEngine.render(host, slide, slideSizeEmu, { width: size.width, fontScale });
     const board = host.firstElementChild;
     if (!board) return null;
-    const height = host.height || board.offsetHeight || Math.round(width * 9 / 16);
     const markup = new XMLSerializer().serializeToString(board);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}">`
       + `<style type="text/css">${deckFontStyles()}</style>`
-      + `<foreignObject x="0" y="0" width="${width}" height="${height}">${markup}</foreignObject></svg>`;
-    return { svg, width, height };
+      + `<foreignObject x="0" y="0" width="${size.width}" height="${size.height}">${markup}</foreignObject></svg>`;
+    return { svg, width: size.width, height: size.height };
   }
 
   function loadSvgImage(svg, width, height) {
@@ -331,25 +376,94 @@
     });
   }
 
-  async function composePptxSlide(slide, slideSizeEmu, width, height, fontScale) {
+  async function rasterizeDeckPage(deckSlide, slideSizeEmu, fontScale, width) {
+    const size = deckPageSize(slideSizeEmu, width);
     const host = document.createElement('div');
-    host.style.cssText = `position:fixed;left:-20000px;top:0;width:${width}px;height:${height}px;overflow:hidden;background:#fff;pointer-events:none`;
+    host.style.cssText = `position:fixed;left:-20000px;top:0;width:${size.width}px;height:${size.height}px;overflow:hidden;background:#fff;pointer-events:none`;
     document.body.appendChild(host);
     try {
-      const { svg } = rasterizeSlide(host, slide, slideSizeEmu, width, fontScale);
-      const img = svg ? await loadSvgImage(svg, width, height) : null;
+      const { svg } = rasterizeSlide(host, deckSlide, slideSizeEmu, size, fontScale);
+      const img = svg ? await loadSvgImage(svg, size.width, size.height) : null;
       if (!img) return null;
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = size.width;
+      canvas.height = size.height;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 0, 0, width, height);
-      return canvasToDataUrl(canvas, 0.86);
+      ctx.fillRect(0, 0, size.width, size.height);
+      ctx.drawImage(img, 0, 0, size.width, size.height);
+      const photographic = deckPageIsPhotographic(deckSlide);
+      const src = photographic ? canvasToDataUrl(canvas, 0.92) : canvas.toDataURL('image/png');
+      return { src, width: size.width, height: size.height, photographic };
+    } catch (err) {
+      console.warn('Deck page render failed', err);
+      return null;
     } finally {
       host.remove();
     }
+  }
+
+  async function bitmapThumb(src, width) {
+    const img = await loadImageEl(src);
+    if (!img) return null;
+    const scale = Math.min(1, width / img.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  }
+
+  function isDeckPage(slide) {
+    return !!slide && slide.type === 'slide' && (!!slide.deckSlide || !!slide.deck);
+  }
+
+  // Renders a page the first time anything asks to see it. A page already
+  // drawn at this width is reused as-is; a wider output re-renders it.
+  async function ensureDeckBitmap(slide) {
+    if (!isDeckPage(slide)) return slide && slide.src;
+    const width = outputPixelWidth();
+    if (slide.src && slide.bitmapWidth >= width) return slide.src;
+    if (!slide.deckSlide && slide.deck) {
+      const index = Number(String(slide.name).match(/P(\d+)\)$/)?.[1] || 0) - 1;
+      slide.deckSlide = await slide.deck.loadSlide(index);
+      if (!slide.deckSlide) return slide.src;
+    }
+    const rendered = await rasterizeDeckPage(slide.deckSlide, slide.slideSizeEmu, slide.fontScale, width);
+    if (!rendered) return slide.src;
+    slide.src = rendered.src;
+    slide.bitmapWidth = rendered.width;
+    slide.bitmapHeight = rendered.height;
+    slide.photographic = rendered.photographic;
+    slide.thumb = await bitmapThumb(rendered.src, 360);
+    return slide.src;
+  }
+
+  // Background pass over a deck so the navigator fills in page by page; the
+  // page the operator is looking at always takes priority over this queue.
+  let deckRenderQueue = [];
+  let deckRenderRunning = false;
+
+  function queueDeckRenders(groupName) {
+    slides.forEach((slide, index) => {
+      if (isDeckPage(slide) && slide.project === groupName && !slide.src) deckRenderQueue.push(index);
+    });
+    if (deckRenderRunning) return;
+    deckRenderRunning = true;
+    const step = async () => {
+      while (deckRenderQueue.length) {
+        const index = deckRenderQueue.shift();
+        const slide = slides[index];
+        if (!slide || slide.src) continue;
+        await ensureDeckBitmap(slide);
+        render();
+      }
+      deckRenderRunning = false;
+    };
+    step();
   }
 
   async function importPptx(file, baseName) {
@@ -361,28 +475,36 @@
     }
     let deck = null;
     try {
-      deck = await engine.parseDeck(await arrayBufferFromFile(file));
+      deck = await engine.openDeck(await arrayBufferFromFile(file));
     } catch (err) {
       console.warn('PPTX parse failed', err);
     }
-    if (!deck || !deck.slides.length) {
+    if (!deck || !deck.slideCount) {
       const src = makeTextSlide(baseName, 'No slides found in this PPTX file.');
       slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true });
       return;
     }
-    const width = 1280;
-    const height = Math.max(480, Math.min(1600, Math.round(width * (deck.slideSizeEmu.cy / deck.slideSizeEmu.cx))));
-    for (let i = 0; i < deck.slides.length; i += 1) {
-      let src = null;
-      try {
-        src = await composePptxSlide(deck.slides[i], deck.slideSizeEmu, width, height, deck.fontScale);
-      } catch (err) {
-        console.warn('PPTX slide render failed', err);
-      }
-      const finalSrc = src || makeTextSlide(baseName, `Slide ${i + 1} could not be drawn.`);
-      slides.push({ type: 'img', src: finalSrc, thumb: finalSrc, name: `${baseName} (P${i + 1})`, project: baseName, enabled: true });
-      render();
-    }
+    const first = slides.length;
+    const page = (index) => ({
+      type: 'slide',
+      deckSlide: null,
+      deck,
+      slideSizeEmu: deck.slideSizeEmu,
+      fontScale: deck.fontScale,
+      src: null,
+      thumb: null,
+      bitmapWidth: 0,
+      name: `${baseName} (P${index + 1})`,
+      project: baseName,
+      enabled: true
+    });
+    for (let i = 0; i < deck.slideCount; i += 1) slides.push(page(i));
+    render();
+    await ensureDeckBitmap(slides[first]);
+    if (slides[first + 1]) await ensureDeckBitmap(slides[first + 1]);
+    render();
+    setPreview(first);
+    queueDeckRenders(baseName);
   }
 
   async function importDocx(file, baseName) {
@@ -527,6 +649,24 @@
     };
   }
 
+  // Page changes must not rebuild the dock and the navigator: the tiles carry
+  // data URLs now, so a full render costs more than the raster it follows.
+  function refreshSelection() {
+    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
+    const dock = $('media-dock-strip');
+    if (dock) {
+      dock.querySelectorAll('.media-dock-card').forEach((card) => {
+        card.classList.toggle('active', card.title === activeName);
+      });
+    }
+    const strip = $('media-nav-strip');
+    if (strip) {
+      strip.querySelectorAll('.media-nav-tile').forEach((tile) => {
+        tile.classList.toggle('active', Number(tile.dataset.slideIndex) === currentIndex);
+      });
+    }
+  }
+
   function render() {
     const query = String($('media-search-in')?.value || '').toLowerCase();
     const zoom = clamp(Number($('media-zoom')?.value) || 95, 30, 100);
@@ -548,7 +688,7 @@
         card.title = group.name;
         card.innerHTML = `
           <button type="button" class="media-dock-open">
-            <span class="media-dock-thumb"><img src="${esc(cover.slide.thumb || cover.slide.src)}" alt=""></span>
+            <span class="media-dock-thumb">${cover.slide.thumb || cover.slide.src ? `<img src="${esc(cover.slide.thumb || cover.slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}</span>
             <span class="media-dock-foot">
               <span class="media-dock-labels">
                 <span class="media-dock-name">${esc(group.name)}</span>
@@ -584,10 +724,11 @@
       items.forEach(({ slide, index }) => {
         const tile = document.createElement('button');
         tile.type = 'button';
+        tile.dataset.slideIndex = String(index);
         tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${slide.enabled === false ? ' disabled' : ''}`;
         tile.title = slide.name || `Media ${index + 1}`;
         tile.innerHTML = `
-          <span class="media-nav-thumb"><img src="${esc(slide.thumb || slide.src)}" alt=""><span class="media-nav-num">${index + 1}</span></span>
+          <span class="media-nav-thumb">${slide.thumb || slide.src ? `<img src="${esc(slide.thumb || slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}<span class="media-nav-num">${index + 1}</span></span>
           <span class="media-nav-name">${esc(slide.name || `Media ${index + 1}`)}</span>
         `;
         tileActions(tile, index);
@@ -601,7 +742,7 @@
     updateTransportUi();
   }
 
-  function setPreview(index) {
+  async function setPreview(index) {
     if (!Number.isFinite(index) || index < 0 || index >= slides.length) {
       currentIndex = -1;
       selectedIndex = -1;
@@ -609,10 +750,22 @@
       render();
       return;
     }
+    const slide = slides[index];
+    if (isDeckPage(slide) && !slide.src) {
+      currentIndex = index;
+      selectedIndex = index;
+      drawPreview();
+      render();
+      await ensureDeckBitmap(slide);
+      const next = slides[index + 1];
+      if (isDeckPage(next) && next.project === slide.project) ensureDeckBitmap(next);
+    }
+    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
     currentIndex = index;
     selectedIndex = index;
     drawPreview();
-    render();
+    if (activeName !== projectOf(slide)) render();
+    else refreshSelection();
     autosave();
   }
 
@@ -636,6 +789,7 @@
       const bg = document.createElement('img');
       bg.className = 'media-preview-bg';
       bg.src = slide.thumb || slide.src;
+      if (!bg.src) bg.removeAttribute('src');
       frame.appendChild(bg);
     }
     if (slide.type === 'video') {
@@ -662,6 +816,8 @@
       frame.appendChild(card);
       previewMediaEl = audio;
       startScrubTimer();
+    } else if (!slide.src) {
+      frame.innerHTML = '<div class="media-preview-placeholder">Rendering page…</div>';
     } else {
       const img = document.createElement('img');
       img.src = slide.src;
@@ -683,9 +839,14 @@
     return targetIndex < lastOutputIndex ? -1 : 1;
   }
 
-  function project() {
+  async function project() {
     const slide = slides[currentIndex];
     if (!slide || slide.enabled === false) return;
+    if (isDeckPage(slide) && !slide.src) {
+      await ensureDeckBitmap(slide);
+      drawPreview();
+      render();
+    }
     const payload = {
       slide: compactSlide(slide),
       fit: currentFit(),
@@ -733,12 +894,11 @@
     return -1;
   }
 
-  function nav(dir, send) {
+  async function nav(dir, send) {
     const next = findNextEnabled(currentIndex, dir);
-    if (next !== -1) {
-      setPreview(next);
-      if (send) project();
-    }
+    if (next === -1) return;
+    await setPreview(next);
+    if (send) project();
   }
 
   function toggleEnabledSelected() {

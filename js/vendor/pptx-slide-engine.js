@@ -35,6 +35,7 @@ var BSPPptxEngine = (() => {
   // entry.ts
   var entry_exports = {};
   __export(entry_exports, {
+    openDeck: () => openDeck,
     parseDeck: () => parseDeck,
     render: () => render
   });
@@ -3053,6 +3054,58 @@ var BSPPptxEngine = (() => {
       return { slides, slideSizeEmu, fontScale };
     } finally {
       restore(saved);
+    }
+  }
+  async function openDeck(bytes) {
+    const zip2 = await jszip_shim_default.loadAsync(bytes, { checkCRC32: false, createFolders: false });
+    const saved = capture();
+    let slideSizeEmu = { cx: 12192e3, cy: 6858e3 };
+    let keys = [];
+    try {
+      beginScopedParse();
+      state.loadedPptxZip = zip2;
+      await updatePptxSlideSizeFromZip(zip2);
+      await updatePptxThemeFromZip(zip2);
+      keys = await getSlideKeysInPresentationOrder(zip2);
+      slideSizeEmu = { ...state.pptxSlideSizeEmu };
+    } finally {
+      restore(saved);
+    }
+    const fontScale = 12192e3 / (slideSizeEmu.cx || 12192e3);
+    const faceBooks = /* @__PURE__ */ new Map();
+    async function loadSlide(index) {
+      const key = keys[index];
+      if (!key) return null;
+      const scoped = capture();
+      try {
+        beginScopedParse();
+        state.loadedPptxZip = zip2;
+        await updatePptxSlideSizeFromZip(zip2);
+        await updatePptxThemeFromZip(zip2);
+        const slide = await parseModifierSlide(zip2, key, index + 1);
+        const rels = await getRelationshipEntriesForPart(zip2, key);
+        const layoutRel = rels.find((rel) => String(rel.type).includes("/slideLayout"));
+        const layoutTarget = layoutRel ? layoutRel.target : "";
+        if (!faceBooks.has(layoutTarget)) {
+          const layoutDoc = layoutRel ? await loadXmlDocumentFor(zip2, layoutRel.target) : null;
+          faceBooks.set(layoutTarget, faceBookForLayout(layoutDoc));
+        }
+        fillRunFaces(slide, faceBooks.get(layoutTarget));
+        return slide;
+      } catch (err) {
+        console.warn("Slide parse failed", index, err);
+        return null;
+      } finally {
+        restore(scoped);
+      }
+    }
+    return { slideCount: keys.length, slideSizeEmu, fontScale, loadSlide };
+  }
+  async function loadXmlDocumentFor(zip2, target) {
+    try {
+      return await loadXmlDocFromZip(zip2, target);
+    } catch (_) {
+      return null;
     }
   }
   function render(host, slide, slideSizeEmu, options) {

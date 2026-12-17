@@ -537,6 +537,15 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
 }
 
 /* Absolute so a tall portrait frame cannot push the 16:9 box open. */
+/* A deck page that has not been rasterised yet keeps the box, not a broken
+   image: pages render the first time they are shown. */
+.media-thumb-pending {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: linear-gradient(135deg, #1b2029, #232a35);
+}
+
 .media-dock-thumb img,
 .media-nav-thumb img {
   position: absolute;
