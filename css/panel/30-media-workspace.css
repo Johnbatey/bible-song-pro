@@ -230,7 +230,9 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   border: 1px solid rgba(255,255,255,.1);
   border-radius: 8px;
   overflow: hidden;
-  background: #000;
+  /* Letterbox bars follow the panel, not a black slab: on a light theme the
+     uneven sides of a 16:9 page sat inside pure black and read as a hole. */
+  background: var(--bg-panel, #000);
   display: flex;
   align-items: center;
   justify-content: center;
