@@ -459,7 +459,12 @@
   // ---------------------------------------------------------------------------
   function openPopup() {
     const node = ensurePopup();
-    node.classList.add('open');
+    /* Anchored to its own button through the toolbar overlay: the popup used to
+       sit in the viewport's top-right corner whatever the button was doing, and
+       inside the projection column it was painted under the workspace. */
+    const anchor = document.getElementById('btn-ai-control');
+    if (typeof openToolbarOverlay === 'function' && anchor) openToolbarOverlay(node, anchor, { align: 'end' });
+    else node.classList.add('open');
     renderAll();
     startCostTimer();
     // The helper answers with a fresh snapshot, so the popup reflects reality even
@@ -468,7 +473,10 @@
   }
 
   function closePopup() {
-    if (popup) popup.classList.remove('open');
+    if (popup) {
+      if (typeof closeToolbarOverlay === 'function') closeToolbarOverlay(popup);
+      else popup.classList.remove('open');
+    }
     stopCostTimer();
   }
 

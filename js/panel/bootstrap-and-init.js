@@ -892,6 +892,7 @@
     if (ui.dualVersionModeEnabled != null) {
       setDualVersionModeEnabled(!!ui.dualVersionModeEnabled, { silent: true });
     }
+    if (ui.dualVersionLastSecondaryId) dualVersionLastSecondaryId = ui.dualVersionLastSecondaryId;
     if (ui.dualVersionSecondaryId != null) {
       setDualVersionSecondaryId(ui.dualVersionSecondaryId, { silent: true });
     }
@@ -1147,46 +1148,12 @@
       setPresetPopoverOpen(!presetPopoverOpen);
     }
 
-    function measureDualVersionPanelHeight() {
-      const sourcePanel = document.getElementById('dual-version-panel');
-      if (!sourcePanel) return null;
-      const clone = sourcePanel.cloneNode(true);
-      clone.id = '';
-      clone.classList.add('open');
-      clone.style.visibility = 'hidden';
-      clone.style.pointerEvents = 'none';
-      clone.style.left = '-9999px';
-      clone.style.top = '-9999px';
-      clone.style.display = 'flex';
-      const sourceRow = document.getElementById('dual-version-select-row');
-      const cloneRow = clone.querySelector('#dual-version-select-row');
-      if (cloneRow) {
-        cloneRow.id = '';
-        cloneRow.style.display = 'flex';
-      }
-      const cloneToggle = clone.querySelector('#dual-version-mode-toggle');
-      if (cloneToggle) {
-        cloneToggle.id = '';
-        cloneToggle.checked = true;
-      }
-      document.body.appendChild(clone);
-      const measuredHeight = Math.ceil(clone.getBoundingClientRect().height);
-      clone.remove();
-      return measuredHeight || null;
-    }
-
     function syncPresetPopoverHeight() {
       const pop = document.getElementById('preset-popover');
       if (!pop) return;
       pop.style.height = '';
       pop.style.minHeight = '';
       pop.style.maxHeight = '';
-      const matchedHeight = measureDualVersionPanelHeight();
-      if (matchedHeight) {
-        pop.style.height = `${matchedHeight}px`;
-        pop.style.minHeight = `${matchedHeight}px`;
-        pop.style.maxHeight = `${matchedHeight}px`;
-      }
     }
 
     function positionPresetPopover() {
@@ -1244,18 +1211,27 @@
       const btn = document.getElementById('btn-open-standalone-output');
       if (!pop || !btn) return;
       if (outputPopoverOpen) {
-        pop.classList.remove('open');
-        outputPopoverOpen = false;
+        closeOutputPopover();
         return;
       }
       const host = document.getElementById('output-screen-list-popover');
       if (host) host.innerHTML = `<div class="placeholder">${esc(t('output_detecting_displays'))}</div>`;
-      positionPopover(pop, btn);
-      pop.classList.add('open');
+      /* Opened through the toolbar overlay: the projection column clips its
+         overflow and paints over anything left inside it. */
+      if (typeof openToolbarOverlay === 'function') openToolbarOverlay(pop, btn, { align: 'start' });
+      else { positionPopover(pop, btn); pop.classList.add('open'); }
       outputPopoverOpen = true;
       await refreshOutputScreenList({ forcePrompt: true }).catch(() => {});
       renderOutputScreenPopover();
-      positionPopover(pop, btn);
+      if (typeof openToolbarOverlay === 'function') openToolbarOverlay(pop, btn, { align: 'start' });
+      else positionPopover(pop, btn);
+    }
+
+    function closeOutputPopover() {
+      const pop = document.getElementById('output-popover');
+      if (pop && typeof closeToolbarOverlay === 'function') closeToolbarOverlay(pop);
+      else if (pop) pop.classList.remove('open');
+      outputPopoverOpen = false;
     }
 
     async function openStandaloneOutputOnScreen(screenId) {
@@ -1274,9 +1250,7 @@
           ? t('output_selected_display').replace('{display}', chosen.label || 'output screen')
           : t('output_screen_selected'));
       }
-      const pop = document.getElementById('output-popover');
-      if (pop) pop.classList.remove('open');
-      outputPopoverOpen = false;
+      closeOutputPopover();
     }
     
     function injectFontFace(font) {
@@ -3589,8 +3563,7 @@
         const outputPop = document.getElementById('output-popover');
         const outputBtn = document.getElementById('btn-open-standalone-output');
         if (outputPop && outputBtn && outputPopoverOpen && !(outputPop.contains(e.target) || outputBtn.contains(e.target))) {
-          outputPop.classList.remove('open');
-          outputPopoverOpen = false;
+          closeOutputPopover();
         }
       });
       
@@ -3599,9 +3572,7 @@
           setPresetPopoverOpen(false);
         }
         if (e.key === 'Escape' && outputPopoverOpen) {
-          const outputPop = document.getElementById('output-popover');
-          if (outputPop) outputPop.classList.remove('open');
-          outputPopoverOpen = false;
+          closeOutputPopover();
         }
       });
     }
@@ -4910,9 +4881,7 @@
 
       if (!obsSafeMode) return;
 
-      outputPopoverOpen = false;
-      const outputPopover = document.getElementById('output-popover');
-      if (outputPopover) outputPopover.classList.remove('open');
+      closeOutputPopover();
       const streamOverlay = document.getElementById('pgm-stream-settings-overlay');
       if (streamOverlay) streamOverlay.classList.remove('open');
     }

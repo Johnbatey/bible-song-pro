@@ -406,7 +406,6 @@
         '#bible-ref-picker',
         '#nav-mirror-results',
         '#nav-mirror-bible-ref-picker',
-        '#dual-version-primary-menu',
         '#dual-version-secondary-menu',
         '#scene-list',
         '#sources-list',
