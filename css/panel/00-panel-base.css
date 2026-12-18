@@ -13623,7 +13623,6 @@
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 9px;
       background: transparent;
       transition: border-color 0.15s ease;
@@ -13638,15 +13637,25 @@
       padding: 0;
     }
 
-    /* Any colour picker in a settings page renders as the same small swatch. */
+    /* Any colour picker in a settings page renders as the same small swatch.
+       The hairline is what separates the value from the sheet: white needed an
+       edge on paperlight and black needed one on skyline, so each theme gets a
+       ring that reads against its own surface, plus an inner ring so a fill
+       that matches the surface still shows its bounds. */
     #settingsModal input[type="color"] {
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.28) !important;
       border-radius: 9px;
       background: transparent;
       cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+    }
+
+    [data-theme-mode="light"] #settingsModal input[type="color"] {
+      border-color: rgba(0, 0, 0, 0.28) !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
     }
 
     #settingsModal input[type="color"]::-webkit-color-swatch-wrapper {
