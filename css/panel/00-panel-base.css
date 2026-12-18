@@ -17610,7 +17610,8 @@ html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair {
   gap: 8px;
 }
 
-html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button {
+html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button,
+html:not([data-theme-mode="light"]) .nav-row .nav-live-letter {
   width: 50px !important;
   min-width: 50px !important;
   height: 50px !important;
@@ -17620,6 +17621,35 @@ html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button {
   border: 1px solid var(--bsp-border) !important;
   color: var(--bsp-text) !important;
   font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+html:not([data-theme-mode="light"]) .nav-row .nav-live-letter.btn-live {
+  background: var(--bsp-accent) !important;
+  border-color: var(--bsp-accent) !important;
+  color: var(--accent-ink, #ffffff) !important;
+}
+
+/* Light themes keep the dock row short: 34×17, radius 6, accent fill — the
+   arrow pair's own geometry, so C and P sit in the same ring as they do dark. */
+html[data-theme-mode="light"] .nav-row .nav-live-letter {
+  width: auto !important;
+  min-width: 34px !important;
+  height: 17px !important;
+  min-height: 17px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  background: var(--bsp-accent, var(--accent)) !important;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  color: var(--accent-ink, #ffffff) !important;
+}
+
+/* Clear is the take-down: it only reddens when a hand is over it. */
+.nav-row .nav-live-letter#btn-clear-live:hover {
+  border-color: var(--danger, #ff453a) !important;
+  color: var(--danger, #ff453a) !important;
 }
 
 /* --- Click stability -------------------------------------------------

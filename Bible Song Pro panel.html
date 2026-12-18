@@ -595,8 +595,11 @@
 
       <div class="live-controls">
         <div class="nav-row">
-          <button class="btn" style="background:#444;padding:0 6px" onclick="clearOutput()"><span data-i18n="common_clear">Clear</span></button>
-          <button class="btn btn-live" id="btn-project-live" style="white-space:nowrap;padding:0 14px;min-width:126px" onclick="projectLive(true)"><span data-i18n="common_project_live">Project Live</span></button>
+          <!-- Clear and Project Live at the weight of the arrow pair beside
+               them: one letter each, the words on the tooltip, so the transport
+               stops eating the row the search field needs. -->
+          <button class="btn nav-live-letter" id="btn-clear-live" type="button" title="Clear output" aria-label="Clear output" data-i18n-title="common_clear" onclick="clearOutput()">C</button>
+          <button class="btn btn-live nav-live-letter" id="btn-project-live" type="button" title="Project Live" aria-label="Project Live" data-i18n-title="common_project_live" onclick="projectLive(true)">P</button>
           <div class="nav-mirror-wrap" style="position:relative;display:flex;align-items:center;min-width:0">
             <input type="text" id="nav-mirror-search" placeholder="Search..." data-i18n-placeholder="ui_search_generic" autocomplete="off" style="width:100%;background:var(--panel-content-bg);border:1px solid var(--border);color:var(--text);padding:8px 64px 8px 12px;border-radius:8px;font-size:12px;font-family:inherit;box-sizing:border-box">
             <button type="button" id="nav-mirror-ref-pin-current" class="nav-mirror-search-tool" title="Pin current reference" data-i18n-title="ui_pin_current_reference">P</button>
