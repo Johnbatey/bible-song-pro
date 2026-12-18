@@ -13973,6 +13973,34 @@
       box-shadow: none;
     }
 
+    /* The feedback page's neutral parts are white-on-white in the light themes. */
+    [data-theme-mode="light"] #settingsModal .feedback-note {
+      border-color: rgba(0, 0, 0, 0.10);
+      background: rgba(0, 0, 0, 0.035);
+      color: #5d564c;
+    }
+
+    [data-theme-mode="light"] #settingsModal .feedback-note a {
+      color: #2b2620;
+    }
+
+    [data-theme-mode="light"] #settingsModal .feedback-btn-outline,
+    [data-theme-mode="light"] #settingsModal .feedback-btn-secondary {
+      background: rgba(0, 0, 0, 0.045);
+      border-color: rgba(0, 0, 0, 0.12);
+      color: #2b2620;
+    }
+
+    [data-theme-mode="light"] #settingsModal .feedback-btn-outline:hover,
+    [data-theme-mode="light"] #settingsModal .feedback-btn-secondary:hover {
+      background: rgba(0, 0, 0, 0.08);
+      color: #16130f;
+    }
+
+    [data-theme-mode="light"] #settingsModal .feedback-textarea::placeholder {
+      color: #6f675c;
+    }
+
     #settingsModal .feedback-btn-primary:hover {
       filter: brightness(1.08);
     }
