@@ -14005,6 +14005,9 @@
 
     .settings-slider {
       width: 100%;
+      /* Chromium gives a range input a 2px margin, which hangs a full-width
+         slider 2px past the column on both sides. */
+      margin: 0;
       height: 4px;
       border-radius: 2px;
       background: rgba(255,255,255,0.10);
