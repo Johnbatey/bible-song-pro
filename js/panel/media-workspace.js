@@ -871,6 +871,10 @@
     autosave();
   }
 
+  // The last picture the stage drew, so a page that is still rendering can be
+  // covered by it instead of by an empty frame.
+  let lastPreviewSrc = null;
+
   function drawPreview() {
     stopScrubTimer();
     const frame = $('media-preview-frame');
@@ -884,6 +888,7 @@
     updatePanOverlay();
     if (!slide) {
       frame.innerHTML = '<div class="media-preview-placeholder">Add media to begin.</div>';
+      lastPreviewSrc = null;
       updateTransportUi();
       return;
     }
@@ -919,12 +924,28 @@
       previewMediaEl = audio;
       startScrubTimer();
     } else if (!slide.src) {
-      frame.innerHTML = '<div class="media-preview-placeholder">Rendering page…</div>';
+      // The page is still being drawn at full size. Its thumbnail is already in
+      // hand, so the stage keeps a picture of the page it is turning to instead
+      // of blanking to a placeholder — the flash read as the whole panel
+      // flickering on every page turn. With no thumbnail either, the last page
+      // the stage drew stays up until this one is ready.
+      const hold = slide.thumb || lastPreviewSrc;
+      if (hold) {
+        const still = document.createElement('img');
+        still.className = 'media-preview-placeholder-page';
+        still.src = hold;
+        still.alt = '';
+        still.classList.toggle('media-preview-stale', !slide.thumb);
+        frame.appendChild(still);
+      } else {
+        frame.innerHTML = '<div class="media-preview-placeholder">Rendering page…</div>';
+      }
     } else {
       const img = document.createElement('img');
       img.src = slide.src;
       img.style.objectPosition = `${coverPos.x}% ${coverPos.y}%`;
       frame.appendChild(img);
+      lastPreviewSrc = slide.src;
     }
     updateTransportUi();
   }
