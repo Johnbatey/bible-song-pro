@@ -966,6 +966,24 @@ body.board-box-16x9 .media-board .media-nav-tile .media-nav-thumb {
   background: transparent;
 }
 
+/* A rail card follows its deck's pages too: a portrait deck gets a portrait
+   card instead of its page sitting in a 16:9 letterbox. */
+.media-rail .media-dock-thumb {
+  position: static;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.media-rail .media-dock-thumb img {
+  position: static;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+}
+
 /* Absolute so a tall portrait frame cannot push the 16:9 box open. */
 /* A deck page that has not been rasterised yet keeps the box, not a broken
    image: pages render the first time they are shown. */
