@@ -183,6 +183,12 @@
           { id: 'shorten-bible-books', labelKey: 'settings_shorten_bible_books' },
           { id: 'version-switch-updates-live', labelKey: 'settings_version_switch_updates_output' }
         ]
+      },
+      {
+        // The verse font stepper lived in the top bar; it belongs with the
+        // other per-workspace controls, in the quick actions panel.
+        titleKey: 'common_font_size',
+        items: [{ type: 'stepper', label: '' }]
       }
     ];
 
