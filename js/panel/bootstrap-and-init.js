@@ -4092,6 +4092,23 @@
       _pgmUpdateUllStatusUi();
     }
 
+    // Trailing part of the settings sheet that belongs to a mode, not to a
+    // separate page: typography, shadow and background live in one hidden set of
+    // controls and are mounted into whichever mode page is open, so the same
+    // element (and the same state) is shown under Full Screen and under Lower
+    // Third instead of being duplicated into two bindings.
+    function mountSettingsSharedBlocks(tabId) {
+      const panel = document.querySelector(`.sm-tab-panel[data-sm-panel="${tabId}"]`);
+      if (!panel) return;
+      document.querySelectorAll('.settings-shared-block').forEach((block) => {
+        const slot = panel.querySelector(`.settings-shared-slot[data-shared-slot="${block.dataset.sharedBlock}"]`);
+        if (slot && block.parentElement !== slot) slot.appendChild(block);
+        block.querySelectorAll('[data-settings-mode]').forEach((el) => {
+          el.style.display = el.dataset.settingsMode === tabId ? '' : 'none';
+        });
+      });
+    }
+
     function switchSettingsTab(tabId) {
       const targetItem = document.querySelector(`.sm-sidebar-item[data-sm-tab="${tabId}"]`);
       if (targetItem && targetItem.style.display === 'none') {
@@ -4105,6 +4122,7 @@
       document.querySelectorAll('.sm-tab-panel').forEach(panel => {
         panel.classList.toggle('active', panel.dataset.smPanel === tabId);
       });
+      if (tabId === 'fullscreen' || tabId === 'lowerthird') mountSettingsSharedBlocks(tabId);
     }
 
     let feedbackSuccessOverlayTimer = null;

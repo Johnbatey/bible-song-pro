@@ -12791,9 +12791,11 @@
       min-height: 0;
       overflow: hidden;
     }
+    /* Narrower rail: the sheet is a two-pane read, and the extra 36px the old
+      220px rail held were spent on empty space beside short labels. */
     .sm-sidebar {
-      width: 220px;
-      min-width: 220px;
+      width: 184px;
+      min-width: 184px;
       background: var(--bg-panel, #1e1e2e);
       border-right: 1px solid rgba(255,255,255,0.08);
       display: flex;
@@ -12808,10 +12810,10 @@
     .sm-sidebar-item {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 8px 14px;
+      gap: 8px;
+      padding: 8px 10px;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12.5px;
       /* Labels stay bright while the glyph beside them stays muted. */
       color: var(--sm-sidebar-label, #ededef);
       white-space: nowrap;
@@ -12871,6 +12873,42 @@
     }
     .sm-tab-panel .settings-category-content {
       padding: 8px 18px 16px;
+    }
+
+    /* Each mode page is the inspector the reference design gives its right
+       sidebar: named groups in one column, hairline rules between them. */
+    .settings-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+    .settings-section:first-child {
+      border-top: none;
+      padding-top: 4px;
+    }
+    .settings-section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    [data-theme-mode="light"] .settings-section-title {
+      color: #6b635a;
+    }
+    .settings-shared-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .settings-mode-slot {
+      display: contents;
+    }
+    .settings-shared-slot:empty {
+      display: none;
     }
 
     /* Clean Settings Design (VS Code-inspired) */
@@ -13844,6 +13882,21 @@
     [data-theme-mode="light"] #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn.active {
       background: rgba(0, 0, 0, 0.1);
       color: #1c1c1e;
+    }
+
+    /* The dark ink above was never given a light companion, so an unselected
+       On/Off pill read as white type on a white sheet, and the secondary
+       buttons kept white labels on a light surface. */
+    [data-theme-mode="light"] #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn {
+      color: rgba(0, 0, 0, 0.55);
+    }
+
+    [data-theme-mode="light"] #settingsModal .settings-field .btn,
+    [data-theme-mode="light"] #settingsModal .settings-row .btn,
+    [data-theme-mode="light"] #settingsModal .mini-toggle + div .btn {
+      background: rgba(0, 0, 0, 0.05) !important;
+      border-color: rgba(0, 0, 0, 0.12) !important;
+      color: #2b2620 !important;
     }
 
     @media (max-width: 760px) {

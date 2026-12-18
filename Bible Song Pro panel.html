@@ -1325,14 +1325,6 @@
             <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
             <span data-i18n="settings_custom_mode_style">Custom Mode Style</span>
           </div>
-          <div class="sm-sidebar-item" data-sm-tab="typography" onclick="switchSettingsTab('typography')">
-            <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-            <span data-i18n="settings_typography_colors">Typography & Colors</span>
-          </div>
-          <div class="sm-sidebar-item" data-sm-tab="background" onclick="switchSettingsTab('background')">
-            <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <span data-i18n="settings_background">Background</span>
-          </div>
           <div class="sm-sidebar-item" data-sm-tab="song" onclick="switchSettingsTab('song')">
             <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
             <span data-i18n="settings_song_options">Song Options</span>
@@ -1376,11 +1368,246 @@
         </div>
         <!-- Content pane -->
         <div class="sm-content">
+        <div id="settings-shared-source" hidden>
+          <div class="settings-shared-block" data-shared-block="typography">
+            <div class="settings-row">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_font_family">Font Family</label>
+                            <div style="display:flex;gap:8px;align-items:center">
+                              <select id="font-family" class="settings-select" onchange="onAnyControlChange()">
+                                <option value="'Montserrat',sans-serif">Montserrat</option>
+                                <option value="'Segoe UI',sans-serif">Segoe UI</option>
+                                <option value="'CMGSans',sans-serif">CMGSans</option>
+                                <option value="'CustomFont',sans-serif">Custom Font</option>
+                                <!-- Noto families for wide script coverage -->
+                                <option value="'Noto Sans',sans-serif">Noto Sans (multi)</option>
+                                <option value="'Noto Sans Arabic',sans-serif">Noto Sans Arabic</option>
+                                <option value="'Noto Sans Hebrew',sans-serif">Noto Sans Hebrew</option>
+                                <option value="'Noto Sans Devanagari',sans-serif">Noto Sans Devanagari (Hindi, Maithili)</option>
+                                <option value="'Noto Sans Bengali',sans-serif">Noto Sans Bengali</option>
+                                <option value="'Noto Sans Gurmukhi',sans-serif">Noto Sans Gurmukhi (Punjabi)</option>
+                                <option value="'Noto Sans Gujarati',sans-serif">Noto Sans Gujarati</option>
+                                <option value="'Noto Sans Tamil',sans-serif">Noto Sans Tamil</option>
+                                <option value="'Noto Sans Telugu',sans-serif">Noto Sans Telugu</option>
+                                <option value="'Noto Sans Kannada',sans-serif">Noto Sans Kannada</option>
+                                <option value="'Noto Sans Malayalam',sans-serif">Noto Sans Malayalam</option>
+                                <option value="'Noto Sans Sinhala',sans-serif">Noto Sans Sinhala</option>
+                                <option value="'Noto Sans Myanmar',sans-serif">Noto Sans Myanmar</option>
+                                <option value="'Noto Sans Ethiopic',sans-serif">Noto Sans Ethiopic (Amharic)</option>
+                                <option value="'Noto Sans Thai',sans-serif">Noto Sans Thai</option>
+                                <option value="'Noto Sans Lao',sans-serif">Noto Sans Lao</option>
+                                <option value="'Noto Sans Khmer',sans-serif">Noto Sans Khmer</option>
+                                <option value="'Noto Sans SC',sans-serif">Noto Sans SC (Simplified Chinese)</option>
+                                <option value="'Noto Sans TC',sans-serif">Noto Sans TC (Traditional Chinese)</option>
+                                <option value="'Noto Sans JP',sans-serif">Noto Sans JP (Japanese)</option>
+                                <option value="'Noto Sans KR',sans-serif">Noto Sans KR (Korean)</option>
+                                <option value="'Noto Serif',serif">Noto Serif</option>
+                              </select>
+                              <button class="btn" style="background:var(--bg-dark);padding:8px 10px" onclick="detectFontForCurrentBible()" data-i18n="settings_auto_detect">Auto-detect</button>
+                            </div>
+                          </div>
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_font_weight">Font Weight</label>
+                            <select id="font-weight" class="settings-select" onchange="onAnyControlChange()">
+                              <option value="400">Regular (400)</option>
+                              <option value="500">Medium (500)</option>
+                              <option value="600">Semi-Bold (600)</option>
+                              <option value="700" selected>Bold (700)</option>
+                              <option value="800">Extra-Bold (800)</option>
+                              <option value="900">Black (900)</option>
+                            </select>
+                          </div>
+                        </div>
+            <div class="settings-field">
+                          <label class="settings-label" data-i18n="settings_upload_custom_font">Upload Custom Font (.ttf, .otf)</label>
+                          <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('custom-font-upload').click()">📁 <span data-i18n="settings_choose_font_file">Choose Font File</span></button>
+                          <input type="file" id="custom-font-upload" hidden accept=".ttf,.otf" multiple onchange="handleFontUpload(this)">
+                          <div id="font-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No custom font loaded</div>
+                          <div id="custom-font-list" style="border:1px dashed var(--border);border-radius:8px;padding:10px;max-height:140px;overflow:auto"></div>
+                        </div>
+            <div class="settings-row">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_text_color">Text Color</label>
+                            <div class="color-row">
+                              <input type="text" id="text-color-hex" value="#FFFFFF" class="settings-input" oninput="syncTextColorFromHex();onAnyControlChange()">
+                              <input type="color" id="text-color" value="#ffffff" onchange="syncTextColorFromPicker();onAnyControlChange()">
+                            </div>
+                          </div>
+                          <div class="settings-field" id="ref-color-field">
+                            <label class="settings-label" data-i18n="settings_bible_reference_color">Bible Ref. Color</label>
+                            <div class="color-row">
+                              <input type="text" id="ref-color-hex" value="#000000" class="settings-input" oninput="syncRefColorFromHex();onAnyControlChange()">
+                              <input type="color" id="ref-color" value="#000000" onchange="syncRefColorFromPicker();onAnyControlChange()">
+                            </div>
+                          </div>
+                        </div>
+          </div>
+          <div class="settings-shared-block" data-shared-block="shadow">
+            <div class="settings-row">
+                          <div class="settings-field" id="ref-shadow-field">
+                            <label class="settings-label" data-i18n="settings_reference_shadow">Ref. Shadow</label>
+                            <div class="segmented-picker" id="ref-shadow-toggle">
+                              <button class="seg-btn" id="ref-shadow-on" onclick="setReferenceShadowEnabled(true)" data-i18n="common_on">On</button>
+                              <button class="seg-btn active" id="ref-shadow-off" onclick="setReferenceShadowEnabled(false)" data-i18n="common_off">Off</button>
+                            </div>
+                          </div>
+                          <div class="settings-field">
+                            <label class="settings-label" id="verse-shadow-label" data-i18n="settings_verse_shadow">Verse/Song Shadow</label>
+                            <div class="segmented-picker" id="verse-shadow-toggle">
+                              <button class="seg-btn" id="verse-shadow-on" onclick="setVerseShadowEnabled(true)" data-i18n="common_on">On</button>
+                              <button class="seg-btn active" id="verse-shadow-off" onclick="setVerseShadowEnabled(false)" data-i18n="common_off">Off</button>
+                            </div>
+                          </div>
+                        </div>
+          </div>
+          <div class="settings-shared-block" data-shared-block="background">
+            <div class="settings-field">
+                          <label class="settings-label" data-i18n="settings_background_type">Background Type</label>
+                          <select id="bg-type" class="settings-select" onchange="handleBgTypeChange();onAnyControlChange()">
+                            <option value="color" data-i18n="settings_solid_color">Color</option>
+                            <option value="image" data-i18n="settings_image">Image</option>
+                            <option value="video" data-i18n="settings_video">Video</option>
+                          </select>
+                        </div>
+            <div class="settings-mode-slot" data-settings-mode="fullscreen">
+            <div class="slider-container">
+                          <div class="slider-header">
+                            <label class="settings-label">FS Opacity</label>
+                            <span class="slider-value" id="bg-opacity-full-value">100%</span>
+                          </div>
+                          <input type="range" id="bg-opacity-full" min="0" max="100" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
+                        </div>
+            </div>
+            <div class="settings-mode-slot" data-settings-mode="lowerthird">
+            <div class="slider-container">
+                          <div class="slider-header">
+                            <label class="settings-label">LT Opacity</label>
+                            <span class="slider-value" id="bg-opacity-lt-value">100%</span>
+                          </div>
+                          <input type="range" id="bg-opacity-lt" min="0" max="100" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
+                        </div>
+            </div>
+            <div id="bg-image-settings" style="display:none">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_image_source">Image Source</label>
+                            <select id="bg-image-source" class="settings-select" onchange="handleBgImageSourceChange();onAnyControlChange()">
+                              <option value="url" data-i18n="common_url">URL</option>
+                              <option value="upload" data-i18n="common_upload">Upload</option>
+                            </select>
+                          </div>
+                          
+                          <div id="bg-url-row" style="display:block">
+                            <div class="url-input-row">
+                              <input type="text" id="bg-image-url" placeholder="Paste image URL..." data-i18n-placeholder="settings_paste_image_url" class="settings-input" oninput="onAnyControlChange()">
+                              <button type="button" class="url-clear-btn" onclick="clearBgUrl('bg-image-url')" data-i18n-title="common_clear">x</button>
+                            </div>
+                          </div>
+                          
+                          <div id="bg-upload-row" style="display:none">
+                            <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-image-upload').click()">📁 <span data-i18n="settings_upload_image">Upload Image</span></button>
+                            <input type="file" id="bg-image-upload" hidden accept="image/*" onchange="handleBgUpload(this)">
+                            <div id="bg-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No image selected</div>
+                          </div>
+                        </div>
+            <div id="bg-video-settings" style="display:none">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_video_source">Video Source</label>
+                            <select id="bg-video-source" class="settings-select" onchange="handleBgVideoSourceChange();onAnyControlChange()">
+                              <option value="url" data-i18n="common_url">URL</option>
+                              <option value="upload" data-i18n="common_upload">Upload</option>
+                            </select>
+                          </div>
+            
+                          <div id="bg-video-url-row" style="display:block">
+                            <div class="url-input-row">
+                              <input type="text" id="bg-video-url" placeholder="Paste video URL..." data-i18n-placeholder="settings_paste_video_url" class="settings-input" oninput="onAnyControlChange()">
+                              <button type="button" class="url-clear-btn" onclick="clearBgUrl('bg-video-url')" data-i18n-title="common_clear">x</button>
+                            </div>
+                          </div>
+            
+                          <div id="bg-video-upload-row" style="display:none">
+                            <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-video-upload').click()">📁 <span data-i18n="settings_upload_video">Upload Video</span></button>
+                            <input type="file" id="bg-video-upload" hidden accept="video/*,.mp4,.mpeg,.mpg,.mov,.m4v,.avi,.webm,.ogv,.mkv,.gif" onchange="handleBgVideoUpload(this)">
+                            <div id="bg-video-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No video selected</div>
+                          </div>
+            
+                          <div >
+                            <label class="mini-toggle" style="width:100%;justify-content:space-between">
+                              <span data-i18n="settings_video_loop">Loop Video</span>
+                              <input type="checkbox" id="bg-video-loop" checked onchange="onAnyControlChange()">
+                            </label>
+                          </div>
+            
+                          <div class="slider-container">
+                            <div class="slider-header">
+                              <label class="settings-label" data-i18n="settings_video_speed">Playback Speed</label>
+                              <span class="slider-value" id="bg-video-speed-value">1x</span>
+                            </div>
+                            <input type="range" id="bg-video-speed" min="0.25" max="2.5" step="0.05" value="1" class="settings-slider" oninput="updateSliderValue(this,'x');onAnyControlChange()">
+                          </div>
+            
+                        </div>
+            <div id="bg-media-effects" style="display:none">
+                          <div class="slider-container">
+                            <div class="slider-header">
+                              <label class="settings-label" data-i18n="settings_blur">Blur</label>
+                              <span class="slider-value" id="bg-blur-value">0px</span>
+                            </div>
+                            <input type="range" id="bg-blur" min="0" max="40" value="0" class="settings-slider" oninput="updateSliderValue(this,'px');onAnyControlChange()">
+                          </div>
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_edge_fix">Edge Fix</label>
+                            <select id="bg-edge-fix" class="settings-select" onchange="onAnyControlChange()">
+                              <option value="off" data-i18n="common_off">Off</option>
+                              <option value="on" data-i18n="common_on">On</option>
+                            </select>
+                          </div>
+                        </div>
+            <div class="slider-container">
+                          <div class="slider-header">
+                            <label class="settings-label" data-i18n="settings_y_alignment">Y-Alignment</label>
+                            <span class="slider-value" id="bg-y-value">0</span>
+                          </div>
+                          <input type="range" id="bg-y" min="-50" max="50" value="0" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
+                        </div>
+            <div class="slider-container">
+                          <div class="slider-header">
+                            <label class="settings-label" data-i18n="settings_gradient_angle">GB(Gradient) Angle</label>
+                            <span class="slider-value" id="bg-gradient-angle-value">135°</span>
+                          </div>
+                          <input type="range" id="bg-gradient-angle" min="0" max="360" value="135" class="settings-slider" oninput="updateSliderValue(this,'°');onAnyControlChange()">
+                        </div>
+            <div class="settings-row" id="ref-bg-toggle-row">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_reference_background">Ref. Background</label>
+                            <div class="segmented-picker" id="ref-bg-toggle">
+                              <button class="seg-btn active" id="ref-bg-toggle-on" onclick="setRefBgEnabled(true)" data-i18n="common_on">On</button>
+                              <button class="seg-btn" id="ref-bg-toggle-off" onclick="setRefBgEnabled(false)" data-i18n="common_off">Off</button>
+                            </div>
+                          </div>
+                          <div class="settings-field"></div>
+                        </div>
+            <div class="settings-row" id="ref-bg-color-row">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_reference_bg_color">Ref. background colour</label>
+                            <div class="color-row">
+                              <input type="text" id="ref-bg-color-hex" value="#FFD500" class="settings-input" oninput="syncRefBgColorFromHex();onAnyControlChange()">
+                              <input type="color" id="ref-bg-color" value="#FFD500" onchange="syncRefBgColorFromPicker();onAnyControlChange()">
+                            </div>
+                          </div>
+                          <div class="settings-field"></div>
+                        </div>
+          </div>
+        </div>
+        
         <!-- Tab: Full Screen Mode -->
         <div class="sm-tab-panel active" data-sm-panel="fullscreen">
           <div class="sm-panel-title" data-i18n="settings_full_screen_mode">Full Screen Mode</div>
           <div class="settings-category-content">
-            <div class="settings-row">
+            <div class="settings-section" data-settings-section="typography">
+              <div class="settings-section-title">Typography</div>
+              <div class="settings-shared-slot" data-shared-slot="typography"></div>
+              <div class="settings-row">
               <div class="paired-stepper-group">
                 <div class="settings-field paired-stepper-item" id="full-ref-font-field">
                   <label class="settings-label" data-i18n="settings_reference_font_size">Ref. Font Size (pt)</label>
@@ -1410,7 +1637,7 @@
                 </div>
               </div>
             </div>
-            <div class="settings-row keep-two-cols">
+              <div class="settings-row keep-two-cols">
               <div class="settings-field" style="flex:1" id="full-song-transform-field">
                 <label class="settings-label" data-i18n="settings_song_text_transform">Song Text Transform</label>
                 <select id="full-text-transform" class="settings-select" onchange="handleFullTextTransformChange()">
@@ -1430,7 +1657,25 @@
                 </select>
               </div>
             </div>
-            <div class="settings-row compact-three">
+              <div class="slider-container">
+              <div class="slider-header">
+                <label class="settings-label" data-i18n="settings_line_spacing">Line Spacing</label>
+                <span class="slider-value" id="line-height-full-value">1.1</span>
+              </div>
+              <input type="range" id="line-height-full" min="0.8" max="2.2" step="0.05" value="1.1" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
+            </div>
+            </div>
+            <div class="settings-section" data-settings-section="shadow">
+              <div class="settings-section-title">Custom Shadow</div>
+              <div class="settings-shared-slot" data-shared-slot="shadow"></div>
+            </div>
+            <div class="settings-section" data-settings-section="background">
+              <div class="settings-section-title">Background</div>
+              <div class="settings-shared-slot" data-shared-slot="background"></div>
+            </div>
+            <div class="settings-section" data-settings-section="placement">
+              <div class="settings-section-title">Placement</div>
+              <div class="settings-row compact-three">
               <div class="settings-field" style="flex:1" id="full-ref-align-field">
                 <label class="settings-label" data-i18n="settings_reference_horizontal_align">Ref. X Align</label>
                 <div class="segmented-picker" id="full-ref-h-align-picker">
@@ -1480,21 +1725,14 @@
                 </div>
               </div>
             </div>
-            <div class="slider-container">
-              <div class="slider-header">
-                <label class="settings-label" data-i18n="settings_line_spacing">Line Spacing</label>
-                <span class="slider-value" id="line-height-full-value">1.1</span>
-              </div>
-              <input type="range" id="line-height-full" min="0.8" max="2.2" step="0.05" value="1.1" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
-            </div>
-            <div class="slider-container">
+              <div class="slider-container">
               <div class="slider-header">
                 <label class="settings-label">Padding LR</label>
                 <span class="slider-value" id="pad-lr-full-value">5%</span>
               </div>
               <input type="range" id="pad-lr-full" min="0" max="20" step="1" value="5" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
             </div>
-            <div class="settings-row">
+              <div class="settings-row">
               <div class="settings-field" style="flex:1" id="full-ref-position-field">
                 <label class="settings-label" data-i18n="settings_reference_position">Ref. Position</label>
                 <select id="ref-position-full" class="settings-select" onchange="onAnyControlChange()">
@@ -1504,13 +1742,17 @@
               </div>
               <div class="settings-field"></div>
             </div>
+            </div>
           </div>
         </div>
         <!-- Tab: Lower Third Mode -->
         <div class="sm-tab-panel" data-sm-panel="lowerthird">
           <div class="sm-panel-title" data-i18n="settings_lower_third_mode">LT Mode</div>
         <div class="settings-category-content">
-        <div class="settings-row">
+            <div class="settings-section" data-settings-section="typography">
+              <div class="settings-section-title">Typography</div>
+              <div class="settings-shared-slot" data-shared-slot="typography"></div>
+              <div class="settings-row">
           <div class="paired-stepper-group">
             <div class="settings-field paired-stepper-item" id="lt-ref-font-field">
               <label class="settings-label" data-i18n="settings_reference_font_size">Ref. Font Size (pt)</label>
@@ -1540,7 +1782,7 @@
             </div>
           </div>
         </div>
-          <div class="settings-row keep-two-cols">
+              <div class="settings-row keep-two-cols">
             <div class="settings-field" style="flex:1" id="lt-song-transform-field">
               <label class="settings-label" data-i18n="settings_song_text_transform">Song Text Transform</label>
               <select id="lt-text-transform" class="settings-select" onchange="handleLtTextTransformChange()">
@@ -1560,7 +1802,7 @@
               </select>
             </div>
           </div>
-          <div class="settings-row compact-three">
+              <div class="settings-row compact-three">
             <div class="settings-field" style="flex:1">
               <label class="settings-label" id="lt-primary-align-label" data-i18n="settings_reference_horizontal_align">Ref. X Align</label>
               <div class="segmented-picker" id="lt-h-align-picker">
@@ -1610,42 +1852,53 @@
               </div>
             </div>
           </div>
-        <div class="slider-container">
+              <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label" data-i18n="settings_line_spacing">Line Spacing</label>
             <span class="slider-value" id="line-height-lt-value">1.1</span>
           </div>
           <input type="range" id="line-height-lt" min="0.8" max="2.2" step="0.05" value="1.1" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
         </div>
-        <div class="slider-container">
+            </div>
+            <div class="settings-section" data-settings-section="shadow">
+              <div class="settings-section-title">Custom Shadow</div>
+              <div class="settings-shared-slot" data-shared-slot="shadow"></div>
+            </div>
+            <div class="settings-section" data-settings-section="background">
+              <div class="settings-section-title">Background</div>
+              <div class="settings-shared-slot" data-shared-slot="background"></div>
+            </div>
+            <div class="settings-section" data-settings-section="placement">
+              <div class="settings-section-title">Placement</div>
+              <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">Padding LR</label>
             <span class="slider-value" id="pad-lr-lt-value">5%</span>
           </div>
           <input type="range" id="pad-lr-lt" min="0" max="20" step="1" value="5" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
         </div>
-        <div class="slider-container">
+              <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">LT Width</label>
             <span class="slider-value" id="lt-width-pct-value">78%</span>
           </div>
           <input type="range" id="lt-width-pct" min="50" max="100" step="1" value="78" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
         </div>
-        <div class="slider-container">
+              <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">Scale</label>
             <span class="slider-value" id="lt-scale-pct-value">100%</span>
           </div>
           <input type="range" id="lt-scale-pct" min="0" max="100" step="1" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
         </div>
-        <div class="slider-container">
+              <div class="slider-container">
           <div class="slider-header">
             <label class="settings-label">LT Border Radius</label>
             <span class="slider-value" id="lt-border-radius-value">0px</span>
           </div>
           <input type="range" id="lt-border-radius" min="0" max="120" step="1" value="0" class="settings-slider" oninput="updateSliderValue(this,'px');onAnyControlChange()">
         </div>
-        <div class="settings-field">
+              <div class="settings-field">
           <label class="settings-label">Position</label>
           <div class="position-offset-group">
             <div class="position-offset-row">
@@ -1684,7 +1937,7 @@
             </div>
           </div>
         </div>
-          <div class="settings-row">
+              <div class="settings-row">
             <div class="settings-field" style="flex:1">
               <label class="settings-label">LT Anchor</label>
               <div class="segmented-picker" id="lt-anchor-picker">
@@ -1698,7 +1951,7 @@
             </div>
             <div class="settings-field"></div>
           </div>
-          <div class="settings-row">
+              <div class="settings-row">
             <div class="settings-field" style="flex:1;min-width:0">
               <div style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(260px,0.9fr);column-gap:20px;row-gap:12px;align-items:end">
                 <div style="min-width:0">
@@ -1724,9 +1977,9 @@
               </div>
             </div>
           </div>
-          
-            <div style="display:flex;justify-content:flex-end;align-items:center">
+              <div style="display:flex;justify-content:flex-end;align-items:center">
               <button class="btn btn-small" onclick="resetLTPosition()" style="background:var(--warning);color:#111;padding:8px 16px;font-size:11px;font-weight:700;text-shadow:none" data-i18n="settings_reset_position">Reset Position</button>
+            </div>
             </div>
           </div>
         </div>
@@ -1759,247 +2012,9 @@
           </div>
         </div>
         <!-- Tab: Typography & Colors -->
-        <div class="sm-tab-panel" data-sm-panel="typography">
-          <div class="sm-panel-title" data-i18n="settings_typography_colors">Typography & Colors</div>
-          <div class="settings-category-content">
-            <div class="settings-row">
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_font_family">Font Family</label>
-                <div style="display:flex;gap:8px;align-items:center">
-                  <select id="font-family" class="settings-select" onchange="onAnyControlChange()">
-                    <option value="'Montserrat',sans-serif">Montserrat</option>
-                    <option value="'Segoe UI',sans-serif">Segoe UI</option>
-                    <option value="'CMGSans',sans-serif">CMGSans</option>
-                    <option value="'CustomFont',sans-serif">Custom Font</option>
-                    <!-- Noto families for wide script coverage -->
-                    <option value="'Noto Sans',sans-serif">Noto Sans (multi)</option>
-                    <option value="'Noto Sans Arabic',sans-serif">Noto Sans Arabic</option>
-                    <option value="'Noto Sans Hebrew',sans-serif">Noto Sans Hebrew</option>
-                    <option value="'Noto Sans Devanagari',sans-serif">Noto Sans Devanagari (Hindi, Maithili)</option>
-                    <option value="'Noto Sans Bengali',sans-serif">Noto Sans Bengali</option>
-                    <option value="'Noto Sans Gurmukhi',sans-serif">Noto Sans Gurmukhi (Punjabi)</option>
-                    <option value="'Noto Sans Gujarati',sans-serif">Noto Sans Gujarati</option>
-                    <option value="'Noto Sans Tamil',sans-serif">Noto Sans Tamil</option>
-                    <option value="'Noto Sans Telugu',sans-serif">Noto Sans Telugu</option>
-                    <option value="'Noto Sans Kannada',sans-serif">Noto Sans Kannada</option>
-                    <option value="'Noto Sans Malayalam',sans-serif">Noto Sans Malayalam</option>
-                    <option value="'Noto Sans Sinhala',sans-serif">Noto Sans Sinhala</option>
-                    <option value="'Noto Sans Myanmar',sans-serif">Noto Sans Myanmar</option>
-                    <option value="'Noto Sans Ethiopic',sans-serif">Noto Sans Ethiopic (Amharic)</option>
-                    <option value="'Noto Sans Thai',sans-serif">Noto Sans Thai</option>
-                    <option value="'Noto Sans Lao',sans-serif">Noto Sans Lao</option>
-                    <option value="'Noto Sans Khmer',sans-serif">Noto Sans Khmer</option>
-                    <option value="'Noto Sans SC',sans-serif">Noto Sans SC (Simplified Chinese)</option>
-                    <option value="'Noto Sans TC',sans-serif">Noto Sans TC (Traditional Chinese)</option>
-                    <option value="'Noto Sans JP',sans-serif">Noto Sans JP (Japanese)</option>
-                    <option value="'Noto Sans KR',sans-serif">Noto Sans KR (Korean)</option>
-                    <option value="'Noto Serif',serif">Noto Serif</option>
-                  </select>
-                  <button class="btn" style="background:var(--bg-dark);padding:8px 10px" onclick="detectFontForCurrentBible()" data-i18n="settings_auto_detect">Auto-detect</button>
-                </div>
-              </div>
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_font_weight">Font Weight</label>
-                <select id="font-weight" class="settings-select" onchange="onAnyControlChange()">
-                  <option value="400">Regular (400)</option>
-                  <option value="500">Medium (500)</option>
-                  <option value="600">Semi-Bold (600)</option>
-                  <option value="700" selected>Bold (700)</option>
-                  <option value="800">Extra-Bold (800)</option>
-                  <option value="900">Black (900)</option>
-                </select>
-              </div>
-            </div>
-            
-            <div class="settings-field">
-              <label class="settings-label" data-i18n="settings_upload_custom_font">Upload Custom Font (.ttf, .otf)</label>
-              <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('custom-font-upload').click()">📁 <span data-i18n="settings_choose_font_file">Choose Font File</span></button>
-              <input type="file" id="custom-font-upload" hidden accept=".ttf,.otf" multiple onchange="handleFontUpload(this)">
-              <div id="font-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No custom font loaded</div>
-              <div id="custom-font-list" style="border:1px dashed var(--border);border-radius:8px;padding:10px;max-height:140px;overflow:auto"></div>
-            </div>
-            
-            <div class="settings-row">
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_text_color">Text Color</label>
-                <div class="color-row">
-                  <input type="text" id="text-color-hex" value="#FFFFFF" class="settings-input" oninput="syncTextColorFromHex();onAnyControlChange()">
-                  <input type="color" id="text-color" value="#ffffff" onchange="syncTextColorFromPicker();onAnyControlChange()">
-                </div>
-              </div>
-              <div class="settings-field" id="ref-color-field">
-                <label class="settings-label" data-i18n="settings_bible_reference_color">Bible Ref. Color</label>
-                <div class="color-row">
-                  <input type="text" id="ref-color-hex" value="#000000" class="settings-input" oninput="syncRefColorFromHex();onAnyControlChange()">
-                  <input type="color" id="ref-color" value="#000000" onchange="syncRefColorFromPicker();onAnyControlChange()">
-                </div>
-              </div>
-            </div>
-            <div class="settings-row">
-              <div class="settings-field" id="ref-shadow-field">
-                <label class="settings-label" data-i18n="settings_reference_shadow">Ref. Shadow</label>
-                <div class="segmented-picker" id="ref-shadow-toggle">
-                  <button class="seg-btn" id="ref-shadow-on" onclick="setReferenceShadowEnabled(true)" data-i18n="common_on">On</button>
-                  <button class="seg-btn active" id="ref-shadow-off" onclick="setReferenceShadowEnabled(false)" data-i18n="common_off">Off</button>
-                </div>
-              </div>
-              <div class="settings-field">
-                <label class="settings-label" id="verse-shadow-label" data-i18n="settings_verse_shadow">Verse/Song Shadow</label>
-                <div class="segmented-picker" id="verse-shadow-toggle">
-                  <button class="seg-btn" id="verse-shadow-on" onclick="setVerseShadowEnabled(true)" data-i18n="common_on">On</button>
-                  <button class="seg-btn active" id="verse-shadow-off" onclick="setVerseShadowEnabled(false)" data-i18n="common_off">Off</button>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
+        
         <!-- Tab: Background -->
-        <div class="sm-tab-panel" data-sm-panel="background">
-          <div class="sm-panel-title" data-i18n="settings_background">Background</div>
-          <div class="settings-category-content">
-            <div class="settings-field">
-              <label class="settings-label" data-i18n="settings_background_type">Background Type</label>
-              <select id="bg-type" class="settings-select" onchange="handleBgTypeChange();onAnyControlChange()">
-                <option value="color" data-i18n="settings_solid_color">Color</option>
-                <option value="image" data-i18n="settings_image">Image</option>
-                <option value="video" data-i18n="settings_video">Video</option>
-              </select>
-            </div>
-            
-            
-            <div id="bg-image-settings" style="display:none">
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_image_source">Image Source</label>
-                <select id="bg-image-source" class="settings-select" onchange="handleBgImageSourceChange();onAnyControlChange()">
-                  <option value="url" data-i18n="common_url">URL</option>
-                  <option value="upload" data-i18n="common_upload">Upload</option>
-                </select>
-              </div>
-              
-              <div id="bg-url-row" style="display:block">
-                <div class="url-input-row">
-                  <input type="text" id="bg-image-url" placeholder="Paste image URL..." data-i18n-placeholder="settings_paste_image_url" class="settings-input" oninput="onAnyControlChange()">
-                  <button type="button" class="url-clear-btn" onclick="clearBgUrl('bg-image-url')" data-i18n-title="common_clear">x</button>
-                </div>
-              </div>
-              
-              <div id="bg-upload-row" style="display:none">
-                <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-image-upload').click()">📁 <span data-i18n="settings_upload_image">Upload Image</span></button>
-                <input type="file" id="bg-image-upload" hidden accept="image/*" onchange="handleBgUpload(this)">
-                <div id="bg-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No image selected</div>
-              </div>
-            </div>
-
-            <div id="bg-video-settings" style="display:none">
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_video_source">Video Source</label>
-                <select id="bg-video-source" class="settings-select" onchange="handleBgVideoSourceChange();onAnyControlChange()">
-                  <option value="url" data-i18n="common_url">URL</option>
-                  <option value="upload" data-i18n="common_upload">Upload</option>
-                </select>
-              </div>
-
-              <div id="bg-video-url-row" style="display:block">
-                <div class="url-input-row">
-                  <input type="text" id="bg-video-url" placeholder="Paste video URL..." data-i18n-placeholder="settings_paste_video_url" class="settings-input" oninput="onAnyControlChange()">
-                  <button type="button" class="url-clear-btn" onclick="clearBgUrl('bg-video-url')" data-i18n-title="common_clear">x</button>
-                </div>
-              </div>
-
-              <div id="bg-video-upload-row" style="display:none">
-                <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-video-upload').click()">📁 <span data-i18n="settings_upload_video">Upload Video</span></button>
-                <input type="file" id="bg-video-upload" hidden accept="video/*,.mp4,.mpeg,.mpg,.mov,.m4v,.avi,.webm,.ogv,.mkv,.gif" onchange="handleBgVideoUpload(this)">
-                <div id="bg-video-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No video selected</div>
-              </div>
-
-              <div >
-                <label class="mini-toggle" style="width:100%;justify-content:space-between">
-                  <span data-i18n="settings_video_loop">Loop Video</span>
-                  <input type="checkbox" id="bg-video-loop" checked onchange="onAnyControlChange()">
-                </label>
-              </div>
-
-              <div class="slider-container">
-                <div class="slider-header">
-                  <label class="settings-label" data-i18n="settings_video_speed">Playback Speed</label>
-                  <span class="slider-value" id="bg-video-speed-value">1x</span>
-                </div>
-                <input type="range" id="bg-video-speed" min="0.25" max="2.5" step="0.05" value="1" class="settings-slider" oninput="updateSliderValue(this,'x');onAnyControlChange()">
-              </div>
-
-            </div>
-
-            <div id="bg-media-effects" style="display:none">
-              <div class="slider-container">
-                <div class="slider-header">
-                  <label class="settings-label" data-i18n="settings_blur">Blur</label>
-                  <span class="slider-value" id="bg-blur-value">0px</span>
-                </div>
-                <input type="range" id="bg-blur" min="0" max="40" value="0" class="settings-slider" oninput="updateSliderValue(this,'px');onAnyControlChange()">
-              </div>
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_edge_fix">Edge Fix</label>
-                <select id="bg-edge-fix" class="settings-select" onchange="onAnyControlChange()">
-                  <option value="off" data-i18n="common_off">Off</option>
-                  <option value="on" data-i18n="common_on">On</option>
-                </select>
-              </div>
-            </div>
-            
-            <div class="slider-container">
-              <div class="slider-header">
-                <label class="settings-label">FS Opacity</label>
-                <span class="slider-value" id="bg-opacity-full-value">100%</span>
-              </div>
-              <input type="range" id="bg-opacity-full" min="0" max="100" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
-            </div>
-
-            <div class="slider-container">
-              <div class="slider-header">
-                <label class="settings-label">LT Opacity</label>
-                <span class="slider-value" id="bg-opacity-lt-value">100%</span>
-              </div>
-              <input type="range" id="bg-opacity-lt" min="0" max="100" value="100" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
-            </div>
-
-            <div class="slider-container">
-              <div class="slider-header">
-                <label class="settings-label" data-i18n="settings_y_alignment">Y-Alignment</label>
-                <span class="slider-value" id="bg-y-value">0</span>
-              </div>
-              <input type="range" id="bg-y" min="-50" max="50" value="0" class="settings-slider" oninput="updateSliderValue(this);onAnyControlChange()">
-            </div>
-
-            <div class="slider-container">
-              <div class="slider-header">
-                <label class="settings-label" data-i18n="settings_gradient_angle">GB(Gradient) Angle</label>
-                <span class="slider-value" id="bg-gradient-angle-value">135°</span>
-              </div>
-              <input type="range" id="bg-gradient-angle" min="0" max="360" value="135" class="settings-slider" oninput="updateSliderValue(this,'°');onAnyControlChange()">
-            </div>
-            <div class="settings-row" id="ref-bg-toggle-row">
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_reference_background">Ref. Background</label>
-                <div class="segmented-picker" id="ref-bg-toggle">
-                  <button class="seg-btn active" id="ref-bg-toggle-on" onclick="setRefBgEnabled(true)" data-i18n="common_on">On</button>
-                  <button class="seg-btn" id="ref-bg-toggle-off" onclick="setRefBgEnabled(false)" data-i18n="common_off">Off</button>
-                </div>
-              </div>
-              <div class="settings-field"></div>
-            </div>
-            <div class="settings-row" id="ref-bg-color-row">
-              <div class="settings-field">
-                <label class="settings-label" data-i18n="settings_reference_bg_color">Ref. background colour</label>
-                <div class="color-row">
-                  <input type="text" id="ref-bg-color-hex" value="#FFD500" class="settings-input" oninput="syncRefBgColorFromHex();onAnyControlChange()">
-                  <input type="color" id="ref-bg-color" value="#FFD500" onchange="syncRefBgColorFromPicker();onAnyControlChange()">
-                </div>
-              </div>
-              <div class="settings-field"></div>
-            </div>
-          </div>
-        </div>
+        
         <!-- Tab: Song Options -->
         <div class="sm-tab-panel" data-sm-panel="song">
           <div class="sm-panel-title" data-i18n="settings_song_options">Song Options</div>
