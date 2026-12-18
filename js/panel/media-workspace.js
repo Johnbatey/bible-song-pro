@@ -1020,9 +1020,23 @@
     autosave();
   }
 
+  // A page that is on the screen when it is deleted takes the screen with it.
+  // Deleting any other page leaves whatever is live where it is — but the
+  // indices shift under the removed page, so the live page is followed to its
+  // new position instead of the dot staying on the old slot.
+  function forgetOutputOf(removedIndex) {
+    if (lastOutputIndex < 0) return;
+    if (removedIndex === lastOutputIndex) {
+      clearOutput();
+      return;
+    }
+    if (removedIndex < lastOutputIndex) lastOutputIndex -= 1;
+  }
+
   function deleteSelected() {
     if (selectedIndex < 0 || !slides[selectedIndex]) return;
     pushUndo();
+    forgetOutputOf(selectedIndex);
     slides.splice(selectedIndex, 1);
     currentIndex = Math.min(currentIndex, slides.length - 1);
     if (currentIndex < 0 && slides.length) currentIndex = 0;
@@ -1066,6 +1080,8 @@
     if (!slides.length) return;
     if (!confirm('Clear all media from this workspace?')) return;
     pushUndo();
+    // Everything is going, so whatever is live goes with it.
+    if (lastOutputIndex >= 0) clearOutput();
     slides = [];
     currentIndex = -1;
     selectedIndex = -1;
