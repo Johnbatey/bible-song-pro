@@ -632,6 +632,9 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 
 .media-chip {
   flex: 0 0 auto;
+  max-width: min(26ch, 30vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 5px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
