@@ -1330,7 +1330,10 @@
         styles.push('box-shadow:none;');
         styles.push(referenceShadowEnabled ? 'text-shadow:0 10px 24px rgba(0,0,0,0.65);' : 'text-shadow:none;');
       }
-      return `<span data-bsp-ref="${fontSizePt}" style="${styles.join(';')}">${text}</span>`;
+      /* The badge is the one element both surfaces put the reference in (inside
+         the full screen card and inside the lower third's ref line), so it
+         carries a class as well as the data attribute the fitter reads. */
+      return `<span class="jo-ref-badge" data-bsp-ref="${fontSizePt}" style="${styles.join(';')}">${text}</span>`;
     }
 
     function buildFullBibleSegment({ referenceLabel, verseHtml, refSize, refColor, refBgColor, verseAlign, refAlign, verseShadowStyle, refPosition, refTextTransform }) {
