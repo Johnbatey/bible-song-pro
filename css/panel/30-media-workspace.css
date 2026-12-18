@@ -262,12 +262,47 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   min-width: 0;
 }
 
-/* Clear and Project Live are the Bible and Song row's own pair: the .nav-row
-   rules paint them. Only the geometry is media's own — the row sits on the
-   same field grid as the search bar, 29px tall with an 8px radius, so the
-   transport lines up with the controls above it. */
+/* P and C are the live pair at the weight of the arrows: one 29px square
+   each, the words kept on the tooltip. P carries the accent because it is
+   the take; C is the take-down and only reddens on hover. */
 .media-live-pair {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#media-workspace .media-nav-row .media-live-pair > .media-nav-btn {
+  width: var(--media-field-h) !important;
+  min-width: var(--media-field-h) !important;
+  height: var(--media-field-h) !important;
+  padding: 0 !important;
+  border-radius: var(--media-field-r) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  background: var(--bsp-surface, var(--panel-content-bg)) !important;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  color: var(--bsp-text, var(--text)) !important;
+}
+
+#media-workspace .media-nav-row .media-live-pair > .media-live-btn {
+  background: var(--bsp-accent, var(--accent)) !important;
+  border-color: var(--bsp-accent, var(--accent)) !important;
+  color: var(--accent-ink, #ffffff) !important;
+}
+
+#media-workspace .media-nav-row .media-live-pair > .media-clear-btn:hover {
+  border-color: var(--danger, #ff453a) !important;
+  color: var(--danger, #ff453a) !important;
+}
+
+/* Light themes paint .btn with the accent, which left three accent squares
+   beside one quiet C. The row keeps a single primary — the take — so the
+   arrows sit on the surface with it. */
+html[data-theme-mode="light"] #media-workspace .media-nav-row .media-nav-arrows > .media-nav-btn {
+  background: var(--bsp-surface, var(--panel-content-bg)) !important;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  color: var(--bsp-text, var(--text)) !important;
 }
 
 #media-workspace {
@@ -275,7 +310,6 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   --media-field-r: 8px;
 }
 
-#media-workspace .media-nav-row .media-live-pair > .btn,
 #media-workspace .media-nav-row .media-nav-btn {
   height: var(--media-field-h) !important;
   min-height: var(--media-field-h) !important;
@@ -283,12 +317,6 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   border-radius: var(--media-field-r) !important;
   font-size: 12px !important;
   padding: 0 12px !important;
-}
-
-#media-workspace .media-nav-row .media-live-pair > .btn-live {
-  padding: 0 14px !important;
-  min-width: 126px !important;
-  font-size: 12px !important;
 }
 
 #media-workspace .media-nav-row .media-nav-arrows > .media-nav-btn {
