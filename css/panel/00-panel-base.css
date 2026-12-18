@@ -13696,6 +13696,14 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
+    /* One field in a row is a full-width block, not half a pair, and the paired
+       font-size steppers are one block across the row: each stepper then sits on
+       the same column as any other field instead of being halved twice. */
+    #settingsModal .settings-row > .settings-field:only-child,
+    #settingsModal .settings-row > .paired-stepper-group {
+      grid-column: 1 / -1;
+    }
+
     #settingsModal .settings-field {
       margin-bottom: 0;
       min-width: 0;
