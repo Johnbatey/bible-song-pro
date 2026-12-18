@@ -12878,15 +12878,12 @@
     /* Each mode page is the inspector the reference design gives its right
        sidebar: named groups in one column, hairline rules between them. */
     .settings-section {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px 0;
+      display: block;
+      padding: 0;
       border-top: 1px solid var(--border);
     }
     .settings-section:first-child {
       border-top: none;
-      padding-top: 4px;
     }
     .settings-section-title {
       font-size: 10.5px;
@@ -12897,6 +12894,88 @@
       margin: 0;
     }
     [data-theme-mode="light"] .settings-section-title {
+      color: #6b635a;
+    }
+    /* The heading is the disclosure. Its block folds by animating the row grid,
+       so the reveal is the block's own height growing from nothing. */
+    .sm-tab-panel .settings-section > .settings-section-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      margin: 0;
+      padding: 12px 0;
+      background: none;
+      border: 0;
+      border-radius: 4px;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+    }
+    .sm-tab-panel .settings-section:first-child > .settings-section-toggle {
+      padding-top: 4px;
+    }
+    .sm-tab-panel > .sm-panel-title.settings-section-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      margin: 0;
+      background: none;
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+    }
+    .settings-section-chevron {
+      flex: 0 0 auto;
+      width: 12px;
+      height: 12px;
+      color: var(--text-secondary);
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transform: rotate(0deg);
+      transition: transform 0.2s ease;
+    }
+    .settings-section-toggle[aria-expanded="false"] .settings-section-chevron {
+      transform: rotate(-90deg);
+    }
+    .settings-section > .settings-section-toggle:hover .settings-section-title,
+    .sm-panel-title.settings-section-toggle:hover {
+      color: var(--text);
+    }
+    .settings-section-toggle:focus-visible {
+      outline: 2px solid var(--bsp-accent);
+      outline-offset: 2px;
+    }
+    .settings-section-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 0.2s ease;
+    }
+    .settings-section-body.is-collapsed {
+      grid-template-rows: 0fr;
+    }
+    .settings-section-body > .settings-section-body-inner {
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .settings-section-body-inner > :last-child {
+      margin-bottom: 12px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .settings-section-body,
+      .settings-section-chevron {
+        transition: none;
+      }
+    }
+    [data-theme-mode="light"] .settings-section-chevron {
       color: #6b635a;
     }
     .settings-shared-block {

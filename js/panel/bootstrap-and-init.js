@@ -4109,6 +4109,165 @@
       });
     }
 
+    // Sections in the sheet fold like the reference design's inspector: the
+    // heading is a disclosure button and its block opens beneath it. The shape
+    // follows that inspector (chevron beside the label, first block open and the
+    // rest folded, the choice remembered per section), and the reveal itself
+    // animates the row grid from 0fr to 1fr, so the block grows from its own
+    // height instead of a measured max-height guess: it cannot clip a control on
+    // the way down and cannot snap on the last frame.
+    const SETTINGS_SECTION_STATE_KEY = 'bsp_settings_sections_open';
+
+    function readSettingsSectionStates() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_SECTION_STATE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveSettingsSectionState(key, open) {
+      try {
+        const state = readSettingsSectionStates();
+        state[key] = !!open;
+        localStorage.setItem(SETTINGS_SECTION_STATE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function refreshSettingsSectionSliders(section) {
+      if (typeof refreshSliderPaint !== 'function') return;
+      const ids = Array.from(section.querySelectorAll('input[type="range"][id]')).map((el) => el.id);
+      if (ids.length) refreshSliderPaint(ids);
+    }
+
+    function setSettingsSectionOpen(body, toggle, open, animate = true) {
+      const inner = body.firstElementChild;
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const shouldAnimate = animate && !reduced;
+      body.classList.toggle('is-collapsed', !open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!shouldAnimate) {
+        body.style.transition = 'none';
+        inner.style.overflow = open ? '' : 'hidden';
+        void body.offsetHeight;
+        body.style.transition = '';
+      } else if (!open) {
+        inner.style.overflow = 'hidden';
+      }
+      if (open) refreshSettingsSectionSliders(body);
+    }
+
+    // A page-wide Enter shortcut in the panel cancels the key before a button
+    // can activate itself, so the disclosure toggles on Enter here; Space still
+    // goes through the button's own activation.
+    function bindSettingsSectionToggle(toggle, body, stateKey, open) {
+      const apply = () => {
+        const next = toggle.getAttribute('aria-expanded') !== 'true';
+        setSettingsSectionOpen(body, toggle, next);
+        saveSettingsSectionState(stateKey, next);
+      };
+      toggle.addEventListener('click', apply);
+      toggle.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.repeat) return;
+        event.preventDefault();
+        event.stopPropagation();
+        apply();
+      });
+      setSettingsSectionOpen(body, toggle, open, false);
+    }
+
+    function makeSettingsSectionToggle(heading, bodyId, labelClass) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'settings-section-toggle';
+      if (heading.id) toggle.id = heading.id;
+      if (heading.classList.contains('sm-panel-title')) toggle.classList.add('sm-panel-title');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-controls', bodyId);
+      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chevron.setAttribute('class', 'settings-section-chevron');
+      chevron.setAttribute('viewBox', '0 0 24 24');
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.setAttribute('focusable', 'false');
+      const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      polyline.setAttribute('points', '6 9 12 15 18 9');
+      chevron.appendChild(polyline);
+      toggle.appendChild(chevron);
+      const label = document.createElement('span');
+      label.className = labelClass;
+      label.textContent = heading.textContent.trim();
+      if (heading.dataset.i18n) label.dataset.i18n = heading.dataset.i18n;
+      toggle.appendChild(label);
+      return toggle;
+    }
+
+    function buildSettingsSectionBody(nodes, bodyId) {
+      const body = document.createElement('div');
+      body.className = 'settings-section-body';
+      body.id = bodyId;
+      const inner = document.createElement('div');
+      inner.className = 'settings-section-body-inner';
+      nodes.forEach((node) => inner.appendChild(node));
+      body.appendChild(inner);
+      body.addEventListener('transitionend', (event) => {
+        if (event.target !== body || event.propertyName !== 'grid-template-rows') return;
+        inner.style.overflow = body.classList.contains('is-collapsed') ? 'hidden' : '';
+      });
+      return body;
+    }
+
+    function initSettingsSectionDisclosures() {
+      const saved = readSettingsSectionStates();
+      document.querySelectorAll('.sm-tab-panel[data-sm-panel]').forEach((panel) => {
+        const panelKey = panel.dataset.smPanel;
+        const sections = Array.from(panel.querySelectorAll('.settings-section'));
+        if (sections.length) {
+          sections.forEach((section, index) => {
+            const heading = section.querySelector(':scope > .settings-section-title');
+            if (!heading || section.querySelector(':scope > .settings-section-toggle')) return;
+            const sectionKey = section.dataset.settingsSection || `section-${index}`;
+            const bodyId = `settings-body-${panelKey}-${sectionKey}`;
+            const nodes = [];
+            let node = heading.nextSibling;
+            while (node) {
+              const next = node.nextSibling;
+              nodes.push(node);
+              node = next;
+            }
+            const body = buildSettingsSectionBody(nodes, bodyId);
+            const toggle = makeSettingsSectionToggle(heading, bodyId, `settings-section-title settings-section-label`);
+            heading.replaceWith(toggle);
+            section.appendChild(body);
+            const stateKey = `${panelKey}::${sectionKey}`;
+            const open = Object.prototype.hasOwnProperty.call(saved, stateKey) ? !!saved[stateKey] : index === 0;
+            bindSettingsSectionToggle(toggle, body, stateKey, open);
+          });
+          return;
+        }
+        // Pages without their own groups are one block under the page title, so
+        // that title is the disclosure rather than a heading we invented.
+        const heading = panel.querySelector(':scope > .sm-panel-title');
+        const content = panel.querySelector(':scope > .settings-category-content');
+        if (!heading || !content || panel.querySelector(':scope > .settings-section-toggle')) return;
+        const bodyId = `settings-body-${panelKey}`;
+        const body = buildSettingsSectionBody([content], bodyId);
+        const toggle = makeSettingsSectionToggle(heading, bodyId, 'settings-panel-label');
+        heading.replaceWith(toggle);
+        panel.appendChild(body);
+        const stateKey = `${panelKey}::page`;
+        const open = Object.prototype.hasOwnProperty.call(saved, stateKey) ? !!saved[stateKey] : true;
+        bindSettingsSectionToggle(toggle, body, stateKey, open);
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initSettingsSectionDisclosures, { once: true });
+    } else {
+      initSettingsSectionDisclosures();
+    }
+
     function switchSettingsTab(tabId) {
       const targetItem = document.querySelector(`.sm-sidebar-item[data-sm-tab="${tabId}"]`);
       if (targetItem && targetItem.style.display === 'none') {
