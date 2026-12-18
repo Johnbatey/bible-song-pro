@@ -183,6 +183,12 @@
           { id: 'shorten-bible-books', labelKey: 'settings_shorten_bible_books' },
           { id: 'version-switch-updates-live', labelKey: 'settings_version_switch_updates_output' }
         ]
+      },
+      {
+        // The verse font stepper lived in the top bar; it belongs with the
+        // other per-workspace controls, in the quick actions panel.
+        titleKey: 'common_font_size',
+        items: [{ type: 'stepper', label: '' }]
       }
     ];
 
@@ -1557,11 +1563,11 @@
       const modal = document.getElementById(id);
       if (!modal) return;
       if (id === 'settingsModal') {
-        populateLanguageSelect();
-        setLanguage(currentLanguage, { silent: true });
         if (typeof setSettingsTargetTab === 'function' || typeof handleSettingsTargetChange === 'function') {
           // Open on the dock whose tab is in front, so the theme studio edits the
-          // dock the operator is looking at instead of always the Bible.
+          // dock the operator is looking at instead of always the Bible. The pane
+          // is chosen before the sheet paints and the language passes fill it on
+          // the next task, so the press never waits on a big library.
           const target = ['bible', 'songs', 'schedule', 'media'].includes(sidebarTab)
             ? sidebarTab
             : 'bible';
@@ -1571,6 +1577,11 @@
             setSettingsTargetTab(target, { silent: true });
           }
         }
+        setTimeout(() => {
+          if (modal.style.display !== 'flex') return;
+          populateLanguageSelect();
+          setLanguage(currentLanguage, { silent: true });
+        }, 0);
       } else if (id === 'newSongModal') {
         resetNewSongLookupState({ keepInputs: false });
         const titleInput = document.getElementById('new-song-title');
@@ -2636,10 +2647,11 @@
       const gap = 12;
       const leftStart = Math.max(12, Math.round(sidebarRight + gap));
       const primaryLeft = Math.round(centerX - (primaryWidth / 2) - gap);
-      /* Quick actions sits at the far left of the bar, not tucked beside the
-         tabs; only a window too narrow to hold both pushes it back. */
-      const wouldOverlap = leftStart + toolsWidth + gap > primaryLeft;
-      toolsLeft.style.left = `${Math.max(8, wouldOverlap ? (primaryLeft - toolsWidth) : leftStart)}px`;
+      /* Quick actions sits beside the dock pill, outside it: close enough to
+         read as part of the tabs, far enough to keep its own square. Only a
+         bar too narrow to hold both falls back to the sidebar button's edge. */
+      const besidePrimary = Math.round(primaryLeft - toolsWidth);
+      toolsLeft.style.left = `${Math.max(8, besidePrimary >= leftStart ? besidePrimary : leftStart)}px`;
     }
 
     window.addEventListener('resize', () => {

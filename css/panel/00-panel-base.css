@@ -22,6 +22,50 @@
   src: url('../../assets/fonts/GeistMono-latin-400.woff2') format('woff2');
 }
 
+/* Faces that imported PowerPoint decks name most: the Slidesgo family of
+   templates sets Fjalla One for headings and Barlow Semi Condensed for body
+   copy and titles. Without them a deck renders in the panel's UI face. */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-700.woff2') format('woff2');
+}
+
+/* PowerPoint names the medium cut as its own family. */
+@font-face {
+  font-family: 'Barlow Semi Condensed Medium';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/BarlowSemiCondensed-latin-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fjalla One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/FjallaOne-latin-400.woff2') format('woff2');
+}
+
 :root {
   /* ══ Bible Song Pro Design Tokens v1.0 ══ */
   --bsp-booth: #0C0B0B;
@@ -9766,7 +9810,8 @@
       right: 12px;
     }
 
-    #page-nav-bar .page-nav-settings-btn {
+    #page-nav-bar .page-nav-settings-btn,
+    #page-nav-bar .page-nav-tool-btn {
       width: 30px;
       min-width: 30px;
       height: 30px;
@@ -9776,22 +9821,43 @@
       transition: color 0.15s, background 0.15s, transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1);
     }
 
-    #page-nav-bar .page-nav-settings-btn:hover {
+    #page-nav-bar .page-nav-settings-btn:hover,
+    #page-nav-bar .page-nav-tool-btn:hover {
       background: rgba(255, 255, 255, 0.07);
       color: #eef2f7;
     }
 
-    #page-nav-bar .page-nav-settings-btn:active {
-      transform: translateY(-50%) scale(0.92);
+    /* The buttons are centred by their parent, so a press must not add a
+       translate: moving one under the cursor swallowed the click and made the
+       button twitch away from the pointer. */
+    #page-nav-bar .page-nav-settings-btn:active,
+    #page-nav-bar .page-nav-tool-btn:active {
+      transform: scale(0.92);
     }
 
-    #page-nav-bar .page-nav-settings-btn svg {
+    #page-nav-bar .page-nav-settings-btn svg,
+    #page-nav-bar .page-nav-tool-btn svg {
       width: 18px;
       height: 18px;
     }
 
-    [data-theme-mode="light"] #page-nav-bar .page-nav-settings-btn {
+    [data-theme-mode="light"] #page-nav-bar .page-nav-settings-btn,
+    [data-theme-mode="light"] #page-nav-bar .page-nav-tool-btn {
       color: #8a857f !important;
+    }
+
+    /* The picker is open: the chip glows like the quick-actions door does. */
+    #page-nav-bar .page-nav-tool-btn.active {
+      color: #ffffff;
+      background: color-mix(in srgb, var(--accent, #0A84FF) 22%, rgba(255, 255, 255, 0.06));
+    }
+
+    [data-theme-mode="light"] #page-nav-bar .page-nav-tool-btn.active {
+      color: #1c1c1e;
+    }
+
+    #page-nav-bar .page-nav-tool-right {
+      gap: 4px;
     }
 
     .page-nav-primary {
@@ -17566,7 +17632,8 @@ html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair {
   gap: 8px;
 }
 
-html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button {
+html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button,
+html:not([data-theme-mode="light"]) .nav-row .nav-live-letter {
   width: 50px !important;
   min-width: 50px !important;
   height: 50px !important;
@@ -17576,6 +17643,43 @@ html:not([data-theme-mode="light"]) .nav-row .nav-arrow-pair button {
   border: 1px solid var(--bsp-border) !important;
   color: var(--bsp-text) !important;
   font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+html:not([data-theme-mode="light"]) .nav-row .nav-live-letter.btn-live {
+  background: var(--bsp-accent) !important;
+  border-color: var(--bsp-accent) !important;
+  color: var(--accent-ink, #ffffff) !important;
+}
+
+/* Light themes keep the dock row short: 34×17, radius 6, accent fill — the
+   arrow pair's own geometry, so C and P sit in the same ring as they do dark. */
+html[data-theme-mode="light"] .nav-row .nav-live-letter {
+  width: auto !important;
+  min-width: 34px !important;
+  height: 17px !important;
+  min-height: 17px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  background: var(--bsp-accent, var(--accent)) !important;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  color: var(--accent-ink, #ffffff) !important;
+}
+
+/* Clear is the take-down: it only reddens when a hand is over it. */
+.nav-row .nav-live-letter#btn-clear-live:hover {
+  border-color: var(--danger, #ff453a) !important;
+  color: var(--danger, #ff453a) !important;
+}
+
+/* Light letters are filled, so their hover reddens the fill and keeps the
+   ink white; red type on an accent pill read as neither. */
+html[data-theme-mode="light"] .nav-row .nav-live-letter#btn-clear-live:hover {
+  background: var(--danger, #d9553f) !important;
+  border-color: var(--danger, #d9553f) !important;
+  color: var(--accent-ink, #ffffff) !important;
 }
 
 /* --- Click stability -------------------------------------------------

@@ -465,6 +465,7 @@
     const anchor = document.getElementById('btn-ai-control');
     if (typeof openToolbarOverlay === 'function' && anchor) openToolbarOverlay(node, anchor, { align: 'end' });
     else node.classList.add('open');
+    if (anchor) anchor.classList.add('active');
     renderAll();
     startCostTimer();
     // The helper answers with a fresh snapshot, so the popup reflects reality even
@@ -477,6 +478,8 @@
       if (typeof closeToolbarOverlay === 'function') closeToolbarOverlay(popup);
       else popup.classList.remove('open');
     }
+    const anchor = document.getElementById('btn-ai-control');
+    if (anchor) anchor.classList.remove('active');
     stopCostTimer();
   }
 

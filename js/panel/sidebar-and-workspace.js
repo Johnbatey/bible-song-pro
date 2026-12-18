@@ -498,16 +498,18 @@
       panel.appendChild(header);
 
       const groups = (() => {
+        const fontGroup = SIDEBAR_QUICK_ACTION_GROUPS.filter((group) => group.titleKey === 'common_font_size');
         if (sidebarTab === 'songs') {
-          return SIDEBAR_QUICK_ACTION_GROUPS.filter((group) => group.titleKey === 'settings_song_options');
+          return SIDEBAR_QUICK_ACTION_GROUPS.filter((group) => group.titleKey === 'settings_song_options').concat(fontGroup);
         }
         if (sidebarTab === 'bible') {
-          return SIDEBAR_QUICK_ACTION_GROUPS.filter((group) => group.titleKey === 'settings_bible_options');
+          return SIDEBAR_QUICK_ACTION_GROUPS.filter((group) => group.titleKey === 'settings_bible_options').concat(fontGroup);
         }
         if (sidebarTab === 'schedule') {
           return SIDEBAR_QUICK_ACTION_GROUPS;
         }
-        return SIDEBAR_QUICK_ACTION_GROUPS;
+        // Media has no verse type to size, and its own tab hides the control.
+        return SIDEBAR_QUICK_ACTION_GROUPS.filter((group) => group.titleKey !== 'common_font_size');
       })();
 
       groups.forEach((group) => {
@@ -533,7 +535,21 @@
           }
 
           row.appendChild(label);
-          if (item.type === 'select') {
+          if (item.type === 'stepper') {
+            // Same element and ids the top bar used, so the existing step and
+            // label code drives it unchanged.
+            const stepper = document.createElement('div');
+            stepper.className = 'workspace-font-size-control';
+            stepper.id = 'workspace-font-size-control';
+            stepper.title = 'Verse font size';
+            stepper.setAttribute('aria-label', 'Verse font size');
+            stepper.innerHTML = `
+              <button class="workspace-font-size-step" type="button" onclick="stepWorkspaceFontSize(-1)" aria-label="Decrease verse font size">-</button>
+              <button class="workspace-font-size-value" id="workspace-font-size-value" type="button" onclick="stepWorkspaceFontSize(1)" title="Click to increase verse font size">50pt</button>
+              <button class="workspace-font-size-step" type="button" onclick="stepWorkspaceFontSize(1)" aria-label="Increase verse font size">+</button>
+            `;
+            row.appendChild(stepper);
+          } else if (item.type === 'select') {
             const selectWrap = document.createElement('div');
             selectWrap.className = 'sidebar-qa-select-wrap';
             const select = document.createElement('select');
@@ -565,6 +581,10 @@
 
         panel.appendChild(section);
       });
+
+      // The panel is rebuilt on every change, so the stepper's label is
+      // re-read from the workspace after it lands.
+      if (typeof updateWorkspaceFontSizeControl === 'function') updateWorkspaceFontSizeControl();
 
       positionSidebarQuickActions();
     }

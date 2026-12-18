@@ -74,9 +74,16 @@
     } catch (_) {}
   }
 
+  // Imported deck pages are parsed slide models, not data the storage can
+  // hold; serialize everything else and keep the deck in memory.
   function autosave() {
     try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ slides, currentIndex, outputVolume, isLooping, coverPos }));
+      const persistable = slides.filter((slide) => !isDeckPage(slide));
+      const payload = JSON.stringify({ slides: persistable, currentIndex, outputVolume, isLooping, coverPos });
+      // A slide deck can be larger than the whole storage quota; keep it in
+      // memory then, rather than losing the session to a silent throw.
+      if (payload.length > 4_000_000) return;
+      localStorage.setItem(AUTOSAVE_KEY, payload);
     } catch (_) {}
   }
 
@@ -280,34 +287,267 @@
       canvas.height = Math.round(viewport.height);
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
       const src = canvasToDataUrl(canvas);
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true });
     }
   }
 
-  async function importPptx(file, baseName) {
-    if (!window.JSZip) {
-      showToast('PPTX engine unavailable.');
-      return;
-    }
-    const zip = await window.JSZip.loadAsync(await arrayBufferFromFile(file));
-    const paths = [];
-    zip.forEach((path) => {
-      if (/^ppt\/slides\/slide\d+\.xml$/i.test(path)) paths.push(path);
+  // ── PowerPoint: Studio's slide engine paints the page ───────────────────
+  // js/vendor/pptx-slide-engine.js is a bundle of Bible Song Pro Studio's own
+  // slide engine (johnbatey/bible-song-pro-studio, src/renderer/slide-engine +
+  // components/SlideCanvas): it parses the OOXML package and lays the slide out
+  // as positioned DOM, the same code the Studio editor renders with. Here that
+  // DOM is painted into the bitmap the dock, the navigator and the stage take.
+  //
+  // A deck page is text and flat vector art, so it is rasterised at the
+  // display's own pixel width, encoded as PNG, and only re-rendered when the
+  // output size grows. Photographic pages stay JPEG. Nothing is rendered until
+  // it is about to be shown, and the bitmap is cached on the slide, with the
+  // navigator's thumbnail cut from the same bitmap rather than re-rendered.
+
+  const PHOTO_COVERAGE = 0.55;
+  let deckFontCss = null;
+
+  function outputPixelWidth() {
+    try {
+      const config = JSON.parse(localStorage.getItem('projection_stream_config_v1') || '{}');
+      const raw = String(config.canvasResolution || config.resolution || '');
+      const width = Number(raw.split('x')[0]);
+      if (width >= 640) return Math.min(3840, Math.round(width));
+    } catch (_) {}
+    if (document.getElementById('program-display-shell')?.dataset?.aspect === '9:16') return 1080;
+    return 1920;
+  }
+
+  function deckPageSize(slideSizeEmu, width) {
+    const cx = (slideSizeEmu && slideSizeEmu.cx) || 12192000;
+    const cy = (slideSizeEmu && slideSizeEmu.cy) || 6858000;
+    return { width, height: Math.max(1, Math.round(width * (cy / cx))) };
+  }
+
+  // A page that is mostly picture is the one case where JPEG pays off; text and
+  // flat art come out sharper and no bigger as PNG.
+  function deckPageIsPhotographic(deckSlide) {
+    let area = 0;
+    (deckSlide.shapes || []).forEach((shape) => {
+      if (shape.kind !== 'image' && shape.kind !== 'imagefill') return;
+      area += (Number(shape.width) / 100) * (Number(shape.height) / 100);
     });
-    paths.sort((a, b) => Number((a.match(/slide(\d+)/i) || [0, 0])[1]) - Number((b.match(/slide(\d+)/i) || [0, 0])[1]));
-    if (!paths.length) {
-      const src = makeTextSlide(baseName, 'No slides found in this PPTX file.');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, enabled: true });
+    return area >= PHOTO_COVERAGE;
+  }
+
+  // An SVG drawn as an image gets no stylesheet, so the deck's faces are
+  // declared inside it — otherwise every slide falls back to the UI face.
+  function deckFontStyles() {
+    if (deckFontCss !== null) return deckFontCss;
+    const faces = window.BSPPptxFonts || [];
+    deckFontCss = faces.map((face) => `@font-face{font-family:'${face.family}';font-weight:${face.weight};`
+      + `src:url(data:font/woff2;base64,${face.base64}) format('woff2');font-display:block;}`).join('');
+    return deckFontCss;
+  }
+
+  function loadImageEl(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function rasterizeSlide(host, slide, slideSizeEmu, size, fontScale) {
+    window.BSPPptxEngine.render(host, slide, slideSizeEmu, { width: size.width, fontScale });
+    const board = host.firstElementChild;
+    if (!board) return null;
+    const markup = new XMLSerializer().serializeToString(board);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}">`
+      + `<style type="text/css">${deckFontStyles()}</style>`
+      + `<foreignObject x="0" y="0" width="${size.width}" height="${size.height}">${markup}</foreignObject></svg>`;
+    return { svg, width: size.width, height: size.height };
+  }
+
+  function loadSvgImage(svg, width, height) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      img.width = width;
+      img.height = height;
+    });
+  }
+
+  async function rasterizeDeckPage(deckSlide, slideSizeEmu, fontScale, width, opts = {}) {
+    const size = deckPageSize(slideSizeEmu, width);
+    const host = document.createElement('div');
+    host.style.cssText = `position:fixed;left:-20000px;top:0;width:${size.width}px;height:${size.height}px;overflow:hidden;background:#fff;pointer-events:none`;
+    document.body.appendChild(host);
+    try {
+      const { svg } = rasterizeSlide(host, deckSlide, slideSizeEmu, size, fontScale);
+      const img = svg ? await loadSvgImage(svg, size.width, size.height) : null;
+      if (!img) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size.width, size.height);
+      ctx.drawImage(img, 0, 0, size.width, size.height);
+      if (opts.thumbOnly) return { src: canvas.toDataURL('image/png'), width: size.width, height: size.height, photographic: false };
+      const photographic = deckPageIsPhotographic(deckSlide);
+      const src = photographic ? canvasToDataUrl(canvas, 0.92) : canvas.toDataURL('image/png');
+      return { src, width: size.width, height: size.height, photographic };
+    } catch (err) {
+      console.warn('Deck page render failed', err);
+      return null;
+    } finally {
+      host.remove();
+    }
+  }
+
+  async function bitmapThumb(src, width) {
+    const img = await loadImageEl(src);
+    if (!img) return null;
+    const scale = Math.min(1, width / img.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  }
+
+  function isDeckPage(slide) {
+    return !!slide && slide.type === 'slide' && (!!slide.deckSlide || !!slide.deck);
+  }
+
+  // Renders a page the first time anything asks to see it. A page already
+  // drawn at this width is reused as-is; a wider output re-renders it.
+  async function ensureDeckBitmap(slide) {
+    if (!isDeckPage(slide)) return slide && slide.src;
+    const width = outputPixelWidth();
+    if (slide.src && slide.bitmapWidth >= width) return slide.src;
+    if (!slide.deckSlide && slide.deck) {
+      slide.deckSlide = await slide.deck.loadSlide(pageIndex(slide));
+      if (!slide.deckSlide) return slide.src;
+    }
+    const rendered = await rasterizeDeckPage(slide.deckSlide, slide.slideSizeEmu, slide.fontScale, width);
+    if (!rendered) return slide.src;
+    slide.src = rendered.src;
+    slide.bitmapWidth = rendered.width;
+    slide.bitmapHeight = rendered.height;
+    slide.photographic = rendered.photographic;
+    slide.thumb = await bitmapThumb(rendered.src, 360);
+    return slide.src;
+  }
+
+  // The board only needs a small picture of each page, so the background pass
+  // draws at thumb width; the full-size page is drawn when one is shown.
+  async function ensureDeckThumb(slide) {
+    if (!isDeckPage(slide) || slide.thumb) return slide && slide.thumb;
+    if (!slide.deckSlide && slide.deck) {
+      slide.deckSlide = await slide.deck.loadSlide(pageIndex(slide));
+      if (!slide.deckSlide) return null;
+    }
+    const size = deckPageSize(slide.slideSizeEmu, 480);
+    const rendered = await rasterizeDeckPage(slide.deckSlide, slide.slideSizeEmu, slide.fontScale, size.width, { thumbOnly: true });
+    if (!rendered) return null;
+    slide.thumb = rendered.src;
+    return slide.thumb;
+  }
+
+  // A page that has just been drawn replaces the picture in its own card. The
+  // board is not rebuilt for it: a full render() is 38 ms, and forty-eight of
+  // them were a sixth of the fill.
+  function updateTileVisual(index) {
+    const tile = document.querySelector(`.media-nav-tile[data-slide-index="${index}"]`);
+    const slide = slides[index];
+    if (!tile || !slide) return false;
+    const src = slide.thumb || slide.src;
+    const thumb = tile.querySelector('.media-nav-thumb');
+    if (!src || !thumb) return false;
+    let img = thumb.querySelector('img');
+    if (!img) {
+      img = document.createElement('img');
+      img.alt = '';
+      img.src = src;
+      const pending = thumb.querySelector('.media-thumb-pending');
+      if (pending) pending.replaceWith(img);
+      else thumb.insertBefore(img, thumb.firstChild);
+      return true;
+    }
+    if (img.getAttribute('src') !== src) img.src = src;
+    return true;
+  }
+
+  function pageIndex(slide) {
+    return Math.max(0, Number(String(slide.name).match(/P(\d+)\)$/)?.[1] || 1) - 1);
+  }
+
+  // Background pass over a deck so the board fills in page by page; the page
+  // the operator is looking at always takes priority over this queue.
+  let deckRenderQueue = [];
+  let deckRenderRunning = false;
+
+  function queueDeckRenders(groupName) {
+    slides.forEach((slide, index) => {
+      if (isDeckPage(slide) && slide.project === groupName && !slide.thumb) deckRenderQueue.push(index);
+    });
+    if (deckRenderRunning) return;
+    deckRenderRunning = true;
+    const step = async () => {
+      while (deckRenderQueue.length) {
+        const index = deckRenderQueue.shift();
+        const slide = slides[index];
+        if (!slide || slide.thumb) continue;
+        await ensureDeckThumb(slide);
+        if (!updateTileVisual(index)) render();
+      }
+      deckRenderRunning = false;
+    };
+    step();
+  }
+
+  async function importPptx(file, baseName) {
+    const engine = window.BSPPptxEngine;
+    if (!engine || !window.JSZip) {
+      const src = makeTextSlide(baseName, 'PPTX engine unavailable.');
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true });
       return;
     }
-    for (let i = 0; i < paths.length; i += 1) {
-      const xml = await zip.file(paths[i]).async('text');
-      const text = Array.from(xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g))
-        .map((m) => m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))
-        .join(' ');
-      const src = makeTextSlide(`${baseName} (P${i + 1})`, text || 'PowerPoint slide');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, enabled: true });
+    let deck = null;
+    try {
+      deck = await engine.openDeck(await arrayBufferFromFile(file));
+    } catch (err) {
+      console.warn('PPTX parse failed', err);
     }
+    if (!deck || !deck.slideCount) {
+      const src = makeTextSlide(baseName, 'No slides found in this PPTX file.');
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true });
+      return;
+    }
+    const first = slides.length;
+    const page = (index) => ({
+      type: 'slide',
+      deckSlide: null,
+      deck,
+      slideSizeEmu: deck.slideSizeEmu,
+      fontScale: deck.fontScale,
+      src: null,
+      thumb: null,
+      bitmapWidth: 0,
+      name: `${baseName} (P${index + 1})`,
+      project: baseName,
+      enabled: true
+    });
+    for (let i = 0; i < deck.slideCount; i += 1) slides.push(page(i));
+    render();
+    await ensureDeckBitmap(slides[first]);
+    if (slides[first + 1]) await ensureDeckBitmap(slides[first + 1]);
+    render();
+    setPreview(first);
+    queueDeckRenders(baseName);
   }
 
   async function importDocx(file, baseName) {
@@ -319,7 +559,7 @@
     const doc = zip.file('word/document.xml');
     if (!doc) {
       const src = makeTextSlide(baseName, 'No readable document body found.');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (DOCX)`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (DOCX)`, project: baseName, enabled: true });
       return;
     }
     const xml = await doc.async('text');
@@ -331,7 +571,7 @@
     for (let i = 0; i < Math.max(1, Math.ceil(paragraphs.length / chunkSize)); i += 1) {
       const body = paragraphs.slice(i * chunkSize, (i + 1) * chunkSize).join('  ');
       const src = makeTextSlide(`${baseName} (P${i + 1})`, body || 'Word document');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, project: baseName, enabled: true });
     }
   }
 
@@ -346,15 +586,15 @@
       try {
         if (file.type.startsWith('image/')) {
           const src = await dataUrlFromFile(file);
-          slides.push({ type: 'img', src, thumb: src, name, enabled: true });
+          slides.push({ type: 'img', src, thumb: src, name, project: baseName, enabled: true });
         } else if (file.type.startsWith('video/')) {
           const src = await dataUrlFromFile(file);
           const thumb = await makeVideoPoster(src, name);
-          slides.push({ type: 'video', src, thumb, name, enabled: true });
+          slides.push({ type: 'video', src, thumb, name, project: baseName, enabled: true });
         } else if (file.type.startsWith('audio/')) {
           const src = await dataUrlFromFile(file);
           const thumb = makeAudioThumb(name);
-          slides.push({ type: 'audio', src, thumb, name, enabled: true });
+          slides.push({ type: 'audio', src, thumb, name, project: baseName, enabled: true });
         } else if (lower.endsWith('.pdf')) {
           await importPdf(file, baseName);
         } else if (lower.endsWith('.pptx')) {
@@ -365,12 +605,12 @@
           await importDeck(file);
         } else {
           const src = makeTextSlide(name, 'Unsupported media type.');
-          slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, enabled: true });
+          slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, project: baseName, enabled: true });
         }
       } catch (err) {
         console.warn('Media import failed:', err);
         const src = makeTextSlide(name, 'Import failed.');
-        slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, enabled: true });
+        slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, project: baseName, enabled: true });
       }
     }
     if (currentIndex < 0 && slides.length) currentIndex = findNextEnabled(-1, 1);
@@ -416,37 +656,195 @@
     setTimeout(() => URL.revokeObjectURL(url), 500);
   }
 
-  function render() {
-    const list = $('media-thumb-list');
-    if (!list) return;
-    const query = String($('media-search-in')?.value || '').toLowerCase();
-    const zoom = clamp(Number($('media-zoom')?.value) || 95, 30, 100);
-    list.style.setProperty('--media-thumb-scale', `${zoom}%`);
-    list.innerHTML = '';
+  // Each imported file is one project in the dock; its pages are the slides
+  // the navigator shows. Deck files imported before this carried no project,
+  // so the name's page suffix is enough to group them again.
+  function projectOf(slide) {
+    if (!slide) return '';
+    if (slide.project) return slide.project;
+    return String(slide.name || '')
+      .replace(/\s*\(P\d+\)\s*$/, '')
+      .replace(/\s*\((PDF|PPTX|DOCX|unsupported|import error)\)\s*$/i, '')
+      .trim() || 'Media';
+  }
+
+  function projects() {
+    const order = [];
+    const byName = new Map();
     slides.forEach((slide, index) => {
-      if (query && !String(slide.name || '').toLowerCase().includes(query)) return;
-      const item = document.createElement('div');
-      item.className = `media-thumb${index === currentIndex ? ' active' : ''}${slide.enabled === false ? ' disabled' : ''}`;
-      item.dataset.index = String(index);
-      item.innerHTML = `
-        <span class="media-thumb-enabled">${slide.enabled === false ? 'OFF' : 'ON'}</span>
-        <span class="media-thumb-num">${index + 1}</span>
-        <img src="${esc(slide.thumb || slide.src)}" alt="">
-        <div class="media-thumb-title">${esc(slide.name || `Media ${index + 1}`)}</div>
-      `;
-      item.onclick = () => setPreview(index);
-      item.ondblclick = () => project();
-      item.oncontextmenu = (event) => {
-        event.preventDefault();
-        setPreview(index);
-        openContextMenu(index, event.clientX, event.clientY);
-      };
-      list.appendChild(item);
+      const name = projectOf(slide);
+      if (!byName.has(name)) {
+        byName.set(name, { name, items: [] });
+        order.push(name);
+      }
+      byName.get(name).items.push({ slide, index });
     });
+    return order.map((name) => byName.get(name));
+  }
+
+  function tileActions(el, index) {
+    el.onclick = () => takePage(index);
+    el.oncontextmenu = (event) => {
+      event.preventDefault();
+      setPreview(index);
+      openContextMenu(index, event.clientX, event.clientY);
+    };
+  }
+
+  // Studio's page cards, one click does the whole job: the page goes on the
+  // screen, and the page already on the screen comes back down when clicked
+  // again. Selecting without taking is what the rail preview is for.
+  async function takePage(index) {
+    const wasLive = lastOutputIndex === index;
+    await setPreview(index);
+    if (wasLive) {
+      clearOutput();
+      return;
+    }
+    await project();
+  }
+
+  // Page changes must not rebuild the dock and the navigator: the tiles carry
+  // data URLs now, so a full render costs more than the raster it follows.
+  function updatePagePosition() {
+    const el = $('media-page-pos');
+    if (!el) return;
+    const group = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
+    const items = group ? slides.filter((slide) => projectOf(slide) === group) : [];
+    const at = currentIndex >= 0 ? items.findIndex((slide) => slide === slides[currentIndex]) : -1;
+    el.textContent = at >= 0 ? `page ${at + 1} / ${items.length}` : '';
+  }
+
+  function refreshSelection() {
+    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
+    const dock = $('media-dock-strip');
+    if (dock) {
+      dock.querySelectorAll('.media-dock-card').forEach((card) => {
+        card.classList.toggle('active', card.title === activeName);
+      });
+    }
+    const strip = $('media-nav-strip');
+    if (strip) {
+      strip.querySelectorAll('.media-nav-tile').forEach((tile) => {
+        const index = Number(tile.dataset.slideIndex);
+        tile.classList.toggle('active', index === currentIndex);
+        tile.classList.toggle('live', index === lastOutputIndex);
+      });
+    }
+    const chipBar = $('media-deck-chips');
+    if (chipBar) {
+      chipBar.querySelectorAll('.media-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.title === activeName);
+      });
+    }
+    updatePagePosition();
+  }
+
+  function render() {
+    const query = String($('media-search-in')?.value || '').toLowerCase();
+    const groups = projects();
+    const matches = (slide) => !query || String(slide.name || '').toLowerCase().includes(query);
+    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : (groups[0] ? groups[0].name : null);
+    const activeGroup = groups.find((group) => group.name === activeName) || null;
+    const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
+
+    // Decks as chips across the top: the fastest way to say which deck the
+    // stage is on, with + Add at the end of the row.
+    const chipBar = $('media-deck-chips');
+    if (chipBar) {
+      chipBar.innerHTML = '';
+      shown.forEach((group) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `media-chip${group === activeGroup ? ' active' : ''}`;
+        chip.title = group.name;
+        chip.textContent = group.name;
+        const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
+        chip.onclick = () => setPreview(first);
+        chipBar.appendChild(chip);
+      });
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'media-chip media-chip-add';
+      add.title = 'Add media';
+      add.textContent = '+ Add';
+      add.onclick = () => window.bspMedia.openFilePicker();
+      chipBar.appendChild(add);
+    }
+
+    const pageCount = $('media-page-count');
+    if (pageCount) {
+      const total = activeGroup ? activeGroup.items.length : 0;
+      pageCount.textContent = total ? `${total} ${total === 1 ? 'page' : 'pages'}` : '';
+    }
+
+    // The rail: one stacked card per deck with its first page, narrow enough
+    // that it never argues with the board.
+    const dock = $('media-dock-strip');
+    if (dock) {
+      dock.innerHTML = '';
+      shown.forEach((group) => {
+        const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
+        const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
+        const card = document.createElement('div');
+        card.className = `media-dock-card${group === activeGroup ? ' active' : ''}`;
+        card.title = group.name;
+        card.innerHTML = `
+          <button type="button" class="media-dock-open">
+            <span class="media-dock-thumb">${cover.slide.thumb || cover.slide.src ? `<img src="${esc(cover.slide.thumb || cover.slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}</span>
+            <span class="media-dock-foot">
+              <span class="media-dock-labels">
+                <span class="media-dock-name">${esc(group.name)}</span>
+                <span class="media-dock-count">${group.items.length} ${group.items.length === 1 ? 'slide' : 'slides'}</span>
+              </span>
+            </span>
+          </button>
+          <button type="button" class="media-dock-more" title="Actions" aria-label="Actions">…</button>
+        `;
+        card.querySelector('.media-dock-open').onclick = () => setPreview(first);
+        card.querySelector('.media-dock-more').onclick = (event) => {
+          event.stopPropagation();
+          setPreview(first);
+          const box = event.currentTarget.getBoundingClientRect();
+          openContextMenu(first, Math.round(box.left), Math.round(box.bottom));
+        };
+        dock.appendChild(card);
+      });
+      if (!shown.length) {
+        dock.innerHTML = '<div class="media-strip-empty">No media yet — use + to add files.</div>';
+      }
+    }
+
+    // The board: every page of the selected deck, the current one ringed.
+    const strip = $('media-nav-strip');
+    if (strip) {
+      strip.innerHTML = '';
+      const items = activeGroup ? activeGroup.items.filter((it) => matches(it.slide)) : [];
+      const board = $('media-board');
+      if (board) board.dataset.empty = items.length ? '' : '1';
+      items.forEach(({ slide, index }) => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.dataset.slideIndex = String(index);
+        const live = index === lastOutputIndex ? ' live' : '';
+        tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${live}${slide.enabled === false ? ' disabled' : ''}`;
+        tile.title = slide.name || `Media ${index + 1}`;
+        tile.innerHTML = `
+          <span class="media-nav-thumb">${slide.thumb || slide.src ? `<img src="${esc(slide.thumb || slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}<span class="media-nav-num">${index + 1}</span></span>
+        `;
+        tileActions(tile, index);
+        strip.appendChild(tile);
+      });
+      if (!items.length) {
+        strip.innerHTML = '<div class="media-strip-empty">Add media to begin.</div>';
+      }
+    }
+
+    updatePagePosition();
     updateTransportUi();
   }
 
-  function setPreview(index) {
+  async function setPreview(index) {
     if (!Number.isFinite(index) || index < 0 || index >= slides.length) {
       currentIndex = -1;
       selectedIndex = -1;
@@ -454,12 +852,28 @@
       render();
       return;
     }
+    const slide = slides[index];
+    if (isDeckPage(slide) && !slide.src) {
+      currentIndex = index;
+      selectedIndex = index;
+      drawPreview();
+      render();
+      await ensureDeckBitmap(slide);
+      const next = slides[index + 1];
+      if (isDeckPage(next) && next.project === slide.project) ensureDeckBitmap(next);
+    }
+    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
     currentIndex = index;
     selectedIndex = index;
     drawPreview();
-    render();
+    if (activeName !== projectOf(slide)) render();
+    else refreshSelection();
     autosave();
   }
+
+  // The last picture the stage drew, so a page that is still rendering can be
+  // covered by it instead of by an empty frame.
+  let lastPreviewSrc = null;
 
   function drawPreview() {
     stopScrubTimer();
@@ -474,6 +888,7 @@
     updatePanOverlay();
     if (!slide) {
       frame.innerHTML = '<div class="media-preview-placeholder">Add media to begin.</div>';
+      lastPreviewSrc = null;
       updateTransportUi();
       return;
     }
@@ -481,6 +896,7 @@
       const bg = document.createElement('img');
       bg.className = 'media-preview-bg';
       bg.src = slide.thumb || slide.src;
+      if (!bg.src) bg.removeAttribute('src');
       frame.appendChild(bg);
     }
     if (slide.type === 'video') {
@@ -507,11 +923,29 @@
       frame.appendChild(card);
       previewMediaEl = audio;
       startScrubTimer();
+    } else if (!slide.src) {
+      // The page is still being drawn at full size. Its thumbnail is already in
+      // hand, so the stage keeps a picture of the page it is turning to instead
+      // of blanking to a placeholder — the flash read as the whole panel
+      // flickering on every page turn. With no thumbnail either, the last page
+      // the stage drew stays up until this one is ready.
+      const hold = slide.thumb || lastPreviewSrc;
+      if (hold) {
+        const still = document.createElement('img');
+        still.className = 'media-preview-placeholder-page';
+        still.src = hold;
+        still.alt = '';
+        still.classList.toggle('media-preview-stale', !slide.thumb);
+        frame.appendChild(still);
+      } else {
+        frame.innerHTML = '<div class="media-preview-placeholder">Rendering page…</div>';
+      }
     } else {
       const img = document.createElement('img');
       img.src = slide.src;
       img.style.objectPosition = `${coverPos.x}% ${coverPos.y}%`;
       frame.appendChild(img);
+      lastPreviewSrc = slide.src;
     }
     updateTransportUi();
   }
@@ -528,9 +962,14 @@
     return targetIndex < lastOutputIndex ? -1 : 1;
   }
 
-  function project() {
+  async function project() {
     const slide = slides[currentIndex];
     if (!slide || slide.enabled === false) return;
+    if (isDeckPage(slide) && !slide.src) {
+      await ensureDeckBitmap(slide);
+      drawPreview();
+      render();
+    }
     const payload = {
       slide: compactSlide(slide),
       fit: currentFit(),
@@ -546,12 +985,14 @@
       window.bspPostMediaLoad(payload);
     }
     lastOutputIndex = currentIndex;
+    refreshSelection();
     autosave();
   }
 
   function clearOutput() {
     if (typeof window.bspPostMediaClear === 'function') window.bspPostMediaClear();
     lastOutputIndex = -1;
+    refreshSelection();
     autosave();
   }
 
@@ -578,12 +1019,18 @@
     return -1;
   }
 
-  function nav(dir, send) {
+  // Studio's Pro Slides keys: right/down/page-down forward, left/up/page-up back.
+  function pageStepForKey(key) {
+    if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown') return 1;
+    if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'PageUp') return -1;
+    return 0;
+  }
+
+  async function nav(dir, send) {
     const next = findNextEnabled(currentIndex, dir);
-    if (next !== -1) {
-      setPreview(next);
-      if (send) project();
-    }
+    if (next === -1) return;
+    await setPreview(next);
+    if (send) project();
   }
 
   function toggleEnabledSelected() {
@@ -594,9 +1041,23 @@
     autosave();
   }
 
+  // A page that is on the screen when it is deleted takes the screen with it.
+  // Deleting any other page leaves whatever is live where it is — but the
+  // indices shift under the removed page, so the live page is followed to its
+  // new position instead of the dot staying on the old slot.
+  function forgetOutputOf(removedIndex) {
+    if (lastOutputIndex < 0) return;
+    if (removedIndex === lastOutputIndex) {
+      clearOutput();
+      return;
+    }
+    if (removedIndex < lastOutputIndex) lastOutputIndex -= 1;
+  }
+
   function deleteSelected() {
     if (selectedIndex < 0 || !slides[selectedIndex]) return;
     pushUndo();
+    forgetOutputOf(selectedIndex);
     slides.splice(selectedIndex, 1);
     currentIndex = Math.min(currentIndex, slides.length - 1);
     if (currentIndex < 0 && slides.length) currentIndex = 0;
@@ -640,6 +1101,8 @@
     if (!slides.length) return;
     if (!confirm('Clear all media from this workspace?')) return;
     pushUndo();
+    // Everything is going, so whatever is live goes with it.
+    if (lastOutputIndex >= 0) clearOutput();
     slides = [];
     currentIndex = -1;
     selectedIndex = -1;
@@ -772,13 +1235,12 @@
     if (mute) mute.classList.toggle('active', previewMuted);
   }
 
+  // One tool window on the media bar now holds playback, fit, deck files and the
+  // library reset, so there is a single popover to open and close.
   function closeMediaPopovers(except) {
-    ['media-fx-popover', 'media-fit-popover'].forEach((id) => {
-      if (id === except) return;
-      $(id)?.classList.remove('open');
-    });
-    if (except !== 'media-fx-popover') $('btn-media-fx')?.classList.remove('active');
-    if (except !== 'media-fit-popover') $('btn-media-fit')?.classList.remove('active');
+    if (except !== 'media-tools-popover') $('media-tools-popover')?.classList.remove('open');
+    if (except !== 'media-tools-popover') $('btn-media-tools')?.classList.remove('active');
+    $('btn-media-tools')?.setAttribute('aria-expanded', except === 'media-tools-popover' ? 'true' : 'false');
   }
 
   // Same anchoring as positionPresetPopover: centred under its toolbar button, clamped to
@@ -870,11 +1332,23 @@
       if (!target.closest || !target.closest('.media-popover')) closeMediaPopovers();
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeMediaPopovers();
+      if (event.key === 'Escape') {
+        closeMediaPopovers();
+        return;
+      }
+      if (!isMediaTab()) return;
+      const target = event.target;
+      const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select'
+        || (target && target.isContentEditable);
+      if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = pageStepForKey(event.key);
+      if (!step) return;
+      event.preventDefault();
+      nav(step, lastOutputIndex >= 0);
     });
     window.addEventListener('resize', () => {
-      if ($('media-fx-popover')?.classList.contains('open')) placeMediaPopover($('media-fx-popover'), $('btn-media-fx'));
-      if ($('media-fit-popover')?.classList.contains('open')) placeMediaPopover($('media-fit-popover'), $('btn-media-fit'));
+      if ($('media-tools-popover')?.classList.contains('open')) placeMediaPopover($('media-tools-popover'), $('btn-media-tools'));
     });
     loadSettings();
     applySettingsDefaults();
@@ -891,6 +1365,7 @@
     render,
     redraw: drawPreview,
     setPreview,
+    takePage,
     project,
     clearOutput,
     nav,
@@ -904,8 +1379,7 @@
     resetCoverPosition,
     openFilePicker: () => $('media-file-input')?.click(),
     openDeckPicker: () => $('media-deck-input')?.click(),
-    toggleFxPopover: (event) => togglePopover('media-fx-popover', 'btn-media-fx', event),
-    toggleFitPopover: (event) => togglePopover('media-fit-popover', 'btn-media-fit', event),
+    toggleToolsPopover: (event) => togglePopover('media-tools-popover', 'btn-media-tools', event),
     closePopovers: () => closeMediaPopovers(),
     onOutputOptionChange,
     onSettingsChange,
