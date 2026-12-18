@@ -92,6 +92,24 @@
       return true;
     }
 
+    /* The patcher above only refreshes the highlights, so it may only be used
+       when the rest of the markup is unchanged. The reference badge carries its
+       colour and shadow as inline styles inside that markup, and re-patching a
+       same-words update used to leave them at their old values: a reference
+       colour or shadow change never reached a verse already on screen. Compare
+       the markup with the marks lifted out and let anything else re-render. */
+    function markupWithoutMarks(html) {
+      const holder = document.createElement('div');
+      holder.innerHTML = String(html || '');
+      holder.querySelectorAll('.jo-mark').forEach((mark) => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+        parent.removeChild(mark);
+      });
+      return holder.innerHTML;
+    }
+
     const typeAnim = { textKey: null, startTime: 0, duration: 0, rafId: null, words: [] };
     const transitionState = { textKey: null, type: null, startTime: 0, duration: 0 };
     let clearTimer = null;
@@ -1539,7 +1557,8 @@
         const wantedHtml = window.bspMarkTags ? window.bspMarkTags(d.text || '') : (d.text || '');
         const existing = elements.txt.querySelector('.text-anim-content');
         const marksBefore = window.bspMarkCounts ? window.bspMarkCounts(elements.txt) : new Map();
-        const patched = wordsUnchanged && patchMarksInPlace(existing, wantedHtml);
+        const sameMarkup = !!existing && markupWithoutMarks(existing.innerHTML) === markupWithoutMarks(wantedHtml);
+        const patched = wordsUnchanged && sameMarkup && patchMarksInPlace(existing, wantedHtml);
         if (!patched) {
           elements.txt.innerHTML = `<div class="text-anim-content">${wantedHtml}</div>`;
         }
