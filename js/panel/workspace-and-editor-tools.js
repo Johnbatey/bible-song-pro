@@ -1581,6 +1581,10 @@
           if (modal.style.display !== 'flex') return;
           populateLanguageSelect();
           setLanguage(currentLanguage, { silent: true });
+          if (typeof mountSettingsSharedBlocks === 'function') {
+            const activeTab = document.querySelector('.sm-sidebar-item.active[data-sm-tab]')?.dataset.smTab;
+            if (activeTab === 'fullscreen' || activeTab === 'lowerthird') mountSettingsSharedBlocks(activeTab);
+          }
         }, 0);
       } else if (id === 'newSongModal') {
         resetNewSongLookupState({ keepInputs: false });

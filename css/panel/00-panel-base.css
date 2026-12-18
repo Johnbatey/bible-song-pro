@@ -12791,9 +12791,11 @@
       min-height: 0;
       overflow: hidden;
     }
+    /* Narrower rail: the sheet is a two-pane read, and the extra 36px the old
+      220px rail held were spent on empty space beside short labels. */
     .sm-sidebar {
-      width: 220px;
-      min-width: 220px;
+      width: 184px;
+      min-width: 184px;
       background: var(--bg-panel, #1e1e2e);
       border-right: 1px solid rgba(255,255,255,0.08);
       display: flex;
@@ -12808,10 +12810,10 @@
     .sm-sidebar-item {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 8px 14px;
+      gap: 8px;
+      padding: 8px 10px;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12.5px;
       /* Labels stay bright while the glyph beside them stays muted. */
       color: var(--sm-sidebar-label, #ededef);
       white-space: nowrap;
@@ -12871,6 +12873,121 @@
     }
     .sm-tab-panel .settings-category-content {
       padding: 8px 18px 16px;
+    }
+
+    /* Each mode page is the inspector the reference design gives its right
+       sidebar: named groups in one column, hairline rules between them. */
+    .settings-section {
+      display: block;
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+    .settings-section:first-child {
+      border-top: none;
+    }
+    .settings-section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    [data-theme-mode="light"] .settings-section-title {
+      color: #6b635a;
+    }
+    /* The heading is the disclosure. Its block folds by animating the row grid,
+       so the reveal is the block's own height growing from nothing. */
+    .sm-tab-panel .settings-section > .settings-section-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      margin: 0;
+      padding: 12px 0;
+      background: none;
+      border: 0;
+      border-radius: 4px;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+    }
+    .sm-tab-panel .settings-section:first-child > .settings-section-toggle {
+      padding-top: 4px;
+    }
+    .sm-tab-panel > .sm-panel-title.settings-section-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      margin: 0;
+      background: none;
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+    }
+    .settings-section-chevron {
+      flex: 0 0 auto;
+      width: 12px;
+      height: 12px;
+      color: var(--text-secondary);
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transform: rotate(0deg);
+      transition: transform 0.2s ease;
+    }
+    .settings-section-toggle[aria-expanded="false"] .settings-section-chevron {
+      transform: rotate(-90deg);
+    }
+    .settings-section > .settings-section-toggle:hover .settings-section-title,
+    .sm-panel-title.settings-section-toggle:hover {
+      color: var(--text);
+    }
+    .settings-section-toggle:focus-visible {
+      outline: 2px solid var(--bsp-accent);
+      outline-offset: 2px;
+    }
+    .settings-section-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 0.2s ease;
+    }
+    .settings-section-body.is-collapsed {
+      grid-template-rows: 0fr;
+    }
+    .settings-section-body > .settings-section-body-inner {
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .settings-section-body-inner > :last-child {
+      margin-bottom: 12px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .settings-section-body,
+      .settings-section-chevron {
+        transition: none;
+      }
+    }
+    [data-theme-mode="light"] .settings-section-chevron {
+      color: #6b635a;
+    }
+    .settings-shared-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .settings-mode-slot {
+      display: contents;
+    }
+    .settings-shared-slot:empty {
+      display: none;
     }
 
     /* Clean Settings Design (VS Code-inspired) */
@@ -13585,7 +13702,6 @@
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 9px;
       background: transparent;
       transition: border-color 0.15s ease;
@@ -13600,15 +13716,25 @@
       padding: 0;
     }
 
-    /* Any colour picker in a settings page renders as the same small swatch. */
+    /* Any colour picker in a settings page renders as the same small swatch.
+       The hairline is what separates the value from the sheet: white needed an
+       edge on paperlight and black needed one on skyline, so each theme gets a
+       ring that reads against its own surface, plus an inner ring so a fill
+       that matches the surface still shows its bounds. */
     #settingsModal input[type="color"] {
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.28) !important;
       border-radius: 9px;
       background: transparent;
       cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+    }
+
+    [data-theme-mode="light"] #settingsModal input[type="color"] {
+      border-color: rgba(0, 0, 0, 0.28) !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
     }
 
     #settingsModal input[type="color"]::-webkit-color-swatch-wrapper {
@@ -13647,6 +13773,14 @@
 
     #settingsModal .settings-row.compact-three {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* One field in a row is a full-width block, not half a pair, and the paired
+       font-size steppers are one block across the row: each stepper then sits on
+       the same column as any other field instead of being halved twice. */
+    #settingsModal .settings-row > .settings-field:only-child,
+    #settingsModal .settings-row > .paired-stepper-group {
+      grid-column: 1 / -1;
     }
 
     #settingsModal .settings-field {
@@ -13846,6 +13980,21 @@
       color: #1c1c1e;
     }
 
+    /* The dark ink above was never given a light companion, so an unselected
+       On/Off pill read as white type on a white sheet, and the secondary
+       buttons kept white labels on a light surface. */
+    [data-theme-mode="light"] #settingsModal .segmented-picker:not(#settings-target-switch) .seg-btn {
+      color: rgba(0, 0, 0, 0.55);
+    }
+
+    [data-theme-mode="light"] #settingsModal .settings-field .btn,
+    [data-theme-mode="light"] #settingsModal .settings-row .btn,
+    [data-theme-mode="light"] #settingsModal .mini-toggle + div .btn {
+      background: rgba(0, 0, 0, 0.05) !important;
+      border-color: rgba(0, 0, 0, 0.12) !important;
+      color: #2b2620 !important;
+    }
+
     @media (max-width: 760px) {
       #settingsModal .settings-row,
       #settingsModal .settings-row.keep-two-cols,
@@ -13856,6 +14005,9 @@
 
     .settings-slider {
       width: 100%;
+      /* Chromium gives a range input a 2px margin, which hangs a full-width
+         slider 2px past the column on both sides. */
+      margin: 0;
       height: 4px;
       border-radius: 2px;
       background: rgba(255,255,255,0.10);
