@@ -632,6 +632,9 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 
 .media-chip {
   flex: 0 0 auto;
+  max-width: min(26ch, 30vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 5px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -704,7 +707,7 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 
 .media-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   align-content: start;
   /* A page keeps its 16:9 height: the row is sized by the page, not the
      page stretched to fill whatever row the board had left over. */
@@ -914,13 +917,53 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 
 /* Board pages are the picture: the tile's own 16:9 decides the row height,
    and the thumb is taken out of flow so it cannot shrink the tile. */
-.media-board .media-nav-tile { aspect-ratio: 16 / 9; }
-.media-board .media-nav-tile .media-nav-thumb {
+body.board-box-16x9 .media-board .media-nav-tile { aspect-ratio: 16 / 9; }
+body.board-box-16x9 .media-board .media-nav-tile .media-nav-thumb {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
+}
+
+/* A board card follows its page's own shape: a portrait page gets a portrait
+   card and a landscape page a landscape one, so nothing is letterboxed and
+   nothing floats in a tile that does not match it. The fixed 16:9 board is
+   still one attribute away with body.board-box-16x9. */
+.media-board {
+  align-items: start;
+  grid-auto-rows: max-content;
+}
+
+/* Narrow windows get a wider floor: the board is full width there and ten
+   98px columns are not pages you can recognise. */
+@media (max-width: 1279px) {
+  .media-board {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  }
+}
+
+.media-board .media-nav-tile {
+  aspect-ratio: auto;
+}
+
+.media-board .media-nav-thumb {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.media-board .media-nav-thumb img {
+  position: static;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
 }
 
 /* Absolute so a tall portrait frame cannot push the 16:9 box open. */
