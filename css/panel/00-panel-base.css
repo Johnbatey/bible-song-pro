@@ -9825,8 +9825,11 @@
       color: #eef2f7;
     }
 
+    /* The gear is centred by its parent, so a press must not add a translate:
+       moving it under the cursor swallowed the click and made the button
+       twitch away from the pointer. */
     #page-nav-bar .page-nav-settings-btn:active {
-      transform: translateY(-50%) scale(0.92);
+      transform: scale(0.92);
     }
 
     #page-nav-bar .page-nav-settings-btn svg {
@@ -17650,6 +17653,14 @@ html[data-theme-mode="light"] .nav-row .nav-live-letter {
 .nav-row .nav-live-letter#btn-clear-live:hover {
   border-color: var(--danger, #ff453a) !important;
   color: var(--danger, #ff453a) !important;
+}
+
+/* Light letters are filled, so their hover reddens the fill and keeps the
+   ink white; red type on an accent pill read as neither. */
+html[data-theme-mode="light"] .nav-row .nav-live-letter#btn-clear-live:hover {
+  background: var(--danger, #d9553f) !important;
+  border-color: var(--danger, #d9553f) !important;
+  color: var(--accent-ink, #ffffff) !important;
 }
 
 /* --- Click stability -------------------------------------------------
