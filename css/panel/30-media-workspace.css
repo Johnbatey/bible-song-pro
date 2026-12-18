@@ -255,15 +255,48 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
    Live, and Previous/Next are icon buttons paired at the end. */
 .media-nav-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
 }
 
 /* Clear and Project Live are the Bible and Song row's own pair: the .nav-row
-   rules paint them, so there is nothing media-specific to size here. */
+   rules paint them. Only the geometry is media's own — the row sits on the
+   same field grid as the search bar, 29px tall with an 8px radius, so the
+   transport lines up with the controls above it. */
 .media-live-pair {
   flex: 0 0 auto;
+}
+
+#media-workspace {
+  --media-field-h: 29px;
+  --media-field-r: 8px;
+}
+
+#media-workspace .media-nav-row .media-live-pair > .btn,
+#media-workspace .media-nav-row .media-nav-btn {
+  height: var(--media-field-h) !important;
+  min-height: var(--media-field-h) !important;
+  max-height: var(--media-field-h) !important;
+  border-radius: var(--media-field-r) !important;
+  font-size: 12px !important;
+  padding: 0 12px !important;
+}
+
+#media-workspace .media-nav-row .media-live-pair > .btn-live {
+  padding: 0 14px !important;
+  min-width: 126px !important;
+  font-size: 12px !important;
+}
+
+#media-workspace .media-nav-row .media-nav-arrows > .media-nav-btn {
+  width: var(--media-field-h) !important;
+  min-width: var(--media-field-h) !important;
+  padding: 0 !important;
+  border-radius: var(--media-field-r) !important;
+  font-size: 14px !important;
 }
 
 /* Page turning carries the Bible and Song row's arrow pair (.nav-arrow-pair):
@@ -391,6 +424,23 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
 .media-preview-placeholder {
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+/* The page's thumbnail holds the stage while its full bitmap renders: same
+   frame, same aspect, so the turn reads as a cut and not as a flash. */
+.media-preview-placeholder-page {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* A page held over from before the turn is a place-holder picture, so it sits
+   a hair back until the real one lands. */
+.media-preview-stale { opacity: .82; }
+
+@media (max-width: 1200px) {
+  .media-preview-placeholder-page { object-fit: contain; }
 }
 
 .media-preview-tools {
@@ -535,14 +585,21 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   background: var(--bg-panel);
 }
 
+/* Decks scroll sideways on a narrow window instead of being cut off at the
+   edge with no way to reach the rest. */
 .media-chip-bar {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+
+.media-chip-bar::-webkit-scrollbar { display: none; }
 
 .media-chip {
   flex: 0 0 auto;
