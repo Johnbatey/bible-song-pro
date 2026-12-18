@@ -13,13 +13,25 @@ body[data-sidebar-tab="media"] #btn-toolbar-add,
 body[data-sidebar-tab="media"] #btn-preset,
 body[data-sidebar-tab="media"] .annotate-wrap,
 body[data-sidebar-tab="media"] .toolbar-mode-switch,
-body[data-sidebar-tab="media"] #workspace-font-size-control {
+body[data-sidebar-tab="media"] #workspace-font-size-control,
+/* The AI helper, HUD and its settings panel belong to Bible and Songs; the
+   Media program has no verse to help with. Import is the workspace's own
+   "+ Add" chip, so the top-bar icon is a second door to the same room. */
+body[data-sidebar-tab="media"] .ai-tool-group,
+body[data-sidebar-tab="media"] #btn-ai-control,
+body[data-sidebar-tab="media"] #btn-import {
   display: none !important;
 }
 
 body:not([data-sidebar-tab="media"]) #media-sidebar-panel,
 body:not([data-sidebar-tab="media"]) #media-workspace,
 body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
+  display: none !important;
+}
+
+/* The library now lives in the workspace's own dock, so the sidebar column
+   has nothing left to show on the Media tab. */
+body[data-sidebar-tab="media"] #media-sidebar-panel {
   display: none !important;
 }
 
@@ -48,7 +60,105 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
 .media-popover {
   height: auto !important;
   min-height: 0 !important;
-  max-height: min(70vh, 420px) !important;
+  max-height: min(70vh, 560px) !important;
+  overflow-y: auto;
+}
+
+/* The media tool window: playback, fit, deck files and the library reset in
+   one place, sectioned so nothing reads as its own toolbar button any more. */
+.media-tools-popover {
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.media-tools-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.media-tools-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, .08));
+}
+
+.media-tools-section:first-of-type { border-top: 0; padding-top: 0; }
+
+.media-tools-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+
+.media-tools-row { display: flex; gap: 8px; }
+#media-tools-popover .media-tools-row .media-tools-action { flex: 1 1 0; margin: 0; }
+
+/* The tool window's dropdowns carry their own chevron and ink in every theme:
+   the shared light rule paints the field with a background shorthand, which
+   strips the caret the base sheet draws as background gradients. */
+#media-tools-popover .settings-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 7px 30px 7px 10px;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  border-radius: var(--bsp-r-field, 6px);
+  background-color: var(--bsp-control, rgba(255, 255, 255, .06)) !important;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--bsp-muted, var(--text-secondary)) 50%),
+    linear-gradient(135deg, var(--bsp-muted, var(--text-secondary)) 50%, transparent 50%) !important;
+  background-position: calc(100% - 17px) calc(50% + 1px), calc(100% - 12px) calc(50% + 1px) !important;
+  background-size: 5px 5px, 5px 5px !important;
+  background-repeat: no-repeat !important;
+  color: var(--bsp-text, var(--text)) !important;
+  cursor: pointer;
+}
+
+#media-tools-popover .settings-select:hover {
+  border-color: var(--bsp-accent, var(--accent)) !important;
+}
+
+#media-tools-popover .settings-select option {
+  background: var(--bg-panel, #161414);
+  color: var(--bsp-text, var(--text));
+}
+
+#media-tools-popover .media-tools-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .12));
+  border-radius: 6px;
+  background: var(--panel-content-bg, rgba(255, 255, 255, .04));
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#media-tools-popover .media-tools-action:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, .22));
+  background: var(--bg-panel, rgba(255, 255, 255, .06));
+}
+#media-tools-popover .media-tools-action svg { flex: 0 0 auto; }
+
+.media-tools-section--danger { padding-top: 10px; }
+
+#media-tools-popover .media-tools-danger { color: var(--danger, #ff453a); }
+#media-tools-popover .media-tools-danger:hover {
+  border-color: rgba(255, 69, 58, .5);
+  background: rgba(255, 69, 58, .1);
 }
 
 .media-popover-color {
@@ -130,72 +240,6 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
   accent-color: var(--accent);
 }
 
-.media-thumb-list {
-  --media-thumb-scale: 95%;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 8px;
-}
-
-.media-thumb {
-  position: relative;
-  width: var(--media-thumb-scale);
-  margin-bottom: 10px;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-  cursor: pointer;
-}
-
-.media-thumb.active {
-  border-color: var(--accent-light);
-}
-
-.media-thumb.disabled {
-  opacity: .45;
-  filter: saturate(.7);
-}
-
-.media-thumb img {
-  display: block;
-  width: 100%;
-  pointer-events: none;
-}
-
-.media-thumb-num,
-.media-thumb-enabled {
-  position: absolute;
-  top: 6px;
-  z-index: 2;
-  border-radius: 999px;
-  padding: 2px 6px;
-  font-size: 10px;
-  font-weight: 800;
-  background: rgba(0,0,0,.68);
-  color: #fff;
-}
-
-.media-thumb-num {
-  right: 6px;
-}
-
-.media-thumb-enabled {
-  left: 6px;
-  border: 1px solid rgba(255,255,255,.18);
-}
-
-.media-thumb-title {
-  padding: 5px 7px;
-  background: rgba(0,0,0,.78);
-  color: var(--text-secondary);
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .media-mini-controls {
   display: none;
   padding: 8px;
@@ -212,35 +256,109 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
    Live, and Previous/Next are icon buttons paired at the end. */
 .media-nav-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
 }
 
-.media-nav-row .media-clear-btn {
-  background: #444;
-  padding: 0 12px;
-  white-space: nowrap;
+/* P and C are the live pair at the weight of the arrows: one 29px square
+   each, the words kept on the tooltip. P carries the accent because it is
+   the take; C is the take-down and only reddens on hover. */
+.media-live-pair {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.media-nav-row .media-live-btn {
-  padding: 0 14px;
-  min-width: 126px;
-  white-space: nowrap;
+#media-workspace .media-nav-row .media-live-pair > .media-nav-btn {
+  width: var(--media-field-h) !important;
+  min-width: var(--media-field-h) !important;
+  height: var(--media-field-h) !important;
+  padding: 0 !important;
+  border-radius: var(--media-field-r) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  background: var(--bsp-surface, var(--panel-content-bg)) !important;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  color: var(--bsp-text, var(--text)) !important;
 }
 
+#media-workspace .media-nav-row .media-live-pair > .media-live-btn {
+  background: var(--bsp-accent, var(--accent)) !important;
+  border-color: var(--bsp-accent, var(--accent)) !important;
+  color: var(--accent-ink, #ffffff) !important;
+}
+
+#media-workspace .media-nav-row .media-live-pair > .media-clear-btn:hover {
+  border-color: var(--danger, #ff453a) !important;
+  color: var(--danger, #ff453a) !important;
+}
+
+/* Light themes paint .btn with the accent, which left three accent squares
+   beside one quiet C. The row keeps a single primary — the take — so the
+   arrows sit on the surface with it. */
+html[data-theme-mode="light"] #media-workspace .media-nav-row .media-nav-arrows > .media-nav-btn {
+  background: var(--bsp-surface, var(--panel-content-bg)) !important;
+  border: 1px solid var(--bsp-border, var(--border)) !important;
+  color: var(--bsp-text, var(--text)) !important;
+}
+
+#media-workspace {
+  --media-field-h: 29px;
+  --media-field-r: 8px;
+}
+
+#media-workspace .media-nav-row .media-nav-btn {
+  height: var(--media-field-h) !important;
+  min-height: var(--media-field-h) !important;
+  max-height: var(--media-field-h) !important;
+  border-radius: var(--media-field-r) !important;
+  font-size: 12px !important;
+  padding: 0 12px !important;
+}
+
+#media-workspace .media-nav-row .media-nav-arrows > .media-nav-btn {
+  width: var(--media-field-h) !important;
+  min-width: var(--media-field-h) !important;
+  padding: 0 !important;
+  border-radius: var(--media-field-r) !important;
+  font-size: 14px !important;
+}
+
+/* Page turning carries the Bible and Song row's arrow pair (.nav-arrow-pair):
+   round, bordered, 50px on the dark surfaces — one control across the pages. */
 .media-nav-arrows {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
 }
 
-.media-nav-row .media-arrow-btn {
+.media-nav-row .media-nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 0 12px;
+  padding: 0 10px;
+}
+
+html:not([data-theme-mode="light"]) .media-nav-arrows {
+  gap: 8px;
+}
+
+html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
+  width: 50px !important;
+  min-width: 50px !important;
+  height: 50px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: var(--bsp-surface) !important;
+  border: 1px solid var(--bsp-border) !important;
+  color: var(--bsp-text) !important;
+  font-size: 15px !important;
 }
 
 #media-workspace {
@@ -261,7 +379,7 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #000;
+  background: transparent;
 }
 
 #media-preview-frame {
@@ -271,7 +389,9 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
   border: 1px solid rgba(255,255,255,.1);
   border-radius: 8px;
   overflow: hidden;
-  background: #000;
+  /* Letterbox bars follow the panel, not a black slab: on a light theme the
+     uneven sides of a 16:9 page sat inside pure black and read as a hole. */
+  background: var(--bg-panel, #000);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -335,6 +455,23 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
   font-size: 13px;
 }
 
+/* The page's thumbnail holds the stage while its full bitmap renders: same
+   frame, same aspect, so the turn reads as a cut and not as a flash. */
+.media-preview-placeholder-page {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* A page held over from before the turn is a place-holder picture, so it sits
+   a hair back until the real one lands. */
+.media-preview-stale { opacity: .82; }
+
+@media (max-width: 1200px) {
+  .media-preview-placeholder-page { object-fit: contain; }
+}
+
 .media-preview-tools {
   position: absolute;
   top: 14px;
@@ -377,6 +514,31 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
   transform: translateX(-50%);
   width: min(560px, calc(100% - 32px));
   z-index: 6;
+}
+
+/* Docked stage: the picture takes the column's width at 16:9 and the
+   transport sits under it, so nothing covers the frame. */
+.media-stage-col .media-preview-stage { display: block; min-height: 0; min-width: 0; }
+.media-stage-col #media-preview-frame {
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+@media (max-width: 760px) {
+  .media-stage-col #media-preview-frame { max-height: none; }
+}
+
+/* Docked stage: the transport sits under the preview, not over it, so the
+   picture is never covered by its own controls. */
+.media-stage-col .media-output-controls {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  margin-top: 8px;
+  z-index: auto;
 }
 
 .media-scrub {
@@ -437,3 +599,475 @@ body:not([data-sidebar-tab="media"]) #media-toolbar-tools {
 .media-context-menu button.danger {
   color: var(--danger, #ff453a);
 }
+
+/* ── Media page: stage first, browsing second ───────────────────────────
+   A row of deck chips on top, the decks stacked in a narrow rail, every page
+   of the selected deck on the board, and the preview docked beside it. */
+.media-chip-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+/* Decks scroll sideways on a narrow window instead of being cut off at the
+   edge with no way to reach the rest. */
+.media-chip-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.media-chip-bar::-webkit-scrollbar { display: none; }
+
+.media-chip {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--duration-fast, .15s) var(--ease-out, ease), color var(--duration-fast, .15s) var(--ease-out, ease);
+}
+
+.media-chip.active {
+  border-color: var(--bsp-accent);
+  color: var(--bsp-accent);
+  box-shadow: inset 0 0 0 1px var(--bsp-accent);
+}
+
+.media-chip:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
+
+.media-chip-add { color: var(--text); }
+
+.media-chip-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.media-chip-tools .media-input {
+  flex: 0 0 180px;
+  width: 180px;
+  min-width: 90px;
+}
+
+.media-page-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.media-board-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(420px, 50%);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+  background: var(--bg-panel);
+}
+
+/* The rail never takes width from the board: it is a column of cards, and
+   under about 1000px it steps out of the way entirely. */
+.media-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+.media-rail .media-dock-card { width: 100%; }
+
+.media-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-content: start;
+  /* A page keeps its 16:9 height: the row is sized by the page, not the
+     page stretched to fill whatever row the board had left over. */
+  align-items: start;
+  grid-auto-rows: max-content;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.media-board[data-empty="1"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-stage-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Never a shrinking flex item: the page indicator keeps its whole text inside
+   the column at every width. */
+.media-page-pos {
+  flex: 0 0 auto;
+  min-width: max-content;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  margin-left: auto;
+  margin-right: 8px;
+  padding-right: 2px;
+}
+
+@media (max-width: 1000px) {
+  .media-board-row {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 45%);
+  }
+  .media-rail { display: none; }
+}
+
+/* Narrow: the preview takes the top row at full width and the board sits
+   under it, so neither has to fight the other for a column. */
+/* Narrow: a flex column instead of a grid, so the preview takes the top at
+   full width and the board keeps every remaining pixel. */
+@media (max-width: 1200px) {
+  .media-board-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .media-rail { display: none; }
+  .media-stage-col { order: -1; flex: 0 0 auto; }
+  .media-preview-stage { flex: 0 0 auto; }
+  .media-stage-col #media-preview-frame { max-height: 42vh; }
+  .media-board {
+    flex: 1 1 auto;
+    min-height: 220px;
+    padding: 2px;
+  }
+}
+
+.media-dock-head,
+.media-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.media-dock-title,
+.media-nav-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.media-nav-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.media-dock-strip,
+.media-nav-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.media-dock-card,
+.media-nav-tile {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-content-bg, rgba(255, 255, 255, .04));
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.media-dock-card { width: 100%; }
+.media-nav-tile { width: 100%; min-width: 0; position: relative; }
+
+.media-dock-card { position: relative; }
+
+.media-dock-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-dock-card,
+.media-nav-tile {
+  border-width: 2px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--bg-panel-alt, rgba(255, 255, 255, .04));
+}
+
+.media-dock-card:hover,
+.media-nav-tile:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
+
+.media-dock-card.active,
+.media-nav-tile.active {
+  border-color: var(--bsp-accent);
+  box-shadow: inset 0 0 0 1px var(--bsp-accent);
+}
+
+.media-dock-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 7px;
+  min-width: 0;
+}
+
+.media-dock-labels { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+
+.media-dock-more {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.media-dock-more:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+
+.media-nav-tile.disabled { opacity: .45; }
+
+.media-dock-thumb,
+.media-nav-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+}
+
+/* A 16:9 box keeps its height in a tile; it is never the item that shrinks
+   to fit a shorter row. */
+.media-nav-tile .media-nav-thumb,
+.media-dock-card .media-dock-thumb {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* Board pages are the picture: the tile's own 16:9 decides the row height,
+   and the thumb is taken out of flow so it cannot shrink the tile. */
+.media-board .media-nav-tile { aspect-ratio: 16 / 9; }
+.media-board .media-nav-tile .media-nav-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+/* Absolute so a tall portrait frame cannot push the 16:9 box open. */
+/* A deck page that has not been rasterised yet keeps the box, not a broken
+   image: pages render the first time they are shown. */
+.media-thumb-pending {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1b2029, #232a35);
+}
+
+/* A page the board has not filled yet sweeps its own surface, so an empty card
+   reads as "rendering" instead of as a dead grey box. */
+.media-thumb-pending::after {
+  content: '';
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .14) 50%, transparent 62%);
+  transform: translateX(-60%);
+  animation: media-thumb-fill 1.5s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+[data-theme-mode="light"] .media-thumb-pending {
+  background: linear-gradient(135deg, #efe9df, #f7f2e9);
+}
+
+/* A spinner sits on the page so even a paused frame reads as "rendering"
+   rather than as a box the board forgot to fill. */
+.media-thumb-pending::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid rgba(255, 255, 255, .18);
+  border-top-color: rgba(255, 255, 255, .68);
+  border-radius: 50%;
+  animation: media-thumb-spin .9s linear infinite;
+  z-index: 1;
+}
+
+[data-theme-mode="light"] .media-thumb-pending::after {
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%);
+}
+
+[data-theme-mode="light"] .media-thumb-pending::before {
+  border-color: rgba(110, 84, 54, .16);
+  border-top-color: rgba(110, 84, 54, .62);
+}
+
+@keyframes media-thumb-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes media-thumb-fill {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(60%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-thumb-pending::after { animation: none; opacity: 0; }
+  .media-thumb-pending::before { animation: none; }
+}
+
+.media-dock-thumb img,
+.media-nav-thumb img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.media-nav-num {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, .15);
+  background: rgba(0, 0, 0, .75);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* The page that is on the screen carries its own tally, top-right, so a
+   second click on it is the obvious way to take it back down. */
+.media-nav-tile.live { border-color: var(--bsp-accent); }
+.media-nav-tile.live::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bsp-accent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .55);
+}
+
+.media-dock-name,
+.media-dock-count,
+.media-nav-name {
+  padding: 0 7px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-dock-name { padding: 0; color: var(--text); font-weight: 600; font-size: 11.5px; }
+.media-dock-count { padding: 0; color: var(--text-tertiary); }
+.media-nav-name { padding: 1px 7px 5px; }
+
+.media-strip-empty {
+  padding: 10px 2px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+/* Add button in the dock header, so the library has a door of its own. */
+.media-dock-add {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-content-bg, rgba(255, 255, 255, .05));
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.media-dock-add:hover { border-color: var(--accent-light); color: var(--text); }

@@ -277,8 +277,11 @@
           switchBottomNavSidebarTab(next);
           return;
         }
-        if (e.key === 'ArrowRight') { e.preventDefault(); nextSlide(); }
-        if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+        // On the Media tab the arrows belong to the page board: it already
+        // steps the program from its own handler, so leave them alone here.
+        const onMediaTab = document.body.dataset.sidebarTab === 'media';
+        if (!onMediaTab && e.key === 'ArrowRight') { e.preventDefault(); nextSlide(); }
+        if (!onMediaTab && e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
         if (e.key === 'ArrowDown') { e.preventDefault(); navigateSidebar(1); }
         if (e.key === 'ArrowUp') { e.preventDefault(); navigateSidebar(-1); }
         if (e.key === 'Enter') { e.preventDefault(); projectLive(true); }
