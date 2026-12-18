@@ -9810,7 +9810,8 @@
       right: 12px;
     }
 
-    #page-nav-bar .page-nav-settings-btn {
+    #page-nav-bar .page-nav-settings-btn,
+    #page-nav-bar .page-nav-tool-btn {
       width: 30px;
       min-width: 30px;
       height: 30px;
@@ -9820,25 +9821,43 @@
       transition: color 0.15s, background 0.15s, transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1);
     }
 
-    #page-nav-bar .page-nav-settings-btn:hover {
+    #page-nav-bar .page-nav-settings-btn:hover,
+    #page-nav-bar .page-nav-tool-btn:hover {
       background: rgba(255, 255, 255, 0.07);
       color: #eef2f7;
     }
 
-    /* The gear is centred by its parent, so a press must not add a translate:
-       moving it under the cursor swallowed the click and made the button
-       twitch away from the pointer. */
-    #page-nav-bar .page-nav-settings-btn:active {
+    /* The buttons are centred by their parent, so a press must not add a
+       translate: moving one under the cursor swallowed the click and made the
+       button twitch away from the pointer. */
+    #page-nav-bar .page-nav-settings-btn:active,
+    #page-nav-bar .page-nav-tool-btn:active {
       transform: scale(0.92);
     }
 
-    #page-nav-bar .page-nav-settings-btn svg {
+    #page-nav-bar .page-nav-settings-btn svg,
+    #page-nav-bar .page-nav-tool-btn svg {
       width: 18px;
       height: 18px;
     }
 
-    [data-theme-mode="light"] #page-nav-bar .page-nav-settings-btn {
+    [data-theme-mode="light"] #page-nav-bar .page-nav-settings-btn,
+    [data-theme-mode="light"] #page-nav-bar .page-nav-tool-btn {
       color: #8a857f !important;
+    }
+
+    /* The picker is open: the chip glows like the quick-actions door does. */
+    #page-nav-bar .page-nav-tool-btn.active {
+      color: #ffffff;
+      background: color-mix(in srgb, var(--accent, #0A84FF) 22%, rgba(255, 255, 255, 0.06));
+    }
+
+    [data-theme-mode="light"] #page-nav-bar .page-nav-tool-btn.active {
+      color: #1c1c1e;
+    }
+
+    #page-nav-bar .page-nav-tool-right {
+      gap: 4px;
     }
 
     .page-nav-primary {

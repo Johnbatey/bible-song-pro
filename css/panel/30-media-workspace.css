@@ -18,6 +18,7 @@ body[data-sidebar-tab="media"] #workspace-font-size-control,
    Media program has no verse to help with. Import is the workspace's own
    "+ Add" chip, so the top-bar icon is a second door to the same room. */
 body[data-sidebar-tab="media"] .ai-tool-group,
+body[data-sidebar-tab="media"] #btn-ai-control,
 body[data-sidebar-tab="media"] #btn-import {
   display: none !important;
 }
