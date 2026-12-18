@@ -935,6 +935,14 @@ body.board-box-16x9 .media-board .media-nav-tile .media-nav-thumb {
   grid-auto-rows: max-content;
 }
 
+/* Narrow windows get a wider floor: the board is full width there and ten
+   98px columns are not pages you can recognise. */
+@media (max-width: 1279px) {
+  .media-board {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  }
+}
+
 .media-board .media-nav-tile {
   aspect-ratio: auto;
 }
