@@ -926,6 +926,38 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   aspect-ratio: auto;
 }
 
+/* A board card that follows its page's own shape instead of a fixed 16:9 box:
+   a portrait page gets a portrait card, a landscape page a landscape one, and
+   the thumbnail has no letterbox to sit in. Switched on with a class on <body>
+   so the 16:9 board stays one attribute away for comparison. */
+body.board-page-aspect .media-board {
+  align-items: start;
+  grid-auto-rows: max-content;
+}
+
+body.board-page-aspect .media-board .media-nav-tile {
+  aspect-ratio: auto;
+}
+
+body.board-page-aspect .media-board .media-nav-thumb {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+body.board-page-aspect .media-board .media-nav-thumb img {
+  position: static;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+}
+
 /* Absolute so a tall portrait frame cannot push the 16:9 box open. */
 /* A deck page that has not been rasterised yet keeps the box, not a broken
    image: pages render the first time they are shown. */
