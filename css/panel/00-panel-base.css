@@ -1328,7 +1328,9 @@
 
     /* ── Quick-add button ── */
     [data-theme-mode="light"] .quick-add {
-      color: #6e6e73 !important;
+      color: #5a5349 !important;
+      background: rgba(0, 0, 0, 0.04) !important;
+      border-color: rgba(0, 0, 0, 0.12) !important;
     }
     [data-theme-mode="light"] .quick-add:hover {
       color: #1c1c1e !important;
