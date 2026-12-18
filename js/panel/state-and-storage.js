@@ -1068,7 +1068,7 @@
         bible: 'bible',
         setlist: 'schedule'
       };
-      const setlistHiddenTabs = new Set(['fullscreen', 'lowerthird', 'typography', 'background']);
+      const setlistHiddenTabs = new Set(['fullscreen', 'lowerthird']);
       document.querySelectorAll('.sm-sidebar-item[data-sm-tab]').forEach((item) => {
         const tabId = item.dataset.smTab;
         if (tabId === 'media') {
