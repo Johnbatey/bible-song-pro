@@ -577,8 +577,13 @@
                     </div>
                   </div>
                   <div class="media-nav-row">
-                    <button class="btn media-clear-btn" type="button" onclick="bspMedia.clearOutput()" title="Clear output"><span data-i18n="common_clear">Clear</span></button>
-                    <button class="btn btn-live media-live-btn" type="button" onclick="bspMedia.project()"><span data-i18n="common_project_live">Project Live</span></button>
+                    <!-- The same pair the Bible and Song rows carry: the shared
+                         .nav-row rules give it its 50px ring, surface fill and
+                         accent live button in every theme. -->
+                    <div class="nav-row media-live-pair">
+                      <button class="btn" type="button" style="background:#444;padding:0 6px" onclick="bspMedia.clearOutput()" title="Clear output"><span data-i18n="common_clear">Clear</span></button>
+                      <button class="btn btn-live" type="button" style="white-space:nowrap;padding:0 14px;min-width:126px" onclick="bspMedia.project()"><span data-i18n="common_project_live">Project Live</span></button>
+                    </div>
                     <div class="media-nav-arrows">
                       <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(-1, true)" title="Previous" aria-label="Previous">←</button>
                       <button class="btn media-nav-btn" type="button" onclick="bspMedia.nav(1, true)" title="Next" aria-label="Next">→</button>

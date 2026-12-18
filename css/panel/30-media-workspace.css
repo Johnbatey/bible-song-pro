@@ -260,16 +260,10 @@ body[data-sidebar-tab="media"] #media-sidebar-panel {
   gap: 8px;
 }
 
-.media-nav-row .media-clear-btn {
-  background: #444;
-  padding: 0 12px;
-  white-space: nowrap;
-}
-
-.media-nav-row .media-live-btn {
-  padding: 0 14px;
-  min-width: 126px;
-  white-space: nowrap;
+/* Clear and Project Live are the Bible and Song row's own pair: the .nav-row
+   rules paint them, so there is nothing media-specific to size here. */
+.media-live-pair {
+  flex: 0 0 auto;
 }
 
 /* Page turning carries the Bible and Song row's arrow pair (.nav-arrow-pair):
