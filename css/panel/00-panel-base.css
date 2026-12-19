@@ -12067,6 +12067,16 @@
       margin-bottom: 6px;
     }
     
+    .lyric-empty-state {
+      padding: 16px 18px;
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 760px;
+    }
+
     .lyric-btn {
       flex: 1;
       width: 100%;
