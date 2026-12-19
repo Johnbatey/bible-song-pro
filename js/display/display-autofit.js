@@ -28,6 +28,9 @@
   let writing = false;
   let scale = 1;
   let scheduled = 0;
+  let fallbackTimer = 0;
+  let retryTimer = 0;
+  let retryCount = 0;
   let observers = [];
 
   /* The reference lines scale with the verse, not just the verse:
@@ -121,6 +124,83 @@
     return over.x <= EPSILON_PX && over.y <= EPSILON_PX;
   }
 
+  /* The box and the painted text of any host, used by the guarantees below:
+     the frame the text is actually in is measured, not assumed. */
+  function contentOf(host) {
+    return host ? (host.querySelector('.text-anim-content') || host) : null;
+  }
+
+  function contentBox(host) {
+    const styles = getComputedStyle(host);
+    const padX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+    const padY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+    return { w: host.clientWidth - padX, h: host.clientHeight - padY };
+  }
+
+  function contentOverflows(host, content) {
+    if (!host || !content) return false;
+    const box = contentBox(host);
+    if (!(box.w > 0) || !(box.h > 0)) return false;
+    return content.scrollWidth - box.w > EPSILON_PX || content.scrollHeight - box.h > EPSILON_PX;
+  }
+
+  /* The last resort, and the one that keeps a passage whole: when the frame
+     cannot take the text at any size the fit is allowed to use, the content is
+     scaled rather than quietly sliced by the frame's own clipping. */
+  function scaleContentToFit(host, content) {
+    if (!host || !content) return 1;
+    const box = contentBox(host);
+    if (!(box.w > 0) || !(box.h > 0)) return 1;
+    const needed = Math.min(1, box.w / Math.max(1, content.scrollWidth), box.h / Math.max(1, content.scrollHeight));
+    const rounded = Math.floor(needed * 1000) / 1000;
+    if (!(rounded > 0)) return 1;
+    content.style.transformOrigin = 'center center';
+    content.style.transform = `scale(${rounded})`;
+    host.dataset.bspFitScaled = String(rounded);
+    return rounded;
+  }
+
+  function clearContentScale(host, content) {
+    if (!host) return;
+    if (host.dataset.bspFitScaled) delete host.dataset.bspFitScaled;
+    if (content && content.style.transform) content.style.transform = '';
+  }
+
+  /* A designer style lays the verse out in its own bar, which the standard fit
+     never measured: it returned early and the verse kept being clipped by the
+     bar's own overflow. The bar is the frame the text is in, so it is the one
+     that has to fit. */
+  function customHost() {
+    const ids = ['custom-lt-main-bar', 'custom-lt-main-text'];
+    for (let i = 0; i < ids.length; i++) {
+      const host = document.getElementById(ids[i]);
+      if (host && host.clientHeight > 0 && host.clientWidth > 0 && String(host.textContent || '').trim()) return host;
+    }
+    return null;
+  }
+
+  function fitCustomHost() {
+    const host = customHost();
+    if (!host) return scale;
+    const content = contentOf(host);
+    clearContentScale(host, content);
+    if (contentOverflows(host, content)) scaleContentToFit(host, content);
+    return scale;
+  }
+
+  /* A frame written before the surface has a size (a dock that is still being
+     laid out, a source OBS has not sized yet) measures 0x0 and used to be left
+     alone for good. Timers keep running where animation frames do not, so the
+     fit is retried on one until the frame can be measured. */
+  function retryFit() {
+    if (retryTimer || retryCount >= 60) return;
+    retryTimer = root.setTimeout(() => {
+      retryTimer = 0;
+      retryCount += 1;
+      fitNow();
+    }, 120);
+  }
+
   /* The verse carries a font-size transition (it is what makes a theme change
      ease in), and a transition returns its old size to getComputedStyle until it
      finishes. Every candidate would then be measured against the previous one and
@@ -143,8 +223,12 @@
      only as tall as its text once the text is at its fullest), then binary-search
      the largest scale that fits, keeping the size that was measured on the nodes. */
   function fitNow() {
-    if (!measurable()) return scale;
-    if (mode() === 'custom') return scale;
+    if (mode() === 'custom') return fitCustomHost();
+    if (!measurable()) {
+      retryFit();
+      return scale;
+    }
+    retryCount = 0;
     captureBase();
     if (!(basePx > 0)) return scale;
 
@@ -171,18 +255,50 @@
         else high = middle;
       }
 
-      const best = Math.floor(low * 1000) / 1000;
+      let best = Math.floor(low * 1000) / 1000;
       apply(best);
+
+      /* A candidate that was measured as fitting can still overflow once it is
+         the resting size: a rounding of a fractional pixel, a web font that
+         lands a moment later, a reference that grew on its own. The size left on
+         the element is therefore verified and walked down until the content
+         really fits, and if the floor still does not fit, the passage is scaled
+         whole instead of being clipped by the frame. */
+      for (let step = 0; step < 16 && !fits(); step += 1) {
+        const next = Math.max(floor, Math.round(best * 0.97 * 1000) / 1000);
+        if (next === best) break;
+        best = next;
+        apply(best);
+      }
+      const innerEl = inner();
+      if (!fits()) scaleContentToFit(element, innerEl || element);
+      else clearContentScale(element, innerEl);
+
       return best;
     });
   }
 
+  /* Animation frames stop in a window that is not being composited - an OBS
+     browser source that is not on the program scene, a hidden window - and a
+     fit that waits for one never happens. The timer is the floor under it. */
   function scheduleFit() {
-    if (scheduled) return;
-    scheduled = root.requestAnimationFrame(() => {
-      scheduled = 0;
+    if (scheduled || fallbackTimer) return;
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      if (scheduled) {
+        root.cancelAnimationFrame(scheduled);
+        scheduled = 0;
+      }
+      if (fallbackTimer) {
+        root.clearTimeout(fallbackTimer);
+        fallbackTimer = 0;
+      }
       fitNow();
-    });
+    };
+    scheduled = root.requestAnimationFrame(run);
+    fallbackTimer = root.setTimeout(run, 150);
   }
 
   function bind() {
@@ -276,7 +392,8 @@
       mode: mode(),
       base: Math.round(basePx || 0),
       scale: Math.round(scale * 1000) / 1000,
-      fitted: element ? Number(element.dataset.bspFitApplied) || 0 : 0
+      fitted: element ? Number(element.dataset.bspFitApplied) || 0 : 0,
+      scaled: element && element.dataset.bspFitScaled ? Number(element.dataset.bspFitScaled) : 1
     }]
   };
 
