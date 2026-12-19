@@ -1032,6 +1032,7 @@
     }
 
     let pendingVerseProjectFrame = 0;
+    let pendingVerseProjectIsTimer = false;
     function applyBibleActiveButtonStyle(btn, versionIndex, active) {
       if (!btn) return;
       if (active && Number.isFinite(versionIndex) && versionIndex >= 0) {
@@ -1125,13 +1126,26 @@
           }
           updateActiveButtonInPlace(idx, isBible, bibleVersionIndex);
           if (pendingVerseProjectFrame) {
-            cancelAnimationFrame(pendingVerseProjectFrame);
+            if (pendingVerseProjectIsTimer) clearTimeout(pendingVerseProjectFrame);
+            else cancelAnimationFrame(pendingVerseProjectFrame);
             pendingVerseProjectFrame = 0;
+            pendingVerseProjectIsTimer = false;
           }
-          pendingVerseProjectFrame = requestAnimationFrame(() => {
+          // Chromium stops animation frames in a hidden window, and the panel is
+          // hidden whenever the output window is in front: a verse taken then
+          // would never be projected and the previous one would stay on screen.
+          // Timers keep running, so schedule the same projection on one.
+          const runProject = () => {
             pendingVerseProjectFrame = 0;
+            pendingVerseProjectIsTimer = false;
             projectLive(true);
-          });
+          };
+          if (document.hidden) {
+            pendingVerseProjectIsTimer = true;
+            pendingVerseProjectFrame = setTimeout(runProject, 0);
+          } else {
+            pendingVerseProjectFrame = requestAnimationFrame(runProject);
+          }
         };
 
         row.appendChild(btn);
