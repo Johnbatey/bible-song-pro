@@ -297,10 +297,37 @@
     });
   }
 
+  // Chromium stops requestAnimationFrame in a window that is not visible, and
+  // pdf.js schedules every page render through it. With the output window in
+  // front the panel is hidden, so a PDF import would parse its pages and then
+  // wait forever on a render task that never gets a frame. Timers keep running
+  // in a hidden window, so give animation frames a timer for the duration.
+  async function withAnimationFramesWhileHidden(run) {
+    if (!document.hidden || typeof window.requestAnimationFrame !== 'function') return run();
+    const nativeRaf = window.requestAnimationFrame;
+    const nativeCaf = window.cancelAnimationFrame;
+    const timers = new Map();
+    window.requestAnimationFrame = (cb) => {
+      const id = setTimeout(() => { timers.delete(id); cb(performance.now()); }, 16);
+      timers.set(id, id);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => { clearTimeout(id); timers.delete(id); };
+    try {
+      return await run();
+    } finally {
+      window.requestAnimationFrame = nativeRaf;
+      window.cancelAnimationFrame = nativeCaf;
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
+    }
+  }
+
   async function importPdf(file, baseName) {
     if (!window.pdfjsLib) {
       throw new Error('the PDF engine is not loaded');
     }
+    return withAnimationFramesWhileHidden(async () => {
     const buffer = await arrayBufferFromFile(file);
     if (!buffer || !buffer.byteLength) throw new Error('the file is empty');
     // pdf.js can wait forever on a file it cannot parse; a stall has to become a
@@ -320,6 +347,7 @@
       const src = canvasToDataUrl(canvas);
       slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true });
     }
+    });
   }
 
   // ── PowerPoint: Studio's slide engine paints the page ───────────────────
