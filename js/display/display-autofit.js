@@ -166,6 +166,70 @@
     if (content && content.style.transform) content.style.transform = '';
   }
 
+  /* Where the frame's content box is, and where the painted text actually lands.
+     The measurement above works on scroll boxes; this works on the glyphs' own
+     line rects, so text that reaches past the padding the settings ask for is
+     caught even when no scroll box admits to it. */
+  function paintedBounds(host, content) {
+    if (!host || !content) return null;
+    const box = contentBox(host);
+    if (!(box.w > 0) || !(box.h > 0)) return null;
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+    if (!rects.length) return null;
+    const hostRect = host.getBoundingClientRect();
+    const styles = getComputedStyle(host);
+    const left = hostRect.left + (parseFloat(styles.paddingLeft) || 0);
+    const top = hostRect.top + (parseFloat(styles.paddingTop) || 0);
+    let minL = Infinity, maxR = -Infinity, minT = Infinity, maxB = -Infinity;
+    for (const r of rects) {
+      if (r.left < minL) minL = r.left;
+      if (r.right > maxR) maxR = r.right;
+      if (r.top < minT) minT = r.top;
+      if (r.bottom > maxB) maxB = r.bottom;
+    }
+    return {
+      w: box.w,
+      h: box.h,
+      overLeft: left - minL,
+      overRight: maxR - (left + box.w),
+      overTop: top - minT,
+      overBottom: maxB - (top + box.h),
+      paintedW: maxR - minL,
+      paintedH: maxB - minT
+    };
+  }
+
+  function crossesInset(host, content) {
+    const bounds = paintedBounds(host, content);
+    if (!bounds) return false;
+    return bounds.overLeft > EPSILON_PX || bounds.overRight > EPSILON_PX
+      || bounds.overTop > EPSILON_PX || bounds.overBottom > EPSILON_PX;
+  }
+
+  /* The belt over the measurement's braces: whatever the fit decided, if the
+     glyphs still cross the content box on either axis the content is scaled
+     until they do not. Costs nothing when nothing is wrong. */
+  function clampPaintedToInset(host, content) {
+    const bounds = paintedBounds(host, content);
+    if (!bounds) return 1;
+    const crossing = bounds.overLeft > EPSILON_PX || bounds.overRight > EPSILON_PX
+      || bounds.overTop > EPSILON_PX || bounds.overBottom > EPSILON_PX;
+    if (!crossing) return 1;
+    const needed = Math.min(
+      1,
+      bounds.w / Math.max(1, bounds.paintedW + Math.max(0, bounds.overLeft) + Math.max(0, bounds.overRight)),
+      bounds.h / Math.max(1, bounds.paintedH + Math.max(0, bounds.overTop) + Math.max(0, bounds.overBottom))
+    );
+    const rounded = Math.floor(needed * 1000) / 1000;
+    if (!(rounded > 0) || rounded >= 1) return 1;
+    content.style.transformOrigin = 'center center';
+    content.style.transform = `scale(${rounded})`;
+    host.dataset.bspFitScaled = String(rounded);
+    return rounded;
+  }
+
   /* A designer style lays the verse out in its own bar, which the standard fit
      never measured: it returned early and the verse kept being clipped by the
      bar's own overflow. The bar is the frame the text is in, so it is the one
@@ -189,6 +253,7 @@
     if (signature === customSignature && !contentOverflows(host, content)) return scale;
     clearContentScale(host, content);
     if (contentOverflows(host, content)) scaleContentToFit(host, content);
+    clampPaintedToInset(host, content);
     customSignature = signature;
     return scale;
   }
@@ -329,9 +394,34 @@
         best = next;
         apply(best);
       }
+
+      /* A walk that ran out of steps is not the same as a frame that cannot
+         take the text: finish it in the bracket between the floor and the size
+         that failed, and only scale when the floor itself does not fit. */
+      if (!fits() && best > floor + 0.0005) {
+        let lo = floor;
+        let hi = best;
+        for (let i = 0; i < 6 && hi - lo > TOLERANCE; i += 1) {
+          const middle = Math.round(((lo + hi) / 2) * 1000) / 1000;
+          if (middle <= lo || middle >= hi) break;
+          apply(middle);
+          if (fits()) lo = middle;
+          else hi = middle;
+        }
+        best = Math.floor(lo * 1000) / 1000;
+        apply(best);
+      }
+
       const innerEl = inner();
-      if (!fits()) scaleContentToFit(element, innerEl || element);
-      else clearContentScale(element, innerEl);
+      /* Only the content is ever scaled, and only when it is there: scaling the
+         frame itself would move the padding with it, and a frame measured before
+         the display had written its content must not leave a scale behind. */
+      if (innerEl) {
+        if (!fits() && best <= floor + 0.0005) scaleContentToFit(element, innerEl);
+        else clearContentScale(element, innerEl);
+        /* Belt and braces: the glyphs themselves must sit inside the inset. */
+        clampPaintedToInset(element, innerEl);
+      }
       fittedSignature = frameSignature();
 
       return best;
@@ -359,6 +449,11 @@
   function bind() {
     element = document.getElementById('text-container');
     if (!element) return false;
+    /* A scale left on the content by an earlier frame is state the fit did not
+       just choose; it must not survive into this one. */
+    if (element.dataset.bspFitScaled) delete element.dataset.bspFitScaled;
+    const staleContent = element.querySelector('.text-anim-content');
+    if (staleContent && staleContent.style.transform) staleContent.style.transform = '';
     basePx = 0;
     appliedInline = '';
     writing = false;
