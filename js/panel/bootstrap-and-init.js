@@ -4876,6 +4876,10 @@
 
     // ===== BUNDLED BIBLES =====
     const SEEDED_BIBLES_KEY = 'bsp_seeded_default_bibles';
+    const SEEDED_LIBRARY_MARKER_KEY = 'bibleLibrarySeeded';
+    const BUNDLED_BIBLE_MANIFEST = 'bibles/manifest.js';
+    window.BSP_BUNDLED_BIBLES_LOCATION = BUNDLED_BIBLE_MANIFEST;
+    window.BSP_BUNDLED_BIBLES_STATE = 'pending';
 
     function getSeededDefaultBibles() {
       try {
@@ -4891,6 +4895,19 @@
       if (seeded.includes(version)) return;
       seeded.push(version);
       try { localStorage.setItem(SEEDED_BIBLES_KEY, JSON.stringify(seeded)); } catch (_) {}
+    }
+
+    function forgetSeededDefaultBibles() {
+      try { localStorage.removeItem(SEEDED_BIBLES_KEY); } catch (_) {}
+    }
+
+    // Written into the same database as the corpus, once the bundled bibles are
+    // stored there. Its presence is the proof that the localStorage flag belongs
+    // to this database rather than to one that has since been wiped or evicted.
+    async function recordBibleLibraryInDb() {
+      try {
+        await idbPut(STORE_STATE, { key: SEEDED_LIBRARY_MARKER_KEY, value: getSeededDefaultBibles(), updatedAt: Date.now() }, { quiet: true });
+      } catch (_) {}
     }
 
     // Bibles shipped in the bibles/ folder next to this panel arrive by <script> tag,
@@ -4917,16 +4934,34 @@
     // A version is seeded at most once: if the user later deletes it, it stays deleted.
     async function seedDefaultBiblesIfNeeded() {
       try {
-        await loadBundledBibleScript('bibles/manifest.js');
+        await loadBundledBibleScript(BUNDLED_BIBLE_MANIFEST);
       } catch (_) {
-        // No bibles/ folder alongside the panel — nothing to seed.
+        // No bibles/ folder alongside the panel. The corpus is then empty, so say
+        // where the panel looked instead of leaving the workspace blank.
+        window.BSP_BUNDLED_BIBLES_STATE = 'missing';
+        if (typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
         return;
       }
+      window.BSP_BUNDLED_BIBLES_STATE = 'found';
 
       const available = Array.isArray(window.BSP_BUNDLED_BIBLES) ? window.BSP_BUNDLED_BIBLES : [];
+      // The seeded flag lives in localStorage while the corpus lives in IndexedDB,
+      // and the two can drift: a database that was wiped, evicted or reset leaves
+      // the flag behind, and the seeder would then skip every bundled version for
+      // good, leaving an empty Bible workspace with nothing saying why. The marker
+      // is written into the corpus database itself, so flags without a marker mean
+      // the corpus was lost rather than deliberately deleted, and are dropped so the
+      // versions install again. Deliberate deletes keep the marker and stay deleted.
+      const marker = await idbGet(STORE_STATE, SEEDED_LIBRARY_MARKER_KEY).catch(() => null);
+      if (!marker && getSeededDefaultBibles().length) forgetSeededDefaultBibles();
+
       const seeded = getSeededDefaultBibles();
       const pending = available.filter(version => !seeded.includes(version) && !bibles[version]);
-      if (!pending.length) return;
+      if (!pending.length) {
+        if (!marker && Object.keys(bibles).length) await recordBibleLibraryInDb();
+        if (!Object.keys(bibles).length && typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
+        return;
+      }
 
       let installed = 0;
       for (const version of pending) {
@@ -4957,7 +4992,11 @@
         await new Promise(resolve => setTimeout(resolve, 0));
       }
 
-      if (!installed) return;
+      if (!installed) {
+        if (typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
+        return;
+      }
+      if (!marker) await recordBibleLibraryInDb();
       renderVersionBar();
       updateBibleLists();
       renderSongs();
