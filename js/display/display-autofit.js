@@ -17,8 +17,9 @@
   /* The floor: text is never fitted below this, so a pathological
      passage stops shrinking at an unreadable size rather than vanishing. */
   const MIN_FIT_PX = 6;
-  /* Same search tolerance as fitScaleForVerse: 0.2% of the configured size. */
-  const TOLERANCE = 0.002;
+  /* The search stops inside 2% of the configured size: a difference no one can
+     see on screen, and half the measures of a tighter one. */
+  const TOLERANCE = 0.02;
   /* Sub-pixel slack so a rounded fraction of a pixel is not called overflow. */
   const EPSILON_PX = 0.5;
 
@@ -27,8 +28,7 @@
   let appliedInline = '';
   let writing = false;
   let scale = 1;
-  let scheduled = 0;
-  let fallbackTimer = 0;
+  let fitTimer = 0;
   let retryTimer = 0;
   let retryCount = 0;
   let observers = [];
@@ -179,12 +179,17 @@
     return null;
   }
 
+  let customSignature = '';
+
   function fitCustomHost() {
     const host = customHost();
     if (!host) return scale;
     const content = contentOf(host);
+    const signature = [host.clientWidth, host.clientHeight, String(host.textContent || '').length].join('|');
+    if (signature === customSignature && !contentOverflows(host, content)) return scale;
     clearContentScale(host, content);
     if (contentOverflows(host, content)) scaleContentToFit(host, content);
+    customSignature = signature;
     return scale;
   }
 
@@ -222,6 +227,38 @@
   /* The search: measure at the configured size first (a lower third is
      only as tall as its text once the text is at its fullest), then binary-search
      the largest scale that fits, keeping the size that was measured on the nodes. */
+  /* What a fit depends on. A fit writes style attributes onto the very element
+     whose observer schedules the next fit, and a timer now delivers that
+     schedule even in a window that is not being composited - so a fit that
+     keeps finding the same frame must cost nothing at all rather than measure
+     again. */
+  let fittedSignature = '';
+
+  function textHash(text) {
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function frameSignature() {
+    if (!element) return '';
+    const text = String(element.textContent || '');
+    const styles = getComputedStyle(element);
+    return [
+      mode(),
+      element.clientWidth,
+      element.clientHeight,
+      Math.round((basePx || 0) * 100) / 100,
+      Math.round((parseFloat(styles.paddingLeft) || 0) * 10) / 10,
+      Math.round((parseFloat(styles.paddingTop) || 0) * 10) / 10,
+      text.length,
+      textHash(text)
+    ].join('|');
+  }
+
   function fitNow() {
     if (mode() === 'custom') return fitCustomHost();
     if (!measurable()) {
@@ -232,24 +269,46 @@
     captureBase();
     if (!(basePx > 0)) return scale;
 
+    const signature = frameSignature();
+    if (signature === fittedSignature) return scale;
+
     return withoutTransitions(() => {
       apply(1);
       /* Read the reference bases at the configured size, before any candidate
          has been written onto them. */
       collectRefs();
-      if (fits()) return 1;
-
-      const floor = Math.min(1, MIN_FIT_PX / basePx);
-      let low = floor;
-      apply(low);
-      if (!fits()) {
-        apply(floor);
-        return floor;
+      if (fits()) {
+        fittedSignature = frameSignature();
+        return 1;
       }
 
+      const floor = Math.min(1, MIN_FIT_PX / basePx);
+
+      /* One measurement of the passage at the configured size is enough to aim
+         the search: text height grows roughly with the square of the scale
+         (smaller type both shortens the lines and fits more of them on each),
+         so the square root of the frame's share of that height lands within a
+         few percent of the answer. Two measures here instead of eleven. */
+      const innerEl0 = inner();
+      const styles0 = getComputedStyle(element);
+      const padY0 = (parseFloat(styles0.paddingTop) || 0) + (parseFloat(styles0.paddingBottom) || 0);
+      const boxH0 = element.clientHeight - padY0;
+      const contentH0 = innerEl0 ? innerEl0.scrollHeight : 0;
+      let seed = boxH0 > 0 && contentH0 > 0 ? Math.sqrt(boxH0 / contentH0) : 1;
+      seed = Math.max(floor, Math.min(1, Math.round(seed * 1000) / 1000));
+
+      apply(seed);
+      let low = floor;
       let high = 1;
+      if (fits()) {
+        low = seed;
+      } else {
+        high = seed;
+      }
+
       while (high - low > TOLERANCE) {
-        const middle = (low + high) / 2;
+        const middle = Math.round(((low + high) / 2) * 1000) / 1000;
+        if (middle === low || middle === high) break;
         apply(middle);
         if (fits()) low = middle;
         else high = middle;
@@ -273,32 +332,28 @@
       const innerEl = inner();
       if (!fits()) scaleContentToFit(element, innerEl || element);
       else clearContentScale(element, innerEl);
+      fittedSignature = frameSignature();
 
       return best;
     });
   }
 
-  /* Animation frames stop in a window that is not being composited - an OBS
-     browser source that is not on the program scene, a hidden window - and a
-     fit that waits for one never happens. The timer is the floor under it. */
+  /* Every change that can move the text schedules a fit, and a typed-on verse
+     writes its words one at a time: scheduling each of those separately fitted
+     the same passage dozens of times for a single projection. The scheduler is
+     therefore a debounce - the fit runs once, a moment after the last change -
+     and it runs on a timer rather than an animation frame, because a window
+     that is not being composited (an OBS source that is not on the program
+     scene) stops frames but keeps timers. The display's own frame path still
+     calls fitNow directly, so the first paint is fitted before it happens. */
+  const DEBOUNCE_MS = 120;
+
   function scheduleFit() {
-    if (scheduled || fallbackTimer) return;
-    let done = false;
-    const run = () => {
-      if (done) return;
-      done = true;
-      if (scheduled) {
-        root.cancelAnimationFrame(scheduled);
-        scheduled = 0;
-      }
-      if (fallbackTimer) {
-        root.clearTimeout(fallbackTimer);
-        fallbackTimer = 0;
-      }
+    if (fitTimer) root.clearTimeout(fitTimer);
+    fitTimer = root.setTimeout(() => {
+      fitTimer = 0;
       fitNow();
-    };
-    scheduled = root.requestAnimationFrame(run);
-    fallbackTimer = root.setTimeout(run, 150);
+    }, DEBOUNCE_MS);
   }
 
   function bind() {
@@ -320,9 +375,13 @@
     });
     contentObserver.observe(element, { childList: true, characterData: true, subtree: true });
 
-    /* The configured size is written onto the element by the panel. */
+    /* The configured size is written onto the element by the panel. The fit
+       writes onto the same attribute, and the observer runs after `writing` has
+       been reset, so the fitted value has to be recognised by its own string or
+       every fit would schedule the next one. */
     const styleObserver = new MutationObserver(() => {
       if (writing) return;
+      if (String(element.style.fontSize || '') === appliedInline) return;
       captureBase();
       scheduleFit();
     });
