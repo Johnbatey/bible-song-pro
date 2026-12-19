@@ -308,7 +308,11 @@
     const nativeCaf = window.cancelAnimationFrame;
     const timers = new Map();
     window.requestAnimationFrame = (cb) => {
-      const id = setTimeout(() => { timers.delete(id); cb(performance.now()); }, 16);
+      // 0 ms is the fastest setting measured (1.08 s a page against 2.18 s at
+      // 16 ms, on a five-page A4 PDF with the panel hidden); Chromium clamps it
+      // to about a millisecond, and it schedules no more timers than the 16 ms
+      // pump did, because pdf.js asks for one frame per operator-list chunk.
+      const id = setTimeout(() => { timers.delete(id); cb(performance.now()); }, 0);
       timers.set(id, id);
       return id;
     };
