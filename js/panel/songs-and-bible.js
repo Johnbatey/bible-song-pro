@@ -1046,6 +1046,22 @@
       }
     }
 
+    function renderBibleLibraryNotice() {
+      const container = document.getElementById('lyric-buttons');
+      if (!container) return false;
+      if (Object.keys(bibles || {}).length) return false;
+      const looked = window.BSP_BUNDLED_BIBLES_LOCATION || 'bibles/manifest.js';
+      const missing = window.BSP_BUNDLED_BIBLES_STATE === 'missing';
+      const box = document.createElement('div');
+      box.className = 'lyric-empty-state';
+      box.textContent = missing
+        ? `No Bible installed. The panel looked for ${looked} beside the panel file and did not find it, so put the bibles folder next to the panel and refresh this source.`
+        : 'No Bible installed. Add one from Settings, or put the bibles folder beside the panel and refresh this source.';
+      container.innerHTML = '';
+      container.appendChild(box);
+      return true;
+    }
+
     function updateActiveButtonInPlace(activeIndex, isBible, versionIndex) {
       const container = document.getElementById('lyric-buttons');
       if (!container) return;
@@ -1072,7 +1088,10 @@
         ? (requestedScrollTop != null ? requestedScrollTop : container.scrollTop)
         : 0;
       container.innerHTML = '';
-      if (!currentItem) return;
+      if (!currentItem) {
+        renderBibleLibraryNotice();
+        return;
+      }
 
       const isBible = getIsBibleItem(currentItem);
       const bibleVersionIndex = (isBible && currentItem.version) ? Object.keys(bibles).indexOf(currentItem.version) : -1;

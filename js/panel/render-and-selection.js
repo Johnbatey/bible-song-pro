@@ -249,7 +249,10 @@
       chapSelect.innerHTML = `<option value="">${esc(t('ui_chapter_short'))}</option>`;
       chapSelect.disabled = true;
       
-      if (!activeBibleVersion || !bibles[activeBibleVersion]) return;
+      if (!activeBibleVersion || !bibles[activeBibleVersion]) {
+        if (typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
+        return;
+      }
       
       const uniqueBooks = [...new Set(bibles[activeBibleVersion].map(c => {
         const parts = c.title.split(' ');
