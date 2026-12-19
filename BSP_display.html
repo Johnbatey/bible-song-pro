@@ -1228,6 +1228,25 @@
       return { fontFamily: preferred || "'Montserrat', sans-serif", direction: d.direction || 'ltr', textAlign: d.textAlign || 'center' };
     }
     
+    /* A window that is not being composited pauses CSS animations along with
+       animation frames, which leaves new text at the opacity its fade starts
+       from: invisible, or a single faint line once the frame is sliced. Timers
+       keep running, so the animation is dropped once it would have finished,
+       leaving the element in exactly the state the animation ends in. */
+    const animSettleTimers = new WeakMap();
+    function settleTextAnimation(el, durationSec) {
+      if (!el) return;
+      const previous = animSettleTimers.get(el);
+      if (previous) clearTimeout(previous);
+      const ms = Math.max(300, Number(durationSec) * 1000 + 250);
+      const timer = setTimeout(() => {
+        animSettleTimers.delete(el);
+        el.style.animation = '';
+        el.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
+      }, ms);
+      animSettleTimers.set(el, timer);
+    }
+
     function clearTypeTimers() {
       if (typeAnim.rafId) {
         cancelAnimationFrame(typeAnim.rafId);
@@ -1488,6 +1507,7 @@
         el.style.animationDuration = `${zoomDuration}s`;
         el.style.animationDelay = `${-elapsedSec}s`;
         el.classList.add('transition-anim', animClass);
+        settleTextAnimation(el, zoomDuration);
       };
       
       targets.forEach(applyAnim);
