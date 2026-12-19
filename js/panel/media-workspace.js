@@ -218,21 +218,46 @@
     ctx.font = '700 46px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
     ctx.fillText(title || 'Media', 54, 92);
     ctx.fillStyle = '#aab7cc';
-    ctx.font = '400 30px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+    // The body has to fit the slide: shrink the type until it does, and if it
+    // still cannot, stop at the last line that fits rather than run off the
+    // bottom edge with no sign that anything was cut.
     const words = String(body || '').replace(/\s+/g, ' ').trim().split(' ');
-    let line = '';
-    let y = 160;
-    words.forEach((word) => {
-      const next = line ? `${line} ${word}` : word;
-      if (ctx.measureText(next).width > 1160) {
-        ctx.fillText(line, 54, y);
-        y += 42;
-        line = word;
-      } else {
-        line = next;
-      }
-    });
-    if (line) ctx.fillText(line, 54, y);
+    const maxWidth = 1160;
+    const top = 160;
+    const bottom = canvas.height - 30;
+    let fontSize = 30;
+    let lineHeight = 42;
+    let lines = [];
+    const layout = (size, lh) => {
+      ctx.font = `400 ${size}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
+      const out = [];
+      let line = '';
+      words.forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (ctx.measureText(next).width > maxWidth) {
+          if (line) out.push(line);
+          line = word;
+        } else {
+          line = next;
+        }
+      });
+      if (line) out.push(line);
+      return out;
+    };
+    for (let size = 30; size >= 15; size -= 1) {
+      const lh = Math.round(size * 1.4);
+      lines = layout(size, lh);
+      if (top + (lines.length - 1) * lh <= bottom) { fontSize = size; lineHeight = lh; break; }
+      fontSize = size;
+      lineHeight = lh;
+    }
+    ctx.font = `400 ${fontSize}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
+    const fits = Math.max(1, Math.floor((bottom - top) / lineHeight) + 1);
+    if (lines.length > fits) {
+      lines = lines.slice(0, fits);
+      lines[fits - 1] = `${lines[fits - 1].replace(/[\s,.;:]+$/, '')}...`;
+    }
+    lines.forEach((text, i) => ctx.fillText(text, 54, top + i * lineHeight));
     return canvasToDataUrl(canvas);
   }
 
@@ -272,13 +297,50 @@
     });
   }
 
+  // Chromium stops requestAnimationFrame in a window that is not visible, and
+  // pdf.js schedules every page render through it. With the output window in
+  // front the panel is hidden, so a PDF import would parse its pages and then
+  // wait forever on a render task that never gets a frame. Timers keep running
+  // in a hidden window, so give animation frames a timer for the duration.
+  async function withAnimationFramesWhileHidden(run) {
+    if (!document.hidden || typeof window.requestAnimationFrame !== 'function') return run();
+    const nativeRaf = window.requestAnimationFrame;
+    const nativeCaf = window.cancelAnimationFrame;
+    const timers = new Map();
+    window.requestAnimationFrame = (cb) => {
+      // 0 ms is the fastest setting measured (1.08 s a page against 2.18 s at
+      // 16 ms, on a five-page A4 PDF with the panel hidden); Chromium clamps it
+      // to about a millisecond, and it schedules no more timers than the 16 ms
+      // pump did, because pdf.js asks for one frame per operator-list chunk.
+      const id = setTimeout(() => { timers.delete(id); cb(performance.now()); }, 0);
+      timers.set(id, id);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => { clearTimeout(id); timers.delete(id); };
+    try {
+      return await run();
+    } finally {
+      window.requestAnimationFrame = nativeRaf;
+      window.cancelAnimationFrame = nativeCaf;
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
+    }
+  }
+
   async function importPdf(file, baseName) {
     if (!window.pdfjsLib) {
-      showToast('PDF engine unavailable.');
-      return;
+      throw new Error('the PDF engine is not loaded');
     }
+    return withAnimationFramesWhileHidden(async () => {
     const buffer = await arrayBufferFromFile(file);
-    const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+    if (!buffer || !buffer.byteLength) throw new Error('the file is empty');
+    // pdf.js can wait forever on a file it cannot parse; a stall has to become a
+    // visible failure rather than a deck that never appears.
+    const pdf = await Promise.race([
+      window.pdfjsLib.getDocument({ data: buffer }).promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('the PDF did not finish loading')), 30000))
+    ]);
+    if (!pdf || !pdf.numPages) throw new Error('the PDF has no pages');
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
       const page = await pdf.getPage(pageNo);
       const viewport = page.getViewport({ scale: 1.65 });
@@ -289,6 +351,7 @@
       const src = canvasToDataUrl(canvas);
       slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true });
     }
+    });
   }
 
   // ── PowerPoint: Studio's slide engine paints the page ───────────────────
@@ -567,12 +630,26 @@
       .map((p) => Array.from(p[0].matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)).map((m) => m[1]).join(''))
       .map((s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim())
       .filter(Boolean);
+    const hasPictures = Object.keys(zip.files || {}).some((name) => /^word\/media\//.test(name));
+    const note = hasPictures
+      ? 'Word document, text only. Pictures and layout are not imported.'
+      : 'Word document, text only. Layout is not imported.';
     const chunkSize = 9;
+    const pages = [];
     for (let i = 0; i < Math.max(1, Math.ceil(paragraphs.length / chunkSize)); i += 1) {
       const body = paragraphs.slice(i * chunkSize, (i + 1) * chunkSize).join('  ');
-      const src = makeTextSlide(`${baseName} (P${i + 1})`, body || 'Word document');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${i + 1})`, project: baseName, enabled: true });
+      // A chunk that only repeats the page before it is the same page, not a
+      // second one: the document's own page break is what we cannot see.
+      if (body && pages[pages.length - 1] === body) continue;
+      pages.push(body);
     }
+    pages.forEach((body, i) => {
+      const text = i === 0 ? `${note}  ${body || ''}` : (body || '');
+      const title = `${baseName} (P${i + 1}, text only)`;
+      const src = makeTextSlide(title, text || 'Word document');
+      slides.push({ type: 'img', src, thumb: src, name: title, project: baseName, enabled: true });
+    });
+    if (hasPictures) showToast(`${baseName}: imported as text only, pictures dropped.`);
   }
 
   async function handleFiles(fileList) {
@@ -604,12 +681,16 @@
         } else if (lower.endsWith('.deck')) {
           await importDeck(file);
         } else {
-          const src = makeTextSlide(name, 'Unsupported media type.');
+          const ext = (lower.match(/\.[^.]+$/) || [''])[0] || 'this file';
+          showToast(`${name}: ${ext} is not a media type this panel can open.`);
+          const src = makeTextSlide(name, `Unsupported file type${ext ? ` (${ext})` : ''}. Supported: images, video, audio, PDF, PowerPoint and Word (text only).`);
           slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, project: baseName, enabled: true });
         }
       } catch (err) {
         console.warn('Media import failed:', err);
-        const src = makeTextSlide(name, 'Import failed.');
+        const reason = String((err && err.message) || err || 'unknown error').replace(/\s+/g, ' ').slice(0, 120);
+        showToast(`${name} could not be imported: ${reason}`);
+        const src = makeTextSlide(name, `This file could not be read: ${reason}.`);
         slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, project: baseName, enabled: true });
       }
     }
