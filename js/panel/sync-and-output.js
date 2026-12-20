@@ -198,6 +198,13 @@
     function sendRelayStatePush({ includeSongs = false, includeBibles = false, bumpUpdatedAt = true } = {}) {
       if (!relaySocket || relaySocket.readyState !== WebSocket.OPEN) return false;
       if (isRestoringBackup || isApplyingRemoteState || !stateReady) return false;
+      // The library arrives version by version after a launch; pushing what is in
+      // memory before it is whole would have the other window replace its corpus
+      // with a partial one. The remainder is pushed once the load finishes.
+      if (includeBibles && biblesStillLoading()) {
+        relayStateIncludeBibles = true;
+        includeBibles = false;
+      }
       syncAppStateFromUi();
       const counts = getLibraryCounts();
       const updatedAt = bumpUpdatedAt ? Date.now() : (appStateUpdatedAt || Date.now());
@@ -223,6 +230,11 @@
       relayStateIncludeSongs = false;
       relayStateIncludeBibles = false;
       return true;
+    }
+
+    function flushDeferredRelayBibles() {
+      if (!relayStateIncludeBibles) return;
+      queueRelayStatePush({ includeBibles: true });
     }
 
     function requestRelayState() {
