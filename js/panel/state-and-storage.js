@@ -42,6 +42,19 @@
       }));
     }
 
+    /* The keys alone, without reading a single record: a store of parsed bible
+       translations is tens of megabytes, and a boot that only needs to know
+       which versions exist should not pull them all through structured clone. */
+    function idbGetAllKeys(storeName) {
+      return openDb().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAllKeys();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      }));
+    }
+
     /* quiet: the write lands in IndexedDB but the whole library is not pushed
        to the relay. Highlight strokes use it, because pushing every bible
        version takes about a second and would stall the frame the mark is drawn
