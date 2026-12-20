@@ -4901,18 +4901,19 @@
     }
 
     /* Nothing to install: the marker names the versions this database holds and
-       every one of them is already in memory. No manifest script, no marker
-       lookup, no write - the boot does exactly what it did before the seeder
-       existed. Anything else (a fresh profile, a wiped store, versions added to
-       the folder later) falls through to the full path below. */
+       every one of them is already there - in memory, or still arriving from the
+       background load. No manifest script, no marker lookup, no write - the boot
+       does exactly what it did before the seeder existed. Anything else (a fresh
+       profile, a wiped store, versions added to the folder later) falls through
+       to the full path below. */
     function bibleLibraryIsComplete() {
       const markerVersions = bootBibleMarkerEntry && Array.isArray(bootBibleMarkerEntry.value) ? bootBibleMarkerEntry.value : null;
       const seeded = getSeededDefaultBibles();
-      const installed = Object.keys(bibles);
+      const installed = knownBibleVersions();
       if (!markerVersions || !markerVersions.length) return false;
-      if (!seeded.length || !installed.length) return false;
-      if (!seeded.every(version => installed.indexOf(version) !== -1)) return false;
-      return markerVersions.every(version => installed.indexOf(version) !== -1);
+      if (!seeded.length || !installed.size) return false;
+      if (!seeded.every(version => installed.has(version))) return false;
+      return markerVersions.every(version => installed.has(version));
     }
 
     function forgetSeededDefaultBibles() {
@@ -4978,7 +4979,8 @@
       if (!marker && getSeededDefaultBibles().length) forgetSeededDefaultBibles();
 
       const seeded = getSeededDefaultBibles();
-      const pending = available.filter(version => !seeded.includes(version) && !bibles[version]);
+      const known = knownBibleVersions();
+      const pending = available.filter(version => !seeded.includes(version) && !known.has(version));
       if (!pending.length) {
         if (!marker && Object.keys(bibles).length) await recordBibleLibraryInDb();
         if (!Object.keys(bibles).length && typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
@@ -5028,13 +5030,85 @@
       sendSyncState();
     }
 
+    /* A launch needs one translation to show scripture, not four. The version the
+       panel last used comes out of the database first - its chapters alone are
+       enough for the version bar, the book list and the verses - and the rest
+       arrive in the background. A version reaches the bar only once its chapters
+       are in memory, so the bar never offers something that cannot be read. */
+    let pendingBibleVersions = [];
+    let bootBibleVersionKeys = [];
+
+    function biblesStillLoading() {
+      return pendingBibleVersions.length > 0;
+    }
+
+    function knownBibleVersions() {
+      const known = new Set(bootBibleVersionKeys);
+      Object.keys(bibles).forEach(version => known.add(version));
+      return known;
+    }
+
+    function pickBootBibleVersion(stateValue, versionKeys) {
+      const keys = Array.isArray(versionKeys) ? versionKeys : [];
+      const preferred = (stateValue && (stateValue.selectedBibleId
+        || (stateValue.bibleNav && stateValue.bibleNav.versionId))) || null;
+      if (preferred && keys.indexOf(preferred) !== -1) return preferred;
+      return keys.length ? keys[0] : null;
+    }
+
+    // Observed by the boot-time measurement harness; harmless in normal use.
+    function noteBibleTiming(patch) {
+      const timing = window.BSP_BIBLE_TIMING || (window.BSP_BIBLE_TIMING = {});
+      Object.assign(timing, patch);
+      timing.now = Math.round(performance.now());
+      if (typeof timing.firstReadyAt === 'number' && typeof timing.allReadyAt === 'number') {
+        timing.spanMs = timing.allReadyAt - timing.firstReadyAt;
+      }
+    }
+
+    async function loadRemainingBibles(versions) {
+      pendingBibleVersions = versions.slice();
+      window.BSP_BIBLE_LOAD_STATE = 'loading';
+      let failed = 0;
+      for (const version of versions) {
+        // Yield first: whatever the panel is doing with the translation it
+        // already has - typing, changing verse, projecting - goes ahead of the
+        // next read.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (bibles[version]) continue;
+        let record = null;
+        try {
+          record = await idbGet(STORE_BIBLES, version);
+        } catch (error) {
+          console.error(`Bible versions: reading ${version} failed`, error);
+        }
+        if (!record || !Array.isArray(record.parsedData) || !record.parsedData.length) {
+          failed += 1;
+          continue;
+        }
+        bibles[version] = record.parsedData;
+        pendingBibleVersions = pendingBibleVersions.filter(v => v !== version);
+        if (typeof renderVersionBar === 'function') renderVersionBar();
+        if (typeof updateBibleLists === 'function') updateBibleLists();
+      }
+      pendingBibleVersions = [];
+      window.BSP_BIBLE_LOAD_STATE = failed ? 'partial' : 'complete';
+      noteBibleTiming({ allReadyAt: Math.round(performance.now()) });
+      if (typeof renderVersionBar === 'function') renderVersionBar();
+      if (typeof updateBibleLists === 'function') updateBibleLists();
+      if (typeof updateDualVersionSelects === 'function') updateDualVersionSelects();
+      if (typeof renderBibleAutocomplete === 'function') renderBibleAutocomplete();
+      if (typeof ensureSelectionFallback === 'function') ensureSelectionFallback();
+      if (typeof flushDeferredRelayBibles === 'function') flushDeferredRelayBibles();
+    }
+
     // ===== INIT =====
     async function bootApp() {
       await openDb();
-      const [stateEntry, songRecords, bibleRecords, ltStylesEntry, bgSettingsEntry, animationSettingsEntry, typographySettingsEntry, modeSettingsEntry, bibleMarkerEntry] = await Promise.all([
+      const [stateEntry, songRecords, bibleVersionKeys, ltStylesEntry, bgSettingsEntry, animationSettingsEntry, typographySettingsEntry, modeSettingsEntry, bibleMarkerEntry] = await Promise.all([
         idbGet(STORE_STATE, 'appState'),
         idbGetAll(STORE_SONGS),
-        idbGetAll(STORE_BIBLES),
+        idbGetAllKeys(STORE_BIBLES),
         idbGet(STORE_STATE, 'ltStyles'),
         idbGet(STORE_STATE, 'bgSettings'),
         idbGet(STORE_STATE, 'animationSettings'),
@@ -5043,11 +5117,18 @@
         idbGet(STORE_STATE, SEEDED_LIBRARY_MARKER_KEY)
       ]);
       bootBibleMarkerEntry = bibleMarkerEntry || null;
+      bootBibleVersionKeys = (Array.isArray(bibleVersionKeys) ? bibleVersionKeys : []).map(String);
+
+      const preferredBibleVersion = pickBootBibleVersion((stateEntry && stateEntry.value) ? stateEntry.value : null, bibleVersionKeys);
+      const firstBibleRecord = preferredBibleVersion
+        ? await idbGet(STORE_BIBLES, preferredBibleVersion).catch(() => null)
+        : null;
+      const bootBibleVersion = firstBibleRecord ? preferredBibleVersion : null;
 
       applyLoadedState(
         (stateEntry && stateEntry.value) ? stateEntry.value : null,
         songRecords,
-        bibleRecords,
+        firstBibleRecord ? [firstBibleRecord] : [],
         {
           runInit: true,
           ltStylesValue: ltStylesEntry ? ltStylesEntry.value : null,
@@ -5092,6 +5173,19 @@
       }
       sendSyncState();
       requestRelayState();
+      noteBibleTiming({
+        firstVersion: bootBibleVersion,
+        firstReadyAt: Math.round(performance.now())
+      });
+      // Not awaited: the other translations arrive while the panel is already usable.
+      const remainingBibleVersions = bibleVersionKeys.filter(version => version !== bootBibleVersion);
+      if (remainingBibleVersions.length) {
+        loadRemainingBibles(remainingBibleVersions)
+          .catch(err => console.error('Bible versions: background load failed', err));
+      } else {
+        window.BSP_BIBLE_LOAD_STATE = 'complete';
+        noteBibleTiming({ allReadyAt: Math.round(performance.now()) });
+      }
       // Not awaited: parsing the bundled bibles must not hold up startup.
       seedDefaultBiblesIfNeeded().catch(err => console.error('Bundled bibles: seeding failed', err));
       if (isVmixMode() && vmixState.enabled && vmixState.reconnectOnStartup !== false) {
