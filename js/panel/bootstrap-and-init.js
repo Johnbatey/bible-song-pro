@@ -4877,6 +4877,9 @@
     // ===== BUNDLED BIBLES =====
     const SEEDED_BIBLES_KEY = 'bsp_seeded_default_bibles';
     const SEEDED_LIBRARY_MARKER_KEY = 'bibleLibrarySeeded';
+    /* Read with the rest of the boot state, so the healthy path below costs no
+       lookup of its own and no script load. */
+    let bootBibleMarkerEntry = null;
     const BUNDLED_BIBLE_MANIFEST = 'bibles/manifest.js';
     window.BSP_BUNDLED_BIBLES_LOCATION = BUNDLED_BIBLE_MANIFEST;
     window.BSP_BUNDLED_BIBLES_STATE = 'pending';
@@ -4895,6 +4898,21 @@
       if (seeded.includes(version)) return;
       seeded.push(version);
       try { localStorage.setItem(SEEDED_BIBLES_KEY, JSON.stringify(seeded)); } catch (_) {}
+    }
+
+    /* Nothing to install: the marker names the versions this database holds and
+       every one of them is already in memory. No manifest script, no marker
+       lookup, no write - the boot does exactly what it did before the seeder
+       existed. Anything else (a fresh profile, a wiped store, versions added to
+       the folder later) falls through to the full path below. */
+    function bibleLibraryIsComplete() {
+      const markerVersions = bootBibleMarkerEntry && Array.isArray(bootBibleMarkerEntry.value) ? bootBibleMarkerEntry.value : null;
+      const seeded = getSeededDefaultBibles();
+      const installed = Object.keys(bibles);
+      if (!markerVersions || !markerVersions.length) return false;
+      if (!seeded.length || !installed.length) return false;
+      if (!seeded.every(version => installed.indexOf(version) !== -1)) return false;
+      return markerVersions.every(version => installed.indexOf(version) !== -1);
     }
 
     function forgetSeededDefaultBibles() {
@@ -4933,6 +4951,10 @@
     // Installs the bundled bibles so a new user has scripture to present immediately.
     // A version is seeded at most once: if the user later deletes it, it stays deleted.
     async function seedDefaultBiblesIfNeeded() {
+      if (bibleLibraryIsComplete()) {
+        window.BSP_BUNDLED_BIBLES_STATE = 'healthy';
+        return;
+      }
       try {
         await loadBundledBibleScript(BUNDLED_BIBLE_MANIFEST);
       } catch (_) {
@@ -5009,7 +5031,7 @@
     // ===== INIT =====
     async function bootApp() {
       await openDb();
-      const [stateEntry, songRecords, bibleRecords, ltStylesEntry, bgSettingsEntry, animationSettingsEntry, typographySettingsEntry, modeSettingsEntry] = await Promise.all([
+      const [stateEntry, songRecords, bibleRecords, ltStylesEntry, bgSettingsEntry, animationSettingsEntry, typographySettingsEntry, modeSettingsEntry, bibleMarkerEntry] = await Promise.all([
         idbGet(STORE_STATE, 'appState'),
         idbGetAll(STORE_SONGS),
         idbGetAll(STORE_BIBLES),
@@ -5017,8 +5039,10 @@
         idbGet(STORE_STATE, 'bgSettings'),
         idbGet(STORE_STATE, 'animationSettings'),
         idbGet(STORE_STATE, 'typographySettings'),
-        idbGet(STORE_STATE, 'modeSettings')
+        idbGet(STORE_STATE, 'modeSettings'),
+        idbGet(STORE_STATE, SEEDED_LIBRARY_MARKER_KEY)
       ]);
+      bootBibleMarkerEntry = bibleMarkerEntry || null;
 
       applyLoadedState(
         (stateEntry && stateEntry.value) ? stateEntry.value : null,
