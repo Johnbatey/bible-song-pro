@@ -6997,41 +6997,137 @@
       border-color: rgba(0, 0, 0, 0.08);
     }
 
-    /* What is left of the old Translation block: the actions that only make
-       sense while the Translated view is showing. */
+    /* What is left of the old Translation block: secondary chrome above the
+       editor. Quiet at rest — the accent only arrives on hover or focus — and
+       short enough that it never competes with the text it sits over. */
     #song-translation-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
-      padding: 7px 16px;
+      padding: 4px 16px;
       border-bottom: 1px solid var(--border);
-      background: color-mix(in srgb, var(--bg-panel) 92%, var(--bsp-accent) 8%);
+      background: transparent;
       flex-shrink: 0;
     }
 
     #song-translation-actions[hidden] { display: none; }
 
-    #song-translation-status {
+    .song-translation-status {
+      display: inline-flex;
+      align-items: center;
+      height: 18px;
+      padding: 0 7px;
+      border-radius: var(--radius-sm, 4px);
       font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .song-translation-status[data-tone="stale"] {
+      color: var(--warning, #f5c451);
+      background: color-mix(in srgb, var(--warning, #f5c451) 14%, transparent);
+    }
+
+    .song-translation-status[data-tone="translating"] {
+      color: var(--bsp-accent, var(--accent));
+      background: color-mix(in srgb, var(--bsp-accent, var(--accent)) 14%, transparent);
+    }
+
+    .song-translation-status[data-tone="failed"] {
+      color: var(--danger, #ff453a);
+      background: color-mix(in srgb, var(--danger, #ff453a) 14%, transparent);
+    }
+
+    .song-translation-lock {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
     }
+
+    .song-translation-lock input {
+      width: 12px;
+      height: 12px;
+      margin: 0;
+      accent-color: var(--bsp-accent, var(--accent));
+      cursor: pointer;
+    }
+
+    .song-translation-lock:hover { color: var(--text); }
 
     .song-translation-actions-tools {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 4px;
       margin-left: auto;
-      flex-wrap: wrap;
     }
 
-    .song-translation-actions-tools .btn {
-      min-height: 30px;
-      padding: 0 12px;
-      font-size: 12px;
+    /* One compact action, ghost at rest: the accent is a hover and focus
+       reward, not a slab competing with the editor. */
+    .song-translation-update,
+    .song-translation-remove {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm, 4px);
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .song-translation-remove {
+      width: 22px;
+      padding: 0;
+    }
+
+    .song-translation-update:hover,
+    .song-translation-remove:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--bsp-accent, var(--accent)) 12%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent, var(--accent)) 30%, transparent);
+      color: var(--text);
+    }
+
+    .song-translation-remove:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger, #ff453a) 12%, transparent);
+      border-color: color-mix(in srgb, var(--danger, #ff453a) 30%, transparent);
+      color: var(--danger, #ff453a);
+    }
+
+    .song-translation-update:focus-visible,
+    .song-translation-remove:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--bsp-focus-ring, rgba(74, 134, 255, 0.45));
+    }
+
+    .song-translation-remove:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .song-translation-update svg,
+    .song-translation-remove svg { flex: 0 0 auto; }
+
+    [data-theme-mode="light"] .song-translation-status {
+      background: rgba(0, 0, 0, 0.05);
     }
 
     /* A row carrying both languages grows to hold them; the translated line
