@@ -6788,7 +6788,7 @@
       display: none;
       flex-direction: column;
       overflow: hidden;
-      background: var(--bg-dark);
+      background: var(--workspace-surface);
       contain: layout style;
     }
 
@@ -17425,6 +17425,18 @@
    instead of freezing on whatever --bsp-accent :root resolved first. */
 body {
   --bsp-focus-ring: color-mix(in srgb, var(--bsp-accent) 55%, transparent);
+}
+
+/* One workspace surface for all four tabs: the lyric card's surface in dark
+   themes, the page's own paper in light ones. Media painted its board with the
+   panel colour and Setlist with the page colour, so the four workspaces read as
+   three different greys. */
+body {
+  --workspace-surface: var(--bsp-surface);
+}
+
+[data-theme-mode="light"] body {
+  --workspace-surface: var(--bg-dark);
 }
 
 [data-theme="amber"] body {
