@@ -12,10 +12,14 @@
     const VMIX_OUTPUT_MODE_OVERLAY = 'overlay';
     const VMIX_OUTPUT_MODE_MANUAL = 'manual';
     const DB_NAME = 'bible-song-pro';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     const STORE_SONGS = 'songs';
     const STORE_BIBLES = 'bibles';
     const STORE_STATE = 'state';
+    // The PDF a deck was imported from, kept once per deck so a page can be
+    // drawn at full size when it is shown instead of every page being held as a
+    // full-size bitmap from the moment it is imported.
+    const STORE_MEDIA = 'media';
     // The Lines picker offers A / 1 / 2 / 4. A is not a count but the whole
     // section, kept as a large number so every places that measures lines
     // (page building, fit checks) can keep treating it arithmetically.

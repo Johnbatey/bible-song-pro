@@ -15,6 +15,9 @@
           if (!db.objectStoreNames.contains(STORE_STATE)) {
             db.createObjectStore(STORE_STATE, { keyPath: 'key' });
           }
+          if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+            db.createObjectStore(STORE_MEDIA, { keyPath: 'id' });
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
