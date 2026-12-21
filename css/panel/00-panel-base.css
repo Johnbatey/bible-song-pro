@@ -17689,6 +17689,98 @@ html:not([data-theme-mode="light"]) .section-label {
   margin: 0 0 10px 3px;
 }
 
+/* ── Song section pills ────────────────────────────────────────────────
+   One pill above each lyric block, one fixed hue per section kind, so the
+   shape of a song reads at a glance. The hues are the song's own and stay
+   clear of the Bible picker's amber, indigo, green and blue: a pill here
+   means a section, never a testament, a chapter or a verse. */
+#lyric-buttons .section-label {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm, 4px);
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin: 0 0 8px 3px;
+  color: var(--song-section-ink, var(--bsp-muted)) !important;
+  background: var(--song-section-fill, rgba(255, 255, 255, 0.06));
+}
+
+#lyric-buttons .section-label[data-section-kind="verse"] {
+  --song-section-ink: #2dd4bf;
+  --song-section-fill: rgba(45, 212, 191, 0.14);
+}
+#lyric-buttons .section-label[data-section-kind="chorus"] {
+  --song-section-ink: #d9a06a;
+  --song-section-fill: rgba(217, 160, 106, 0.16);
+}
+#lyric-buttons .section-label[data-section-kind="pre-chorus"] {
+  --song-section-ink: #e08a6a;
+  --song-section-fill: rgba(224, 138, 106, 0.15);
+}
+#lyric-buttons .section-label[data-section-kind="bridge"] {
+  --song-section-ink: #b79bf0;
+  --song-section-fill: rgba(183, 155, 240, 0.15);
+}
+#lyric-buttons .section-label[data-section-kind="refrain"] {
+  --song-section-ink: #f08fb0;
+  --song-section-fill: rgba(240, 143, 176, 0.15);
+}
+#lyric-buttons .section-label[data-section-kind="hook"] {
+  --song-section-ink: #e58ad4;
+  --song-section-fill: rgba(229, 138, 212, 0.15);
+}
+#lyric-buttons .section-label[data-section-kind="tag"] {
+  --song-section-ink: #c9c07a;
+  --song-section-fill: rgba(201, 192, 122, 0.15);
+}
+#lyric-buttons .section-label[data-section-kind="intro"],
+#lyric-buttons .section-label[data-section-kind="outro"],
+#lyric-buttons .section-label[data-section-kind="instrumental"],
+#lyric-buttons .section-label[data-section-kind="neutral"] {
+  --song-section-ink: #9aa7b8;
+  --song-section-fill: rgba(154, 167, 184, 0.13);
+}
+
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="verse"] {
+  --song-section-ink: #0b5f59;
+  --song-section-fill: rgba(15, 118, 110, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="chorus"] {
+  --song-section-ink: #8a5a2b;
+  --song-section-fill: rgba(138, 90, 43, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="pre-chorus"] {
+  --song-section-ink: #97462c;
+  --song-section-fill: rgba(168, 85, 58, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="bridge"] {
+  --song-section-ink: #6d3f9c;
+  --song-section-fill: rgba(109, 63, 156, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="refrain"] {
+  --song-section-ink: #a33a5b;
+  --song-section-fill: rgba(163, 58, 91, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="hook"] {
+  --song-section-ink: #8f2f74;
+  --song-section-fill: rgba(143, 47, 116, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="tag"] {
+  --song-section-ink: #6f6526;
+  --song-section-fill: rgba(111, 101, 38, 0.10);
+}
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="intro"],
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="outro"],
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="instrumental"],
+[data-theme-mode="light"] #lyric-buttons .section-label[data-section-kind="neutral"] {
+  --song-section-ink: #5b6675;
+  --song-section-fill: rgba(91, 102, 117, 0.10);
+}
+
 /* One verse per row, one line per verse, always clipped with an ellipsis */
 html:not([data-theme-mode="light"]) .lyric-row {
   position: relative;
