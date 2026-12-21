@@ -9843,6 +9843,13 @@
       height: 18px;
     }
 
+    /* The model chip is drawn for 20px: its pins are the detail that has to
+       survive, and at 18px they thin to a fringe. */
+    #page-nav-bar #btn-ai-control svg {
+      width: 20px;
+      height: 20px;
+    }
+
     [data-theme-mode="light"] #page-nav-bar .page-nav-settings-btn,
     [data-theme-mode="light"] #page-nav-bar .page-nav-tool-btn {
       color: #8a857f !important;
