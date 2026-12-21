@@ -2,6 +2,10 @@
   'use strict';
 
   const AUTOSAVE_KEY = 'bsp_media_workspace_autosave_v1';
+  // The preview is a view, so its state gets its own small key: the autosave
+  // payload is skipped whole when the media in it is too large to store, and a
+  // view preference must not go with it.
+  const PREVIEW_KEY = 'bsp_media_preview_hidden_v1';
   const SETTINGS_KEY = 'bsp_media_settings_v1';
   const DEFAULT_SETTINGS = {
     fit: 'contain',
@@ -35,6 +39,9 @@
   // Which level of the media grid the operator is on: null is the library,
   // a deck name is that deck's pages.
   let libraryOpen = null;
+  // The preview column is a view, not a setting: hiding it gives the grid the
+  // whole width and leaves the transport on a bar under it.
+  let previewHidden = false;
 
   function showToast(msg) {
     if (typeof window.showToast === 'function') window.showToast(msg);
@@ -83,6 +90,7 @@
       selectedIndex = currentIndex;
       render();
       setPreview(currentIndex);
+      applyPreviewVisibility();
       autosave();
     } catch (_) {}
   }
@@ -1438,6 +1446,36 @@
     autosave();
   }
 
+  function applyPreviewVisibility() {
+    const workspace = $('media-workspace');
+    if (workspace) workspace.classList.toggle('preview-hidden', previewHidden);
+    const btn = $('media-preview-toggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', previewHidden ? 'false' : 'true');
+      btn.title = previewHidden ? 'Show preview' : 'Hide preview';
+    }
+  }
+
+  function setPreviewHidden(hidden) {
+    previewHidden = !!hidden;
+    applyPreviewVisibility();
+    try {
+      localStorage.setItem(PREVIEW_KEY, previewHidden ? '1' : '0');
+    } catch (_) {}
+  }
+
+  function loadPreviewHidden() {
+    try {
+      previewHidden = localStorage.getItem(PREVIEW_KEY) === '1';
+    } catch (_) {
+      previewHidden = false;
+    }
+  }
+
+  function togglePreview() {
+    setPreviewHidden(!previewHidden);
+  }
+
   function togglePreviewMute() {
     previewMuted = !previewMuted;
     if (previewMediaEl) previewMediaEl.muted = previewMuted;
@@ -1677,9 +1715,11 @@
     loadSettings();
     applySettingsDefaults();
     syncSettingsForm();
+    loadPreviewHidden();
     if (mediaSettings.restoreSession) loadAutosave();
     render();
     drawPreview();
+    applyPreviewVisibility();
   }
 
   window.bspMedia = {
@@ -1702,6 +1742,8 @@
     backToLibrary,
     toggleEnabledSelected,
     togglePreviewMute,
+    togglePreview,
+    setPreviewHidden,
     resetCoverPosition,
     openFilePicker: () => $('media-file-input')?.click(),
     openDeckPicker: () => $('media-deck-input')?.click(),

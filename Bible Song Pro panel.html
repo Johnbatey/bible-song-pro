@@ -541,6 +541,12 @@
             </button>
             <span class="media-head-title" id="media-head-title">Media</span>
             <div class="media-head-tools">
+              <button type="button" class="media-preview-toggle" id="media-preview-toggle" title="Hide preview" aria-label="Preview" aria-pressed="true" onclick="bspMedia.togglePreview()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2.6" y="4.6" width="18.8" height="14.8" rx="2.4"/>
+                  <path class="pv-divider" d="M15.4 4.6v14.8"/>
+                </svg>
+              </button>
               <input type="text" id="media-search-in" class="media-input" placeholder="Search media..." oninput="bspMedia.render()" autocomplete="off">
               <span class="media-page-count" id="media-page-count"></span>
             </div>

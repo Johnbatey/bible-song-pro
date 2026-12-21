@@ -687,6 +687,65 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   background: var(--workspace-surface);
 }
 
+/* ── Preview toggle ─────────────────────────────────────────────────────
+   The preview is a view, not a setting: hiding it gives the grid the whole
+   width and drops the transport onto a bar under it, so C, P and the arrows
+   stay reachable without the picture. */
+.media-preview-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.media-preview-toggle:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, .22));
+  color: var(--text);
+}
+
+.media-preview-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--bsp-focus-ring, rgba(74, 134, 255, .45));
+}
+
+/* The divider is the preview column: gone when the preview is. */
+.media-preview-toggle[aria-pressed="false"] .pv-divider { display: none; }
+
+#media-workspace.preview-hidden .media-board-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+#media-workspace.preview-hidden .media-stage-col {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+}
+
+#media-workspace.preview-hidden .media-preview-stage {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+#media-workspace.preview-hidden .media-preview-stage > :not(.media-output-controls) {
+  display: none;
+}
+
+#media-workspace.preview-hidden .media-stage-col .media-output-controls {
+  margin-top: 0;
+}
+
 .media-board {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -865,6 +924,8 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   .media-stage-col { order: -1; flex: 0 0 auto; }
   .media-preview-stage { flex: 0 0 auto; }
   .media-stage-col #media-preview-frame { max-height: 42vh; }
+  /* Hidden, the transport bar belongs under the grid, not above it. */
+  #media-workspace.preview-hidden .media-stage-col { order: 1; }
   .media-board {
     flex: 1 1 auto;
     min-height: 220px;
