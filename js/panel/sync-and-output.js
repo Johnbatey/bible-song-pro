@@ -200,10 +200,14 @@
       if (isRestoringBackup || isApplyingRemoteState || !stateReady) return false;
       // The library arrives version by version after a launch; pushing what is in
       // memory before it is whole would have the other window replace its corpus
-      // with a partial one. The remainder is pushed once the load finishes.
+      // with a partial one. The request is remembered and the whole library goes
+      // out once the load finishes - a later push that carries no library must not
+      // clear that memory, or the corpus would wait for the next request instead.
+      let biblesDeferred = false;
       if (includeBibles && biblesStillLoading()) {
         relayStateIncludeBibles = true;
         includeBibles = false;
+        biblesDeferred = true;
       }
       syncAppStateFromUi();
       const counts = getLibraryCounts();
@@ -228,7 +232,7 @@
       }
       relaySend(payload);
       relayStateIncludeSongs = false;
-      relayStateIncludeBibles = false;
+      if (!biblesDeferred) relayStateIncludeBibles = false;
       return true;
     }
 
