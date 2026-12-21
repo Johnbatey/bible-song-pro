@@ -1989,8 +1989,8 @@
       currentIndex = i; currentItem = list[i] || null;
       if (!currentItem) return;
       if (!getIsBibleItem(currentItem)) normalizeSongTranslationState(currentItem);
-      document.getElementById('lyric-editor').value = currentItem.content || "";
-      refreshSongTranslationPanel(currentItem);
+      syncSongEditorValue();
+      refreshSongTranslationActions(currentItem);
       if (!preserveLineCursor) lineCursor = 0;
       const isBibleEntry = getIsBibleItem(currentItem);
       if (isBibleEntry) {

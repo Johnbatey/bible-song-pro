@@ -272,7 +272,7 @@
       lineCursor = 0;
       const editor = document.getElementById('lyric-editor');
       if (editor) editor.value = '';
-      refreshSongTranslationPanel(null);
+      refreshSongTranslationActions(null);
       renderSongs();
       updateButtonView();
       updateFocusedEditorBanner();
