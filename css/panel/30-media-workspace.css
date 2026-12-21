@@ -600,6 +600,12 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   color: var(--danger, #ff453a);
 }
 
+.media-context-menu .media-menu-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
 /* ── Media page: stage first, browsing second ───────────────────────────
    A row of deck chips on top, the decks stacked in a narrow rail, every page
    of the selected deck on the board, and the preview docked beside it. */
