@@ -363,7 +363,10 @@
   // of the 1.65 scale the display takes - and at 1.65 only when it is shown.
   const PDF_THUMB_SCALE = 0.4;
   const PDF_FULL_SCALE = 1.65;
+  // A screenful of the board, drawn before the import returns; the rest follows.
+  const PDF_EAGER_PAGES = 12;
   const pdfDocs = new Map();
+  const pdfFillJobs = new Map();
 
   async function getPdfDoc(deckName) {
     if (pdfDocs.has(deckName)) return pdfDocs.get(deckName);
@@ -405,15 +408,64 @@
     // The source is kept once per deck, so a page can be drawn at full size when
     // it is shown - including after a restart, when nothing is in memory.
     idbPut(STORE_MEDIA, { id: baseName, bytes: buffer, pageCount: pdf.numPages, updatedAt: Date.now() }, { quiet: true }).catch(() => {});
+    // Every page becomes a tile at once, so the board is complete before a single
+    // thumbnail is drawn; the pictures arrive behind it, the first screenful
+    // first. A page can be projected before its thumbnail exists - the full-size
+    // page is drawn from the PDF, not from the thumbnail.
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
-      const canvas = await renderPdfPage(pdf, pageNo, PDF_THUMB_SCALE);
-      // A thumbnail is always JPEG: at this size the difference is invisible and
-      // the encode is a few milliseconds instead of tens. The page that reaches
-      // the display is the one that gets the content-based choice.
-      const thumb = canvasToDataUrl(canvas, 0.8);
-      slides.push({ type: 'img', thumb, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true, pdfDeck: baseName, pdfPage: pageNo });
+      slides.push({ type: 'img', thumb: null, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true, pdfDeck: baseName, pdfPage: pageNo });
     }
+    // The board is drawn with every tile before a single thumbnail exists, so the
+    // operator can start working while the pictures arrive.
+    if (currentIndex < 0) currentIndex = slides.length - pdf.numPages;
+    selectedIndex = currentIndex;
+    render();
+    const job = { cancelled: false };
+    pdfFillJobs.set(baseName, job);
+    const eager = Math.min(pdf.numPages, PDF_EAGER_PAGES);
+    for (let pageNo = 1; pageNo <= eager; pageNo += 1) {
+      await drawPdfThumb(pdf, baseName, pageNo);
+    }
+    if (pdf.numPages > eager) fillPdfThumbsInBackground(pdf, baseName, eager + 1, job);
     });
+  }
+
+  // A thumbnail is always JPEG: at this size the difference is invisible and the
+  // encode is a few milliseconds instead of tens. The page that reaches the
+  // display is the one that gets the content-based choice.
+  async function drawPdfThumb(pdf, baseName, pageNo) {
+    const slide = slides.find(s => s && s.pdfDeck === baseName && Number(s.pdfPage) === pageNo);
+    if (!slide) return false;
+    const canvas = await renderPdfPage(pdf, pageNo, PDF_THUMB_SCALE);
+    slide.thumb = canvasToDataUrl(canvas, 0.8);
+    return true;
+  }
+
+  // The rest of the deck fills in behind whatever the operator is doing: one page
+  // per tick, the board redrawn every few pages, and the whole pass abandoned the
+  // moment the deck is deleted.
+  async function fillPdfThumbsInBackground(pdf, baseName, fromPage, job) {
+    const progress = { from: fromPage, total: pdf.numPages, done: 0, state: 'filling' };
+    window.BSP_PDF_FILL = window.BSP_PDF_FILL || {};
+    window.BSP_PDF_FILL[baseName] = progress;
+    let sinceRender = 0;
+    try {
+      for (let pageNo = fromPage; pageNo <= pdf.numPages; pageNo += 1) {
+        if (job.cancelled) { progress.state = 'cancelled'; return; }
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (job.cancelled) { progress.state = 'cancelled'; return; }
+        if (await drawPdfThumb(pdf, baseName, pageNo)) progress.done += 1;
+        sinceRender += 1;
+        if (sinceRender >= 8) { sinceRender = 0; render(); }
+      }
+      progress.state = 'complete';
+    } finally {
+      if (!job.cancelled) {
+        render();
+        autosave();
+      }
+      pdfFillJobs.delete(baseName);
+    }
   }
 
   // Draws the page at full size the first time anything shows it, and keeps only
@@ -1256,6 +1308,8 @@
   function deleteDeck(group) {
     if (!group || !group.items.length) return;
     const name = group.name || 'this deck';
+    const fillJob = pdfFillJobs.get(name);
+    if (fillJob) fillJob.cancelled = true;
     const count = group.items.length;
     const pages = `${count} ${count === 1 ? 'page' : 'pages'}`;
     showConfirm(
@@ -1329,6 +1383,8 @@
     // is deleted on its own keeps its source, because that delete can be undone.
     const decks = new Set(slides.filter(slide => slide && slide.pdfDeck).map(slide => slide.pdfDeck));
     decks.forEach((deck) => {
+      const fillJob = pdfFillJobs.get(deck);
+      if (fillJob) fillJob.cancelled = true;
       pdfDocs.delete(deck);
       idbDelete(STORE_MEDIA, deck).catch(() => {});
     });
