@@ -22,6 +22,18 @@
       return String(text || '').replace(/\r\n?/g, '\n');
     }
 
+    // The kinds the parser can name, in the order they read in a song. Anything
+    // else — a free-form [Vamp], the Lyrics fallback, a bare number — is neutral.
+    const SONG_SECTION_KINDS = ['verse', 'chorus', 'bridge', 'refrain', 'hook', 'tag', 'intro', 'outro', 'instrumental'];
+
+    function songSectionKind(tag) {
+      const key = String(tag || '').toLowerCase().replace(/[^a-z\s-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!key) return 'neutral';
+      const head = key.split(' ')[0];
+      if (head === 'pre-chorus' || head === 'prechorus' || (head === 'pre' && key.startsWith('pre chorus'))) return 'pre-chorus';
+      return SONG_SECTION_KINDS.includes(head) ? head : 'neutral';
+    }
+
     function parseNamedSongSectionHeader(line) {
       const raw = String(line || '').trim();
       if (!raw) return null;
@@ -1103,7 +1115,7 @@
           lastTag = p.tag;
           block = document.createElement('div');
           block.className = 'section-block';
-          block.innerHTML = `<span class="section-label">${lastTag}</span>`;
+          block.innerHTML = `<span class="section-label" data-section-kind="${songSectionKind(lastTag)}">${lastTag}</span>`;
           container.appendChild(block);
         }
 
