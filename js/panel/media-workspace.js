@@ -887,7 +887,7 @@
           event.stopPropagation();
           setPreview(first);
           const box = event.currentTarget.getBoundingClientRect();
-          openContextMenu(first, Math.round(box.left), Math.round(box.bottom));
+          openContextMenu(first, Math.round(box.left), Math.round(box.bottom), { deck: group });
         };
         dock.appendChild(card);
       });
@@ -1148,6 +1148,46 @@
     autosave();
   }
 
+  // A whole deck goes at once, from the deck card's own menu. The rule for the
+  // screen is the per-page rule applied to every page of the deck: if the live
+  // page belonged to this deck the screen clears with it, and if it belonged to
+  // another deck it stays where it is, followed to its new index.
+  function deleteDeck(group) {
+    if (!group || !group.items.length) return;
+    const name = group.name || 'this deck';
+    const count = group.items.length;
+    const pages = `${count} ${count === 1 ? 'page' : 'pages'}`;
+    showConfirm(
+      'Delete deck',
+      `Delete “${name}” and its ${pages}?`,
+      () => {
+        const indices = group.items.map(item => item.index).sort((a, b) => a - b);
+        const removed = new Set(indices);
+        const before = (index) => indices.filter(i => i < index).length;
+        pushUndo();
+        if (lastOutputIndex >= 0) {
+          if (removed.has(lastOutputIndex)) clearOutput();
+          else lastOutputIndex -= before(lastOutputIndex);
+        }
+        const currentWasRemoved = removed.has(currentIndex);
+        slides = slides.filter((_, index) => !removed.has(index));
+        if (!slides.length) {
+          currentIndex = -1;
+          selectedIndex = -1;
+        } else if (currentWasRemoved) {
+          currentIndex = Math.min(indices[0], slides.length - 1);
+          selectedIndex = currentIndex;
+        } else {
+          currentIndex -= before(currentIndex);
+          selectedIndex = currentIndex;
+        }
+        render();
+        setPreview(currentIndex);
+        autosave();
+      }
+    );
+  }
+
   function duplicateSelected() {
     if (selectedIndex < 0 || !slides[selectedIndex]) return;
     pushUndo();
@@ -1372,20 +1412,22 @@
     autosave();
   }
 
-  function openContextMenu(index, x, y) {
+  function openContextMenu(index, x, y, opts = {}) {
     const menu = $('media-context-menu');
     if (!menu) return;
     const slide = slides[index];
+    const deck = opts.deck || null;
     menu.innerHTML = `
       <button type="button" data-action="project">Project Live</button>
       <button type="button" data-action="toggle">${slide && slide.enabled === false ? 'Enable' : 'Disable'}</button>
       <button type="button" data-action="duplicate">Duplicate</button>
       <button type="button" data-action="rename">Rename</button>
       <button type="button" class="danger" data-action="delete">Delete</button>
+      ${deck ? '<div class="media-menu-sep"></div><button type="button" class="danger" data-action="delete-deck">Delete deck</button>' : ''}
     `;
     menu.classList.add('open');
     menu.style.left = `${Math.min(x, window.innerWidth - 230)}px`;
-    menu.style.top = `${Math.min(y, window.innerHeight - 220)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - 260)}px`;
     menu.onclick = (event) => {
       const action = event.target && event.target.dataset ? event.target.dataset.action : '';
       if (action === 'project') project();
@@ -1393,6 +1435,7 @@
       if (action === 'duplicate') duplicateSelected();
       if (action === 'rename') renameSelected();
       if (action === 'delete') deleteSelected();
+      if (action === 'delete-deck') deleteDeck(deck);
       closeContextMenu();
     };
   }
