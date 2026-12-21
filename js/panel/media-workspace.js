@@ -327,6 +327,66 @@
     }
   }
 
+  // A page is photographic when it is made of many distinct colours rather than a
+  // few flat ones: text and vector art quantise to a handful, a photograph spreads
+  // across thousands. Sampled on a 96 px wide copy, so the decision costs about a
+  // millisecond and does not depend on the file's type or extension.
+  function canvasIsPhotographic(canvas) {
+    const width = 96;
+    const height = Math.max(1, Math.round(canvas.height * (width / canvas.width)));
+    const probe = document.createElement('canvas');
+    probe.width = width;
+    probe.height = height;
+    const ctx = probe.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(canvas, 0, 0, width, height);
+    let data = null;
+    try { data = ctx.getImageData(0, 0, width, height).data; } catch (_) { return false; }
+    const seen = new Set();
+    for (let i = 0; i < data.length; i += 4) {
+      seen.add(((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4));
+      if (seen.size > 2048) return true;
+    }
+    return false;
+  }
+
+  function encodePage(canvas, photographic) {
+    return photographic ? canvasToDataUrl(canvas, 0.85) : canvas.toDataURL('image/png');
+  }
+
+  // The board only needs a small picture of each page. A page is drawn at the
+  // tile's size on import and at full size only when it is shown, which is what
+  // keeps a 200-page deck to a few tens of megabytes instead of a gigabyte.
+  // The board tile is about 120 px wide and the preview dock about 300, so a page
+  // is drawn at 0.4 of its natural size for the board - a quarter of the pixels
+  // of the 1.65 scale the display takes - and at 1.65 only when it is shown.
+  const PDF_THUMB_SCALE = 0.4;
+  const PDF_FULL_SCALE = 1.65;
+  const pdfDocs = new Map();
+
+  async function getPdfDoc(deckName) {
+    if (pdfDocs.has(deckName)) return pdfDocs.get(deckName);
+    const record = await idbGet(STORE_MEDIA, deckName).catch(() => null);
+    if (!record || !record.bytes) return null;
+    const pdf = await window.pdfjsLib.getDocument({ data: record.bytes }).promise;
+    pdfDocs.set(deckName, pdf);
+    return pdf;
+  }
+
+  async function renderPdfPage(pdf, pageNo, scale) {
+    const page = await pdf.getPage(pageNo);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    // A CPU-backed canvas: the page is encoded straight after it is drawn, and a
+    // GPU-backed one makes that encode pay for a readback on every page.
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return canvas;
+  }
+
   async function importPdf(file, baseName) {
     if (!window.pdfjsLib) {
       throw new Error('the PDF engine is not loaded');
@@ -341,16 +401,43 @@
       new Promise((_, reject) => setTimeout(() => reject(new Error('the PDF did not finish loading')), 30000))
     ]);
     if (!pdf || !pdf.numPages) throw new Error('the PDF has no pages');
+    pdfDocs.set(baseName, pdf);
+    // The source is kept once per deck, so a page can be drawn at full size when
+    // it is shown - including after a restart, when nothing is in memory.
+    idbPut(STORE_MEDIA, { id: baseName, bytes: buffer, pageCount: pdf.numPages, updatedAt: Date.now() }, { quiet: true }).catch(() => {});
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
-      const page = await pdf.getPage(pageNo);
-      const viewport = page.getViewport({ scale: 1.65 });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      const src = canvasToDataUrl(canvas);
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true });
+      const canvas = await renderPdfPage(pdf, pageNo, PDF_THUMB_SCALE);
+      // A thumbnail is always JPEG: at this size the difference is invisible and
+      // the encode is a few milliseconds instead of tens. The page that reaches
+      // the display is the one that gets the content-based choice.
+      const thumb = canvasToDataUrl(canvas, 0.8);
+      slides.push({ type: 'img', thumb, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true, pdfDeck: baseName, pdfPage: pageNo });
     }
+    });
+  }
+
+  // Draws the page at full size the first time anything shows it, and keeps only
+  // the pages around the one on screen: the rest go back to their thumbnail.
+  async function ensurePdfPageBitmap(slide) {
+    if (!slide || !slide.pdfPage || slide.src) return slide && slide.src;
+    const pdf = await getPdfDoc(slide.pdfDeck);
+    if (!pdf) return null;
+    const canvas = await renderPdfPage(pdf, slide.pdfPage, PDF_FULL_SCALE);
+    slide.photographic = canvasIsPhotographic(canvas);
+    slide.src = encodePage(canvas, slide.photographic);
+    slide.bitmapWidth = canvas.width;
+    slide.bitmapHeight = canvas.height;
+    releasePdfBitmaps(slide.pdfDeck, slide.pdfPage);
+    return slide.src;
+  }
+
+  function releasePdfBitmaps(deckName, keepPage) {
+    slides.forEach((slide) => {
+      if (!slide || slide.pdfDeck !== deckName || !slide.src) return;
+      if (Math.abs(Number(slide.pdfPage) - Number(keepPage)) <= 1) return;
+      slide.src = null;
+      slide.bitmapWidth = 0;
+      slide.bitmapHeight = 0;
     });
   }
 
@@ -943,6 +1030,15 @@
       const next = slides[index + 1];
       if (isDeckPage(next) && next.project === slide.project) ensureDeckBitmap(next);
     }
+    if (slide && slide.pdfPage && !slide.src) {
+      currentIndex = index;
+      selectedIndex = index;
+      drawPreview();
+      render();
+      await ensurePdfPageBitmap(slide);
+      drawPreview();
+      refreshSelection();
+    }
     const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
     currentIndex = index;
     selectedIndex = index;
@@ -1035,7 +1131,7 @@
     if (!slide) return null;
     if (slide.type === 'audio') return { type: 'audio', src: slide.src, thumb: slide.thumb, name: slide.name };
     if (slide.type === 'video') return { type: 'video', src: slide.src, name: slide.name };
-    return { type: 'img', src: slide.src, name: slide.name };
+    return { type: 'img', src: slide.src || slide.thumb, name: slide.name };
   }
 
   function computeDirForIndex(targetIndex) {
@@ -1048,6 +1144,11 @@
     if (!slide || slide.enabled === false) return;
     if (isDeckPage(slide) && !slide.src) {
       await ensureDeckBitmap(slide);
+      drawPreview();
+      render();
+    }
+    if (slide.pdfPage && !slide.src) {
+      await ensurePdfPageBitmap(slide);
       drawPreview();
       render();
     }
@@ -1224,6 +1325,13 @@
     pushUndo();
     // Everything is going, so whatever is live goes with it.
     if (lastOutputIndex >= 0) clearOutput();
+    // The stored PDFs go too: nothing left can ask for their pages. A deck that
+    // is deleted on its own keeps its source, because that delete can be undone.
+    const decks = new Set(slides.filter(slide => slide && slide.pdfDeck).map(slide => slide.pdfDeck));
+    decks.forEach((deck) => {
+      pdfDocs.delete(deck);
+      idbDelete(STORE_MEDIA, deck).catch(() => {});
+    });
     slides = [];
     currentIndex = -1;
     selectedIndex = -1;
