@@ -603,6 +603,14 @@
 
     // The translation block left the text page; what is left of it is the action
     // bar that rides above the editor while the Translated view is showing.
+    function getSongTranslationStatusTone(song) {
+      const status = String((song && song.translationStatus) || 'idle').toLowerCase();
+      if (status === 'stale') return 'stale';
+      if (status === 'translating') return 'translating';
+      if (status === 'failed') return 'failed';
+      return 'idle';
+    }
+
     function refreshSongTranslationActions(song = currentItem) {
       const bar = document.getElementById('song-translation-actions');
       const statusEl = document.getElementById('song-translation-status');
@@ -614,7 +622,25 @@
       if (!isSong) return;
       normalizeSongTranslationState(song);
       statusEl.textContent = getSongTranslationStatusLabel(song);
+      statusEl.dataset.tone = getSongTranslationStatusTone(song);
       if (lockToggle) lockToggle.checked = !!song.translationLocked;
+      // The one action says what it will do: translate a song that has none,
+      // update one that does. Remove is dead until there is something to remove.
+      const hasTranslation = !!String(song.translatedLyrics || '').trim();
+      const updateBtn = document.getElementById('song-translation-update');
+      const updateLabel = document.getElementById('song-translation-update-label');
+      if (updateBtn) updateBtn.title = hasTranslation ? 'Update the translation' : 'Translate this song';
+      if (updateLabel) updateLabel.textContent = hasTranslation ? 'Update' : 'Translate';
+      const removeBtn = document.getElementById('song-translation-remove');
+      if (removeBtn) removeBtn.disabled = !hasTranslation;
+      // A translation that lands while the Translated view is open has to reach
+      // the editor, or the next switch would save the stale text back over it.
+      // Only when it differs, so typing is never interrupted.
+      const editor = document.getElementById('lyric-editor');
+      if (editor && song === currentItem) {
+        const next = isSongEditorTranslatedView() ? (song.translatedLyrics || '') : (song.content || '');
+        if (editor.value !== next) editor.value = next;
+      }
     }
 
     function setGlobalSongBilingualEnabled(enabled) {
@@ -928,16 +954,34 @@
     function removeCurrentSongTranslation() {
       if (!currentItem || getIsBibleItem(currentItem)) return;
       normalizeSongTranslationState(currentItem);
-      currentItem.translatedLyrics = '';
-      currentItem.translationStatus = 'idle';
-      currentItem.translatedAt = 0;
-      currentItem.translationHash = '';
-      scheduleSongPersist(currentItem);
-      saveState();
-      saveToStorageDebounced();
-      refreshSongTranslationActions(currentItem);
-      if (isLive && livePointer && livePointer.kind === 'songs') pushLiveUpdate();
-      showToast('Translation removed');
+      if (!String(currentItem.translatedLyrics || '').trim()) return;
+      const song = currentItem;
+      const language = String(song.translationLanguage || '').trim();
+      const title = String(song.title || 'this song');
+      const drop = () => {
+        song.translatedLyrics = '';
+        song.translationStatus = 'idle';
+        song.translatedAt = 0;
+        song.translationHash = '';
+        scheduleSongPersist(song);
+        saveState();
+        saveToStorageDebounced();
+        if (isSongEditorTranslatedView()) syncSongEditorValue();
+        updateButtonView();
+        refreshSongTranslationActions(song);
+        if (isLive && livePointer && livePointer.kind === 'songs') pushLiveUpdate();
+        showToast('Translation removed');
+      };
+      // It deletes text the operator may have written by hand, so it asks first.
+      if (typeof showConfirm === 'function') {
+        showConfirm(
+          'Remove translation',
+          `Remove the ${language ? language + ' ' : ''}translation of “${title}”? The translated text is deleted.`,
+          drop
+        );
+        return;
+      }
+      drop();
     }
 
     function maybeTranslateCurrentSongOnOpen() {
