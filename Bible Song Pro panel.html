@@ -535,15 +535,17 @@
         </div>
         <div id="media-workspace">
           <div id="media-context-menu" class="media-context-menu" role="menu" aria-hidden="true"></div>
-          <div class="media-chip-row">
-            <div class="media-chip-bar" id="media-deck-chips"></div>
-            <div class="media-chip-tools">
+          <div class="media-head-row">
+            <button type="button" class="media-back-btn" id="media-back-btn" title="Back to the library" aria-label="Back to the library" onclick="bspMedia.backToLibrary()" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+            </button>
+            <span class="media-head-title" id="media-head-title">Media</span>
+            <div class="media-head-tools">
               <input type="text" id="media-search-in" class="media-input" placeholder="Search media..." oninput="bspMedia.render()" autocomplete="off">
               <span class="media-page-count" id="media-page-count"></span>
             </div>
           </div>
           <div class="media-board-row">
-            <div class="media-rail" id="media-dock-strip"></div>
             <div class="media-board" id="media-nav-strip"></div>
             <div class="media-stage-col">
               <div class="media-preview-stage">

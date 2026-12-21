@@ -606,73 +606,64 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   background: var(--border);
 }
 
-/* ── Media page: stage first, browsing second ───────────────────────────
-   A row of deck chips on top, the decks stacked in a narrow rail, every page
-   of the selected deck on the board, and the preview docked beside it. */
-.media-chip-row {
+/* ── Media page: two levels of grid ─────────────────────────────────────
+   The library is the first level: one card per imported file. Opening a
+   multi-page file turns the same grid into its pages, and the back control
+   returns. The preview stays docked beside both levels. */
+.media-head-row {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 9px 12px;
   min-width: 0;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
 }
 
-/* Decks scroll sideways on a narrow window instead of being cut off at the
-   edge with no way to reach the rest. */
-.media-chip-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.media-chip-bar::-webkit-scrollbar { display: none; }
-
-.media-chip {
+.media-back-btn {
   flex: 0 0 auto;
-  max-width: min(26ch, 30vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--duration-fast, .15s) var(--ease-out, ease), color var(--duration-fast, .15s) var(--ease-out, ease);
 }
 
-.media-chip.active {
-  border-color: var(--bsp-accent);
-  color: var(--bsp-accent);
-  box-shadow: inset 0 0 0 1px var(--bsp-accent);
+.media-back-btn:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, .22));
+  color: var(--text);
 }
 
-.media-chip:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
+.media-back-btn[hidden] { display: none; }
 
-.media-chip-add { color: var(--text); }
+.media-head-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
 
-.media-chip-tools {
+.media-head-tools {
   display: flex;
   align-items: center;
   gap: 10px;
   flex: 0 0 auto;
   min-width: 0;
+  margin-left: auto;
 }
 
-.media-chip-tools .media-input {
+.media-head-tools .media-input {
   flex: 0 0 180px;
   width: 180px;
   min-width: 90px;
@@ -688,28 +679,13 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) minmax(420px, 50%);
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 50%);
   grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   padding: 10px 12px;
   min-width: 0;
   background: var(--workspace-surface);
 }
-
-/* The rail never takes width from the board: it is a column of cards, and
-   under about 1000px it steps out of the way entirely. */
-.media-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-}
-
-.media-rail .media-dock-card { width: 100%; }
 
 .media-board {
   display: grid;
@@ -733,6 +709,120 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   align-items: center;
   justify-content: center;
 }
+
+/* Level 1: the library. One card per imported file, wide enough to read the
+   name and the kind at a glance. */
+.media-board.media-library {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.media-lib-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel-alt, rgba(255, 255, 255, .04));
+  overflow: hidden;
+}
+
+.media-lib-card:hover { border-color: var(--border-strong, rgba(255, 255, 255, .22)); }
+
+.media-lib-card.live { border-color: var(--bsp-accent); }
+
+.media-lib-card.live::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bsp-accent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .55);
+}
+
+.media-lib-open {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-lib-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  overflow: hidden;
+}
+
+.media-lib-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.media-lib-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px 8px;
+}
+
+.media-lib-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-lib-meta {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-lib-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--duration-fast, .15s) var(--ease-out, ease);
+}
+
+.media-lib-card:hover .media-lib-more,
+.media-lib-more:focus-visible { opacity: 1; }
 
 .media-stage-col {
   display: flex;
@@ -760,7 +850,6 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
   .media-board-row {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 45%);
   }
-  .media-rail { display: none; }
 }
 
 /* Narrow: the preview takes the top row at full width and the board sits
@@ -773,7 +862,6 @@ html:not([data-theme-mode="light"]) .media-nav-row .media-nav-btn {
     flex-direction: column;
     gap: 10px;
   }
-  .media-rail { display: none; }
   .media-stage-col { order: -1; flex: 0 0 auto; }
   .media-preview-stage { flex: 0 0 auto; }
   .media-stage-col #media-preview-frame { max-height: 42vh; }
@@ -963,24 +1051,6 @@ body.board-box-16x9 .media-board .media-nav-tile .media-nav-thumb {
 }
 
 .media-board .media-nav-thumb img {
-  position: static;
-  inset: auto;
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  background: transparent;
-}
-
-/* A rail card follows its deck's pages too: a portrait deck gets a portrait
-   card instead of its page sitting in a 16:9 letterbox. */
-.media-rail .media-dock-thumb {
-  position: static;
-  aspect-ratio: auto;
-  background: transparent;
-}
-
-.media-rail .media-dock-thumb img {
   position: static;
   inset: auto;
   display: block;
