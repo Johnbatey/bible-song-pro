@@ -624,9 +624,11 @@
       const allowed = linesAllowedForKind(getCurrentPanelContentKind());
       document.querySelectorAll('#line-picker .seg-btn').forEach((btn) => {
         const value = btn.id === 'line-all' ? LINES_ALL : Number(String(btn.id).replace('line-', ''));
-        const offered = allowed.includes(value);
-        btn.disabled = !offered;
-        btn.hidden = !offered;
+        // Every segment keeps its place. A workspace that does not offer a value
+        // greys it out instead of removing it, so switching between Songs and
+        // Bible neither moves the control nor changes its size - the first row
+        // reads 1 2 in both, and A sits last where the Bible workspace leaves it.
+        btn.disabled = !allowed.includes(value);
       });
       const settled = normalizeLinesPerPage(linesPerPage);
       if (settled !== linesPerPage) {
