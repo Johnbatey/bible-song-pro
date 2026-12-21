@@ -32,6 +32,9 @@
   let scrubTimer = null;
   let coverPos = { x: 50, y: 50 };
   let coverDrag = null;
+  // Which level of the media grid the operator is on: null is the library,
+  // a deck name is that deck's pages.
+  let libraryOpen = null;
 
   function showToast(msg) {
     if (typeof window.showToast === 'function') window.showToast(msg);
@@ -73,6 +76,7 @@
       outputVolume = Number.isFinite(data.outputVolume) ? clamp(data.outputVolume, 0, 1) : 0.8;
       isLooping = !!data.isLooping;
       videoLoopOff = false;
+      libraryOpen = typeof data.libraryOpen === 'string' ? data.libraryOpen : null;
       coverPos = data.coverPos && Number.isFinite(data.coverPos.x) && Number.isFinite(data.coverPos.y)
         ? { x: clamp(data.coverPos.x, 0, 100), y: clamp(data.coverPos.y, 0, 100) }
         : { x: 50, y: 50 };
@@ -88,7 +92,7 @@
   function autosave() {
     try {
       const persistable = slides.filter((slide) => !isDeckPage(slide));
-      const payload = JSON.stringify({ slides: persistable, currentIndex, outputVolume, isLooping, coverPos });
+      const payload = JSON.stringify({ slides: persistable, currentIndex, outputVolume, isLooping, coverPos, libraryOpen });
       // A slide deck can be larger than the whole storage quota; keep it in
       // memory then, rather than losing the session to a silent throw.
       if (payload.length > 4_000_000) return;
@@ -422,7 +426,7 @@
     // first. A page can be projected before its thumbnail exists - the full-size
     // page is drawn from the PDF, not from the thumbnail.
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
-      slides.push({ type: 'img', thumb: null, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true, pdfDeck: baseName, pdfPage: pageNo });
+      slides.push({ type: 'img', thumb: null, name: `${baseName} (P${pageNo})`, project: baseName, enabled: true, pdfDeck: baseName, pdfPage: pageNo, kind: 'pdf' });
     }
     // The board is drawn with every tile before a single thumbnail exists, so the
     // operator can start working while the pictures arrive.
@@ -724,7 +728,7 @@
     const engine = window.BSPPptxEngine;
     if (!engine || !window.JSZip) {
       const src = makeTextSlide(baseName, 'PPTX engine unavailable.');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (PPTX)`, project: baseName, enabled: true, kind: 'pptx' });
       return;
     }
     let deck = null;
@@ -770,7 +774,7 @@
     const doc = zip.file('word/document.xml');
     if (!doc) {
       const src = makeTextSlide(baseName, 'No readable document body found.');
-      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (DOCX)`, project: baseName, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: `${baseName} (DOCX)`, project: baseName, enabled: true, kind: 'docx' });
       return;
     }
     const xml = await doc.async('text');
@@ -795,7 +799,7 @@
       const text = i === 0 ? `${note}  ${body || ''}` : (body || '');
       const title = `${baseName} (P${i + 1}, text only)`;
       const src = makeTextSlide(title, text || 'Word document');
-      slides.push({ type: 'img', src, thumb: src, name: title, project: baseName, enabled: true });
+      slides.push({ type: 'img', src, thumb: src, name: title, project: baseName, enabled: true, kind: 'docx' });
     });
     if (hasPictures) showToast(`${baseName}: imported as text only, pictures dropped.`);
   }
@@ -811,15 +815,15 @@
       try {
         if (file.type.startsWith('image/')) {
           const src = await dataUrlFromFile(file);
-          slides.push({ type: 'img', src, thumb: src, name, project: baseName, enabled: true });
+          slides.push({ type: 'img', src, thumb: src, name, project: baseName, enabled: true, kind: 'image' });
         } else if (file.type.startsWith('video/')) {
           const src = await dataUrlFromFile(file);
           const thumb = await makeVideoPoster(src, name);
-          slides.push({ type: 'video', src, thumb, name, project: baseName, enabled: true });
+          slides.push({ type: 'video', src, thumb, name, project: baseName, enabled: true, kind: 'video' });
         } else if (file.type.startsWith('audio/')) {
           const src = await dataUrlFromFile(file);
           const thumb = makeAudioThumb(name);
-          slides.push({ type: 'audio', src, thumb, name, project: baseName, enabled: true });
+          slides.push({ type: 'audio', src, thumb, name, project: baseName, enabled: true, kind: 'audio' });
         } else if (lower.endsWith('.pdf')) {
           await importPdf(file, baseName);
         } else if (lower.endsWith('.pptx')) {
@@ -832,14 +836,14 @@
           const ext = (lower.match(/\.[^.]+$/) || [''])[0] || 'this file';
           showToast(`${name}: ${ext} is not a media type this panel can open.`);
           const src = makeTextSlide(name, `Unsupported file type${ext ? ` (${ext})` : ''}. Supported: images, video, audio, PDF, PowerPoint and Word (text only).`);
-          slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, project: baseName, enabled: true });
+          slides.push({ type: 'img', src, thumb: src, name: `${name} (unsupported)`, project: baseName, enabled: true, kind: 'file' });
         }
       } catch (err) {
         console.warn('Media import failed:', err);
         const reason = String((err && err.message) || err || 'unknown error').replace(/\s+/g, ' ').slice(0, 120);
         showToast(`${name} could not be imported: ${reason}`);
         const src = makeTextSlide(name, `This file could not be read: ${reason}.`);
-        slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, project: baseName, enabled: true });
+        slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, project: baseName, enabled: true, kind: 'file' });
       }
     }
     if (currentIndex < 0 && slides.length) currentIndex = findNextEnabled(-1, 1);
@@ -945,13 +949,6 @@
   }
 
   function refreshSelection() {
-    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : null;
-    const dock = $('media-dock-strip');
-    if (dock) {
-      dock.querySelectorAll('.media-dock-card').forEach((card) => {
-        card.classList.toggle('active', card.title === activeName);
-      });
-    }
     const strip = $('media-nav-strip');
     if (strip) {
       strip.querySelectorAll('.media-nav-tile').forEach((tile) => {
@@ -959,113 +956,135 @@
         tile.classList.toggle('active', index === currentIndex);
         tile.classList.toggle('live', index === lastOutputIndex);
       });
-    }
-    const chipBar = $('media-deck-chips');
-    if (chipBar) {
-      chipBar.querySelectorAll('.media-chip').forEach((chip) => {
-        chip.classList.toggle('active', chip.title === activeName);
+      const liveDeck = lastOutputIndex >= 0 ? projectOf(slides[lastOutputIndex]) : null;
+      strip.querySelectorAll('.media-lib-card').forEach((card) => {
+        card.classList.toggle('live', !!liveDeck && card.dataset.deck === liveDeck);
       });
     }
     updatePagePosition();
+  }
+
+  const DECK_KINDS = { pdf: 'PDF', pptx: 'PowerPoint', docx: 'Word', image: 'Image', video: 'Video', audio: 'Audio', file: 'File' };
+
+  // What the file was, for the library card's second line. Older sessions
+  // carry no kind, so the slide itself is asked.
+  function deckKind(group) {
+    const slide = group && group.items[0] ? group.items[0].slide : null;
+    if (!slide) return '';
+    if (slide.kind && DECK_KINDS[slide.kind]) return DECK_KINDS[slide.kind];
+    if (slide.pdfDeck) return 'PDF';
+    if (slide.type === 'video') return 'Video';
+    if (slide.type === 'audio') return 'Audio';
+    const tagged = String(slide.name || '').match(/\((PPTX|DOCX|PDF|unsupported|import error)\)/i);
+    if (tagged) return tagged[1].toUpperCase();
+    return 'Image';
+  }
+
+  function openDeck(name, index) {
+    libraryOpen = name || null;
+    render();
+    // Opening a deck puts its first page in the preview, so the stage and the
+    // page indicator follow the level the operator just entered.
+    if (Number.isFinite(index)) setPreview(index);
+    autosave();
+  }
+
+  function backToLibrary() {
+    if (!libraryOpen) return;
+    libraryOpen = null;
+    render();
+    autosave();
   }
 
   function render() {
     const query = String($('media-search-in')?.value || '').toLowerCase();
     const groups = projects();
     const matches = (slide) => !query || String(slide.name || '').toLowerCase().includes(query);
-    const activeName = currentIndex >= 0 ? projectOf(slides[currentIndex]) : (groups[0] ? groups[0].name : null);
-    const activeGroup = groups.find((group) => group.name === activeName) || null;
-    const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
+    const openGroup = libraryOpen ? (groups.find((group) => group.name === libraryOpen) || null) : null;
+    if (libraryOpen && !openGroup) libraryOpen = null;
 
-    // Decks as chips across the top: the fastest way to say which deck the
-    // stage is on, with + Add at the end of the row.
-    const chipBar = $('media-deck-chips');
-    if (chipBar) {
-      chipBar.innerHTML = '';
-      shown.forEach((group) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = `media-chip${group === activeGroup ? ' active' : ''}`;
-        chip.title = group.name;
-        chip.textContent = group.name;
-        const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
-        chip.onclick = () => setPreview(first);
-        chipBar.appendChild(chip);
-      });
-      const add = document.createElement('button');
-      add.type = 'button';
-      add.className = 'media-chip media-chip-add';
-      add.title = 'Add media';
-      add.textContent = '+ Add';
-      add.onclick = () => window.bspMedia.openFilePicker();
-      chipBar.appendChild(add);
-    }
-
+    const back = $('media-back-btn');
+    const title = $('media-head-title');
     const pageCount = $('media-page-count');
-    if (pageCount) {
-      const total = activeGroup ? activeGroup.items.length : 0;
-      pageCount.textContent = total ? `${total} ${total === 1 ? 'page' : 'pages'}` : '';
-    }
-
-    // The rail: one stacked card per deck with its first page, narrow enough
-    // that it never argues with the board.
-    const dock = $('media-dock-strip');
-    if (dock) {
-      dock.innerHTML = '';
-      shown.forEach((group) => {
-        const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
-        const first = (group.items.find((it) => it.slide.enabled !== false) || group.items[0]).index;
-        const card = document.createElement('div');
-        card.className = `media-dock-card${group === activeGroup ? ' active' : ''}`;
-        card.title = group.name;
-        card.innerHTML = `
-          <button type="button" class="media-dock-open">
-            <span class="media-dock-thumb">${cover.slide.thumb || cover.slide.src ? `<img src="${esc(cover.slide.thumb || cover.slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}</span>
-            <span class="media-dock-foot">
-              <span class="media-dock-labels">
-                <span class="media-dock-name">${esc(group.name)}</span>
-                <span class="media-dock-count">${group.items.length} ${group.items.length === 1 ? 'slide' : 'slides'}</span>
-              </span>
-            </span>
-          </button>
-          <button type="button" class="media-dock-more" title="Actions" aria-label="Actions">…</button>
-        `;
-        card.querySelector('.media-dock-open').onclick = () => setPreview(first);
-        card.querySelector('.media-dock-more').onclick = (event) => {
-          event.stopPropagation();
-          setPreview(first);
-          const box = event.currentTarget.getBoundingClientRect();
-          openContextMenu(first, Math.round(box.left), Math.round(box.bottom), { deck: group });
-        };
-        dock.appendChild(card);
-      });
-      if (!shown.length) {
-        dock.innerHTML = '<div class="media-strip-empty">No media yet — use + to add files.</div>';
-      }
-    }
-
-    // The board: every page of the selected deck, the current one ringed.
     const strip = $('media-nav-strip');
-    if (strip) {
-      strip.innerHTML = '';
-      const items = activeGroup ? activeGroup.items.filter((it) => matches(it.slide)) : [];
-      const board = $('media-board');
-      if (board) board.dataset.empty = items.length ? '' : '1';
-      items.forEach(({ slide, index }) => {
-        const tile = document.createElement('button');
-        tile.type = 'button';
-        tile.dataset.slideIndex = String(index);
-        const live = index === lastOutputIndex ? ' live' : '';
-        tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${live}${slide.enabled === false ? ' disabled' : ''}`;
-        tile.title = slide.name || `Media ${index + 1}`;
-        tile.innerHTML = `
-          <span class="media-nav-thumb">${slide.thumb || slide.src ? `<img src="${esc(slide.thumb || slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}<span class="media-nav-num">${index + 1}</span></span>
-        `;
-        tileActions(tile, index);
-        strip.appendChild(tile);
-      });
-      if (!items.length) {
-        strip.innerHTML = '<div class="media-strip-empty">Add media to begin.</div>';
+    const board = $('media-board');
+
+    if (openGroup) {
+      // Level 2: the pages of the file that was opened, in the same grid.
+      if (back) back.hidden = false;
+      if (title) title.textContent = openGroup.name;
+      const total = openGroup.items.length;
+      if (pageCount) pageCount.textContent = `${total} ${total === 1 ? 'page' : 'pages'}`;
+      if (strip) {
+        strip.classList.remove('media-library');
+        strip.innerHTML = '';
+        const items = openGroup.items.filter((it) => matches(it.slide));
+        if (board) board.dataset.empty = items.length ? '' : '1';
+        items.forEach(({ slide, index }) => {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.dataset.slideIndex = String(index);
+          const live = index === lastOutputIndex ? ' live' : '';
+          // The badge counts pages inside the open file, not slides in the
+          // whole library: page 1 of this deck is page 1, not slide 7.
+          const pageNo = openGroup.items.findIndex((it) => it.index === index) + 1;
+          tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${live}${slide.enabled === false ? ' disabled' : ''}`;
+          tile.title = slide.name || `Page ${pageNo}`;
+          tile.innerHTML = `
+            <span class="media-nav-thumb">${slide.thumb || slide.src ? `<img src="${esc(slide.thumb || slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}<span class="media-nav-num">${pageNo}</span></span>
+          `;
+          tileActions(tile, index);
+          strip.appendChild(tile);
+        });
+        if (!items.length) {
+          strip.innerHTML = '<div class="media-strip-empty">No pages match that search.</div>';
+        }
+      }
+    } else {
+      // Level 1: the library, one card per imported file. A single-page file
+      // has nothing to open, so its card is the take.
+      if (back) back.hidden = true;
+      if (title) title.textContent = 'Media';
+      const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
+      if (pageCount) pageCount.textContent = shown.length ? `${shown.length} ${shown.length === 1 ? 'file' : 'files'}` : '';
+      if (strip) {
+        strip.classList.add('media-library');
+        strip.innerHTML = '';
+        if (board) board.dataset.empty = shown.length ? '' : '1';
+        const liveDeck = lastOutputIndex >= 0 ? projectOf(slides[lastOutputIndex]) : null;
+        shown.forEach((group) => {
+          const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
+          const card = document.createElement('div');
+          card.className = `media-lib-card${liveDeck && group.name === liveDeck ? ' live' : ''}`;
+          card.dataset.deck = group.name;
+          card.innerHTML = `
+            <button type="button" class="media-lib-open" title="${esc(group.name)}">
+              <span class="media-lib-thumb">${cover.slide.thumb || cover.slide.src ? `<img src="${esc(cover.slide.thumb || cover.slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}</span>
+              <span class="media-lib-foot">
+                <span class="media-lib-name">${esc(group.name)}</span>
+                <span class="media-lib-meta">${group.items.length} ${group.items.length === 1 ? 'page' : 'pages'} · ${esc(deckKind(group))}</span>
+              </span>
+            </button>
+            <button type="button" class="media-lib-more" title="Actions" aria-label="Actions">…</button>
+          `;
+          card.querySelector('.media-lib-open').onclick = () => {
+            if (group.items.length > 1) {
+              openDeck(group.name, cover.index);
+              return;
+            }
+            takePage(cover.index);
+          };
+          card.querySelector('.media-lib-more').onclick = (event) => {
+            event.stopPropagation();
+            setPreview(cover.index);
+            const box = event.currentTarget.getBoundingClientRect();
+            openContextMenu(cover.index, Math.round(box.left), Math.round(box.bottom), { deck: group });
+          };
+          strip.appendChild(card);
+        });
+        if (!shown.length) {
+          strip.innerHTML = '<div class="media-strip-empty">Add media to begin.</div>';
+        }
       }
     }
 
@@ -1346,6 +1365,7 @@
           currentIndex -= before(currentIndex);
           selectedIndex = currentIndex;
         }
+        if (libraryOpen === name) libraryOpen = null;
         render();
         setPreview(currentIndex);
         autosave();
@@ -1401,6 +1421,7 @@
     slides = [];
     currentIndex = -1;
     selectedIndex = -1;
+    libraryOpen = null;
     render();
     setPreview(-1);
     autosave();
@@ -1634,7 +1655,9 @@
     });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
+        const popoverOpen = !!document.querySelector('.media-popover.open, #media-tools-popover.open');
         closeMediaPopovers();
+        if (!popoverOpen && isMediaTab() && libraryOpen) backToLibrary();
         return;
       }
       if (!isMediaTab()) return;
@@ -1675,6 +1698,8 @@
     undo,
     redo,
     clearAll,
+    openDeck,
+    backToLibrary,
     toggleEnabledSelected,
     togglePreviewMute,
     resetCoverPosition,
