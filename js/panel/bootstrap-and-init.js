@@ -5070,36 +5070,42 @@
       pendingBibleVersions = versions.slice();
       window.BSP_BIBLE_LOAD_STATE = 'loading';
       let failed = 0;
-      for (const version of versions) {
-        // Yield first: whatever the panel is doing with the translation it
-        // already has - typing, changing verse, projecting - goes ahead of the
-        // next read.
-        await new Promise(resolve => setTimeout(resolve, 0));
-        if (bibles[version]) continue;
-        let record = null;
-        try {
-          record = await idbGet(STORE_BIBLES, version);
-        } catch (error) {
-          console.error(`Bible versions: reading ${version} failed`, error);
+      try {
+        for (const version of versions) {
+          // Yield first: whatever the panel is doing with the translation it
+          // already has - typing, changing verse, projecting - goes ahead of the
+          // next read.
+          await new Promise(resolve => setTimeout(resolve, 0));
+          if (bibles[version]) continue;
+          let record = null;
+          try {
+            record = await idbGet(STORE_BIBLES, version);
+          } catch (error) {
+            console.error(`Bible versions: reading ${version} failed`, error);
+          }
+          if (!record || !Array.isArray(record.parsedData) || !record.parsedData.length) {
+            failed += 1;
+            continue;
+          }
+          bibles[version] = record.parsedData;
+          pendingBibleVersions = pendingBibleVersions.filter(v => v !== version);
+          if (typeof renderVersionBar === 'function') renderVersionBar();
+          if (typeof updateBibleLists === 'function') updateBibleLists();
         }
-        if (!record || !Array.isArray(record.parsedData) || !record.parsedData.length) {
-          failed += 1;
-          continue;
-        }
-        bibles[version] = record.parsedData;
-        pendingBibleVersions = pendingBibleVersions.filter(v => v !== version);
+      } finally {
+        // Whatever happened, the library is no longer arriving: a version that
+        // failed to read must not leave the panel saying it is still loading, or
+        // the relay would hold back the corpus for good.
+        pendingBibleVersions = [];
+        window.BSP_BIBLE_LOAD_STATE = failed ? 'partial' : 'complete';
+        noteBibleTiming({ allReadyAt: Math.round(performance.now()) });
         if (typeof renderVersionBar === 'function') renderVersionBar();
         if (typeof updateBibleLists === 'function') updateBibleLists();
+        if (typeof updateDualVersionSelects === 'function') updateDualVersionSelects();
+        if (typeof renderBibleAutocomplete === 'function') renderBibleAutocomplete();
+        if (typeof ensureSelectionFallback === 'function') ensureSelectionFallback();
+        if (typeof flushDeferredRelayBibles === 'function') flushDeferredRelayBibles();
       }
-      pendingBibleVersions = [];
-      window.BSP_BIBLE_LOAD_STATE = failed ? 'partial' : 'complete';
-      noteBibleTiming({ allReadyAt: Math.round(performance.now()) });
-      if (typeof renderVersionBar === 'function') renderVersionBar();
-      if (typeof updateBibleLists === 'function') updateBibleLists();
-      if (typeof updateDualVersionSelects === 'function') updateDualVersionSelects();
-      if (typeof renderBibleAutocomplete === 'function') renderBibleAutocomplete();
-      if (typeof ensureSelectionFallback === 'function') ensureSelectionFallback();
-      if (typeof flushDeferredRelayBibles === 'function') flushDeferredRelayBibles();
     }
 
     // ===== INIT =====
