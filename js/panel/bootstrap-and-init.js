@@ -3596,6 +3596,7 @@
       setupSceneLayerContextMenu();
       setupScrollPersistence();
       setupSidebarQuickActions();
+      setupFooterTablist();
       setupSidebarResizePersistence();
       setupFocusedMainPanelEvents();
       setupCollapsibleSettings();

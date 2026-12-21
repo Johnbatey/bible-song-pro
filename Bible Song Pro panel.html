@@ -1256,11 +1256,11 @@
         </svg>
       </button>
     </div>
-    <div class="page-nav-primary" aria-label="Primary navigation">
-      <button class="page-nav-btn active" data-side-tab="bible" onclick="switchBottomNavSidebarTab('bible')" data-i18n="ui_tab_bible">Bible</button>
-      <button class="page-nav-btn" data-side-tab="songs" onclick="switchBottomNavSidebarTab('songs')" data-i18n="ui_tab_songs">Songs</button>
-      <button class="page-nav-btn" data-side-tab="media" onclick="switchBottomNavSidebarTab('media')">Media</button>
-      <button class="page-nav-btn" data-side-tab="schedule" onclick="switchBottomNavSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</button>
+    <div class="page-nav-primary" role="tablist" aria-label="Primary navigation">
+      <button class="page-nav-btn active" role="tab" aria-selected="true" tabindex="0" data-side-tab="bible" onclick="switchBottomNavSidebarTab('bible')" data-i18n="ui_tab_bible">Bible</button>
+      <button class="page-nav-btn" role="tab" aria-selected="false" tabindex="-1" data-side-tab="songs" onclick="switchBottomNavSidebarTab('songs')" data-i18n="ui_tab_songs">Songs</button>
+      <button class="page-nav-btn" role="tab" aria-selected="false" tabindex="-1" data-side-tab="media" onclick="switchBottomNavSidebarTab('media')">Media</button>
+      <button class="page-nav-btn" role="tab" aria-selected="false" tabindex="-1" data-side-tab="schedule" onclick="switchBottomNavSidebarTab('schedule')" data-i18n="ui_tab_setlist">Setlist</button>
     </div>
     <div class="page-nav-tool-right">
       <!-- The model and engine picker used to be a bare chevron lost among the

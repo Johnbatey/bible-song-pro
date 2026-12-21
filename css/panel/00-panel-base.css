@@ -9869,20 +9869,19 @@
       gap: 4px;
     }
 
+    /* The footer nav is four labels on the bar, not a segmented pill: the
+       active one is marked by a rule under it, so the pill's fill, border and
+       padding are gone and the labels sit on the bar itself. */
     .page-nav-primary {
       display: inline-flex;
       align-items: stretch;
       justify-content: center;
-      gap: 2px;
+      gap: 0;
       position: absolute;
       left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      padding: 3px;
-      border-radius: 10px;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.08);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+      top: 0;
+      bottom: 0;
+      transform: translateX(-50%);
       min-width: 0;
       z-index: 1;
     }
@@ -9962,26 +9961,49 @@
       font-weight: 700;
     }
     #page-nav-bar .page-nav-primary .page-nav-btn {
-      height: 28px;
+      height: 100%;
       padding: 0 18px;
-      border-radius: 8px;
-      color: #97a5bd;
+      border-radius: 0 !important;
+      border: 0 !important;
+      background: transparent !important;
+      color: #8b98ae;
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.08em;
     }
     #page-nav-bar .page-nav-primary .page-nav-btn:hover {
-      background: rgba(255,255,255,0.06);
+      background: transparent !important;
       color: #eef4ff;
     }
     #page-nav-bar .page-nav-primary .page-nav-btn.active {
       color: #eef4ff;
-      background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.08));
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 6px 16px rgba(0,0,0,0.18);
+      background: transparent !important;
+      box-shadow: none;
     }
     #page-nav-bar .page-nav-primary .page-nav-btn.active::after {
-      width: calc(100% - 16px);
-      bottom: 2px;
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: calc(100% - 26px);
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--accent-light, #4a86ff);
+    }
+    /* The tabs are the full height of the bar, so the ring goes inside them
+       rather than hanging off the window edge. */
+    #page-nav-bar .page-nav-primary .page-nav-btn:focus-visible {
+      border-radius: 4px !important;
+      box-shadow: inset 0 0 0 2px var(--bsp-focus-ring) !important;
+    }
+    [data-theme-mode="light"] #page-nav-bar .page-nav-primary .page-nav-btn:hover {
+      background: transparent !important;
+    }
+    /* The dark theme's accent is its own ink, so an accent rule would vanish
+       into the bar; there the marker takes the theme's accent ink. */
+    [data-theme="dark"] #page-nav-bar .page-nav-primary .page-nav-btn.active::after {
+      background: var(--accent-ink, #ffffff);
     }
     #footer-sidebar-btn {
       position: absolute;
