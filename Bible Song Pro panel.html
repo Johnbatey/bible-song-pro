@@ -496,32 +496,26 @@
           <div id="focused-editor-banner">
             <div id="focused-editor-banner-main">
               <div id="focused-editor-banner-title">Workspace</div>
+              <div id="song-editor-view-switch" role="tablist" aria-label="Editor language" hidden>
+                <button type="button" role="tab" aria-selected="true" tabindex="0" data-song-view="primary" onclick="setSongEditorView('primary')">Primary</button>
+                <button type="button" role="tab" aria-selected="false" tabindex="-1" data-song-view="translated" onclick="setSongEditorView('translated')">Translated</button>
+              </div>
               <div id="focused-editor-section-nav"></div>
             </div>
             <div id="focused-editor-banner-subtitle"></div>
           </div>
-          <textarea id="lyric-editor" placeholder="Type/Paste Lyrics here..." data-i18n-placeholder="ui_placeholder_lyrics" oninput="saveCurrentItem()"></textarea>
-          <div id="song-translation-panel" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.02);padding:10px;flex-direction:column;gap:10px">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <strong style="font-size:12px;color:var(--text)">Translation</strong>
-              <span id="song-translation-status" style="font-size:11px;color:var(--text-secondary)">Idle</span>
-              <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn" type="button" style="min-height:32px;padding:0 12px;font-size:12px" onclick="handleTranslateCurrentSong()">Update Translation</button>
-                <button class="btn" type="button" style="min-height:32px;padding:0 12px;font-size:12px" onclick="removeCurrentSongTranslation()">Remove Translation</button>
-              </div>
-            </div>
-            <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-              <label class="mini-toggle" style="justify-content:flex-start;gap:8px;min-width:0;flex:0 0 auto">
-                <span>Show bilingual globally</span>
-                <input type="checkbox" id="song-bilingual-item-enabled" onchange="handleSongBilingualToggleChange()">
-              </label>
-              <label class="mini-toggle" style="justify-content:flex-start;gap:8px;min-width:0;flex:0 0 auto">
+          <div id="song-translation-actions" hidden>
+            <span id="song-translation-status">Idle</span>
+            <div class="song-translation-actions-tools">
+              <button class="btn" type="button" onclick="handleTranslateCurrentSong()">Update Translation</button>
+              <button class="btn" type="button" onclick="removeCurrentSongTranslation()">Remove Translation</button>
+              <label class="mini-toggle">
                 <span>Lock translation</span>
                 <input type="checkbox" id="song-translation-lock" onchange="handleSongTranslationLockChange()">
               </label>
             </div>
-            <textarea id="song-translation-editor" class="settings-textarea" placeholder="Translated lyrics will appear here..." style="min-height:140px;width:100%;box-sizing:border-box;padding:10px 12px;font-family:inherit;resize:vertical" oninput="handleSongSecondaryLyricsInput()"></textarea>
           </div>
+          <textarea id="lyric-editor" placeholder="Type/Paste Lyrics here..." data-i18n-placeholder="ui_placeholder_lyrics" oninput="saveCurrentItem()"></textarea>
           <div id="lyric-buttons"></div>
           <div id="workspace-bible-picker" class="workspace-bible-picker" role="dialog" aria-hidden="true" aria-label="Bible picker"></div>
           <div id="bible-nav" class="bgp-hidden-selects" aria-hidden="true">

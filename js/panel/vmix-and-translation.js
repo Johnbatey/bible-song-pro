@@ -601,21 +601,20 @@
       };
     }
 
-    function refreshSongTranslationPanel(song = currentItem) {
-      const panel = document.getElementById('song-translation-panel');
+    // The translation block left the text page; what is left of it is the action
+    // bar that rides above the editor while the Translated view is showing.
+    function refreshSongTranslationActions(song = currentItem) {
+      const bar = document.getElementById('song-translation-actions');
       const statusEl = document.getElementById('song-translation-status');
-      const textarea = document.getElementById('song-translation-editor');
-      const bilingualToggle = document.getElementById('song-bilingual-item-enabled');
       const lockToggle = document.getElementById('song-translation-lock');
-      if (!panel || !statusEl || !textarea || !bilingualToggle || !lockToggle) return;
+      if (!bar || !statusEl) return;
       const isSong = !!(song && !getIsBibleItem(song));
-      panel.style.display = (isSong && editorMode === 'text') ? 'flex' : 'none';
+      const show = isSong && editorMode === 'text' && isSongEditorTranslatedView();
+      bar.hidden = !show;
       if (!isSong) return;
       normalizeSongTranslationState(song);
       statusEl.textContent = getSongTranslationStatusLabel(song);
-      textarea.value = song.translatedLyrics || '';
-      bilingualToggle.checked = !!getSongBilingualSettings().bilingualEnabled;
-      lockToggle.checked = !!song.translationLocked;
+      if (lockToggle) lockToggle.checked = !!song.translationLocked;
     }
 
     function setGlobalSongBilingualEnabled(enabled) {
@@ -625,11 +624,11 @@
       appState.settings.songBilingualEnabled = nextEnabled;
       const settingsToggle = document.getElementById('song-bilingual-enabled');
       if (settingsToggle) settingsToggle.checked = nextEnabled;
-      const editorToggle = document.getElementById('song-bilingual-item-enabled');
-      if (editorToggle) editorToggle.checked = nextEnabled;
       saveState();
       saveToStorageDebounced();
-      refreshSongTranslationPanel(currentItem);
+      refreshSongTranslationActions(currentItem);
+      // The button panel follows the same choice, so it has to be redrawn.
+      if (typeof updateButtonView === 'function') updateButtonView();
       if (isLive && livePointer && livePointer.kind === 'songs') scheduleLiveUpdate();
       scheduleSidebarQuickActionsRender();
     }
@@ -641,16 +640,25 @@
       appState.settings.songDisplayMode = nextMode;
       const settingsSelect = document.getElementById('song-display-mode');
       if (settingsSelect) settingsSelect.value = nextMode;
+      // Choosing a mode that shows the translation is a request to show it: the
+      // master switch follows, rather than silently overriding the choice.
+      if (nextMode !== 'primary' && !getSongBilingualSettings().bilingualEnabled) {
+        setGlobalSongBilingualEnabled(true);
+        return;
+      }
       saveState();
       saveToStorageDebounced();
+      if (typeof updateButtonView === 'function') updateButtonView();
       if (isLive && livePointer && livePointer.kind === 'songs') scheduleLiveUpdate();
       scheduleSidebarQuickActionsRender();
     }
 
-    function handleSongSecondaryLyricsInput() {
+    // The Translated view writes the editor into translatedLyrics, never into
+    // the primary text, and keeps the same bookkeeping the old textarea did.
+    function saveSongTranslatedLyrics(text) {
       if (!currentItem || getIsBibleItem(currentItem)) return;
       normalizeSongTranslationState(currentItem);
-      currentItem.translatedLyrics = document.getElementById('song-translation-editor')?.value || '';
+      currentItem.translatedLyrics = String(text == null ? '' : text);
       currentItem.translationLanguage = getSongBilingualSettings().targetLanguage;
       currentItem.translationHash = computeTranslationHash(currentItem.content || currentItem.text || '', currentItem.translationLanguage);
       currentItem.translationStatus = currentItem.translatedLyrics.trim() ? 'ready' : 'idle';
@@ -658,12 +666,9 @@
       scheduleSongPersist(currentItem);
       saveState();
       saveToStorageDebounced();
-      refreshSongTranslationPanel(currentItem);
+      updateButtonView();
+      refreshSongTranslationActions(currentItem);
       if (isLive && livePointer && livePointer.kind === 'songs') pushLiveUpdate();
-    }
-
-    function handleSongBilingualToggleChange() {
-      setGlobalSongBilingualEnabled(!!document.getElementById('song-bilingual-item-enabled')?.checked);
     }
 
     function handleSongBilingualSettingsToggle() {
@@ -676,7 +681,7 @@
       scheduleSongPersist(currentItem);
       saveState();
       saveToStorageDebounced();
-      refreshSongTranslationPanel(currentItem);
+      refreshSongTranslationActions(currentItem);
     }
 
     function getSongById(songId) {
@@ -829,21 +834,21 @@
       if (settings.translationMode === 'manual' && !userInitiated) return false;
       if (!songNeedsTranslation(song, lang) && !opts.force) {
         song.translationStatus = song.translatedLyrics.trim() ? 'ready' : 'idle';
-        refreshSongTranslationPanel(song);
+        refreshSongTranslationActions(song);
         return true;
       }
       const provider = resolveSongTranslationProviderConfig({ ...opts, targetLanguage: lang });
       if (!provider.available) {
         if (userInitiated || settings.translationMode !== 'manual') {
           song.translationStatus = 'failed';
-          refreshSongTranslationPanel(song);
+          refreshSongTranslationActions(song);
           if (userInitiated) showToast(provider.reason);
         }
         return false;
       }
       song.translationLanguage = lang;
       song.translationStatus = 'translating';
-      refreshSongTranslationPanel(song);
+      refreshSongTranslationActions(song);
       try {
         const translatedLyrics = await translateTextBlocks(song.content || song.text || '', lang, {
           ...opts,
@@ -860,12 +865,12 @@
         scheduleSongPersist(song);
         saveState();
         saveToStorageDebounced();
-        refreshSongTranslationPanel(song);
+        refreshSongTranslationActions(song);
         if (isLive && livePointer && livePointer.kind === 'songs') pushLiveUpdate();
         return !!translatedLyrics.trim();
       } catch (error) {
         song.translationStatus = 'failed';
-        refreshSongTranslationPanel(song);
+        refreshSongTranslationActions(song);
         if (userInitiated) {
           showToast(error && error.message ? error.message : 'Translation failed');
         }
@@ -906,7 +911,7 @@
       if (settings.translationMode === 'manual') {
         setSongTranslationProviderStatus('Manual mode selected', 'warning');
         showToast('Manual mode selected. Enter translated lyrics below.');
-        refreshSongTranslationPanel(currentItem);
+        refreshSongTranslationActions(currentItem);
         return;
       }
       queueSongTranslation(currentItem.id, { userInitiated: true, force: true });
@@ -916,7 +921,7 @@
       if (!currentItem || getIsBibleItem(currentItem)) return;
       currentItem.translationStatus = currentItem.translatedLyrics.trim() ? 'stale' : 'idle';
       currentItem.translationHash = '';
-      refreshSongTranslationPanel(currentItem);
+      refreshSongTranslationActions(currentItem);
       queueSongTranslation(currentItem.id, { userInitiated: true, force: true });
     }
 
@@ -930,7 +935,7 @@
       scheduleSongPersist(currentItem);
       saveState();
       saveToStorageDebounced();
-      refreshSongTranslationPanel(currentItem);
+      refreshSongTranslationActions(currentItem);
       if (isLive && livePointer && livePointer.kind === 'songs') pushLiveUpdate();
       showToast('Translation removed');
     }
@@ -943,7 +948,7 @@
       if (!currentItem.translationLocked && songNeedsTranslation(currentItem, settings.targetLanguage)) {
         currentItem.translationLanguage = settings.targetLanguage;
         currentItem.translationStatus = currentItem.translatedLyrics.trim() ? 'stale' : 'idle';
-        refreshSongTranslationPanel(currentItem);
+        refreshSongTranslationActions(currentItem);
         queueSongTranslation(currentItem.id);
       }
     }

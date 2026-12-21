@@ -210,6 +210,13 @@
     function saveCurrentItem() {
       if (sidebarTab === 'bible' || !currentItem) return;
       const nextText = document.getElementById('lyric-editor').value;
+      // The editor holds whichever field the view owns, so every caller of this
+      // — the oninput, the clipboard shortcuts, the view switch — saves the
+      // right one without knowing which view is showing.
+      if (isSongEditorTranslatedView()) {
+        saveSongTranslatedLyrics(nextText);
+        return;
+      }
       const prevText = currentItem.content || currentItem.text || '';
       currentItem.content = nextText;
       currentItem.text = nextText;
@@ -228,7 +235,7 @@
       saveState();
       saveToStorageDebounced();
       updateButtonView();
-      refreshSongTranslationPanel(currentItem);
+      refreshSongTranslationActions(currentItem);
       if (isLive && livePointer && livePointer.kind === 'songs' && livePointer.index === currentIndex) scheduleLiveUpdate();
     }
     
@@ -1405,14 +1412,13 @@
       if (isBibleContentActive() && m === 'text') return;
       document.getElementById('lyric-editor').style.display = m === 'text' ? 'block' : 'none';
       document.getElementById('lyric-buttons').style.display = m === 'btn' ? 'block' : 'none';
-      const translationPanel = document.getElementById('song-translation-panel');
-      if (translationPanel) {
-        const showTranslationPanel = m === 'text' && !!(currentItem && !getIsBibleItem(currentItem));
-        translationPanel.style.display = showTranslationPanel ? 'flex' : 'none';
-      }
+      // Set the mode before anything reads it: the switch and the translation
+      // bar both ask which page is showing.
+      editorMode = m;
+      updateSongEditorViewSwitch();
+      refreshSongTranslationActions(currentItem);
       document.getElementById('mode-text').classList.toggle('active', m === 'text');
       document.getElementById('mode-btn').classList.toggle('active', m === 'btn');
-      editorMode = m;
       syncModeSwitch();
       refreshWorkspaceLayoutUi();
       saveToStorageDebounced();
@@ -2359,11 +2365,88 @@
       if (presetBtn) presetBtn.style.display = (!focused || !isScheduleTab) ? '' : 'none';
     }
 
+    // Which language the text page is editing. The editor binds to the field the
+    // view owns: content for Primary, translatedLyrics for Translated.
+    let songEditorView = 'primary';
+
+    function isSongEditorTranslatedView() {
+      return songEditorView === 'translated' && sidebarTab === 'songs' && !!currentItem && !getIsBibleItem(currentItem);
+    }
+
+    function syncSongEditorValue() {
+      const editor = document.getElementById('lyric-editor');
+      if (!editor) return;
+      if (!currentItem) {
+        editor.value = '';
+        return;
+      }
+      if (getIsBibleItem(currentItem)) {
+        editor.value = currentItem.content || '';
+        return;
+      }
+      normalizeSongTranslationState(currentItem);
+      editor.value = isSongEditorTranslatedView()
+        ? (currentItem.translatedLyrics || '')
+        : (currentItem.content || '');
+    }
+
+    function updateSongEditorViewSwitch() {
+      const sw = document.getElementById('song-editor-view-switch');
+      if (!sw) return;
+      // The switch picks which language the text page edits, so it is only there
+      // while the text page is: on the button page it would be a dead control.
+      const isSong = sidebarTab === 'songs' && !!currentItem && !getIsBibleItem(currentItem) && editorMode === 'text';
+      sw.hidden = !isSong;
+      sw.querySelectorAll('[data-song-view]').forEach((btn) => {
+        const on = btn.dataset.songView === songEditorView;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.tabIndex = on ? 0 : -1;
+      });
+    }
+
+    function setSongEditorView(view) {
+      const next = view === 'translated' ? 'translated' : 'primary';
+      if (next === songEditorView) return;
+      // Save before the swap: the editor is about to hold the other field, and
+      // whatever was typed belongs to the one it is leaving.
+      if (currentItem && !getIsBibleItem(currentItem)) saveCurrentItem();
+      songEditorView = next;
+      syncSongEditorValue();
+      updateSongEditorViewSwitch();
+      refreshSongTranslationActions(currentItem);
+      updateFocusedEditorBanner();
+    }
+
+    function setupSongEditorViewSwitch() {
+      const sw = document.getElementById('song-editor-view-switch');
+      if (!sw || sw.dataset.bound === '1') return;
+      sw.dataset.bound = '1';
+      sw.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const items = [...sw.querySelectorAll('[data-song-view]')];
+        const i = items.indexOf(document.activeElement);
+        if (i < 0) return;
+        let next = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % items.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + items.length) % items.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = items.length - 1;
+        if (next < 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const btn = items[next];
+        btn.focus();
+        btn.click();
+      });
+    }
+
     function updateFocusedEditorBanner() {
       const titleEl = document.getElementById('focused-editor-banner-title');
       const subtitleEl = document.getElementById('focused-editor-banner-subtitle');
       const sectionNavEl = document.getElementById('focused-editor-section-nav');
       if (!titleEl || !subtitleEl || !sectionNavEl) return;
+      updateSongEditorViewSwitch();
       subtitleEl.classList.toggle('is-pickable', isFocusedWorkspaceMode() && sidebarTab === 'bible');
       const renderSectionNav = (items = []) => {
         const list = Array.isArray(items) ? items : [];
