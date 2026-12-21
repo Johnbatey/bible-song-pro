@@ -2458,7 +2458,8 @@
         sectionNavEl.innerHTML = list.map((item) => {
           const safeLabel = esc(String(item.label || 'Section'));
           const safeTag = esc(String(item.tag || ''));
-          return `<button type="button" class="focused-section-chip" data-section-tag="${safeTag}" onclick="jumpToFocusedSongSection(this.dataset.sectionTag)">${safeLabel}</button>`;
+          const index = Number.isFinite(Number(item.index)) ? Number(item.index) : 0;
+          return `<button type="button" class="focused-section-chip" data-section-tag="${safeTag}" data-section-index="${index}" onclick="jumpToFocusedSongSection(this.dataset.sectionTag, this.dataset.sectionIndex)">${safeLabel}</button>`;
         }).join('');
         sectionNavEl.classList.add('has-items');
       };
@@ -2474,29 +2475,21 @@
           ? (currentItem.title || 'Untitled song')
           : 'Select a song from the sidebar';
         if (currentItem && !getIsBibleItem(currentItem)) {
-          const pages = getPagesFromItem(currentItem, false);
+          // The chips follow the text the editor is showing, so a translated
+          // song gets its own sections rather than the primary song's.
+          const pages = getPagesFromItem(getSongSectionNavSource(), false);
           const seen = new Set();
           const sectionItems = [];
-          const getSectionLabel = (tag) => {
-            const trimmed = String(tag || '').trim();
-            if (!trimmed) return '';
-            const match = trimmed.match(/^(verse|chorus|bridge|refrain|pre[-\s]?chorus|intro|outro|tag|hook)\b/i);
-            if (!match) return trimmed;
-            const base = match[1].replace(/^pre[-\s]?chorus$/i, 'Pre-Chorus');
-            return base
-              .split(/[\s-]+/)
-              .map(part => part ? (part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()) : '')
-              .join(base.includes('-') ? '-' : ' ');
-          };
-          pages.forEach((page) => {
+          pages.forEach((page, index) => {
             const tag = String(page?.tag || '').trim();
-            const label = getSectionLabel(tag);
-            const key = label.toLowerCase();
-            if (!label || seen.has(key)) return;
-            seen.add(key);
-            sectionItems.push({ label, tag });
+            // One chip per section, numbered ones included: Verse 1, Verse 2 and
+            // Verse 3 used to collapse into a single "Verse" that only ever
+            // reached the first.
+            if (!tag || tag.toLowerCase() === 'lyrics' || seen.has(tag)) return;
+            seen.add(tag);
+            sectionItems.push({ label: tag, tag, index });
           });
-          renderSectionNav(sectionItems.filter(item => item.label && item.label.toLowerCase() !== 'lyrics'));
+          renderSectionNav(sectionItems);
         } else {
           renderSectionNav([]);
         }
@@ -2521,10 +2514,38 @@
       renderSectionNav([]);
     }
 
-    function jumpToFocusedSongSection(tag) {
+    function getSongSectionNavSource() {
+      if (!currentItem || getIsBibleItem(currentItem)) return currentItem;
+      if (!isSongEditorTranslatedView()) return currentItem;
+      const translated = String(currentItem.translatedLyrics || '');
+      return { ...currentItem, content: translated, text: translated };
+    }
+
+    function setActiveSectionChip(tag) {
+      const nav = document.getElementById('focused-editor-section-nav');
+      if (!nav) return;
+      const target = String(tag || '').trim();
+      nav.querySelectorAll('.focused-section-chip').forEach((chip) => {
+        const on = !!target && chip.dataset.sectionTag === target;
+        chip.classList.toggle('active', on);
+        if (on) chip.setAttribute('aria-current', 'true');
+        else chip.removeAttribute('aria-current');
+      });
+    }
+
+    // The chips are a section jump. On the button page they scroll the list; on
+    // the text page — where the list is hidden and the old jump did nothing —
+    // they move the caret to that section's first line, which scrolls the
+    // editor to it.
+    function jumpToFocusedSongSection(tag, pageIndex) {
       if (sidebarTab !== 'songs' || !currentItem || getIsBibleItem(currentItem)) return;
       const targetTag = String(tag || '').trim();
       if (!targetTag) return;
+      setActiveSectionChip(targetTag);
+      if (editorMode === 'text') {
+        scrollEditorToSongSection(pageIndex);
+        return;
+      }
       const container = document.getElementById('lyric-buttons');
       if (!container) return;
       const blocks = Array.from(container.querySelectorAll('.section-block'));
@@ -2534,6 +2555,49 @@
       });
       if (!block) return;
       block.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
+    function scrollEditorToSongSection(pageIndex) {
+      const editor = document.getElementById('lyric-editor');
+      if (!editor) return;
+      const pages = getPagesFromItem(getSongSectionNavSource(), false);
+      const page = pages[Number(pageIndex)] || null;
+      const firstLine = page ? String(page.raw || '').split('\n')[0].trim() : '';
+      if (!firstLine) return;
+      const offset = String(editor.value || '').indexOf(firstLine);
+      if (offset < 0) return;
+      editor.focus();
+      editor.setSelectionRange(offset, offset);
+      // Focusing the caret already scrolls it into view; the extra line of
+      // headroom keeps the section label above it visible.
+      const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 20;
+      const line = String(editor.value).slice(0, offset).split('\n').length - 1;
+      editor.scrollTop = Math.max(0, line * lineHeight - lineHeight * 2);
+    }
+
+    // The active chip follows the list as it scrolls, so it always names the
+    // section at the top of the page.
+    function syncActiveSectionChipFromScroll() {
+      if (editorMode !== 'btn' || sidebarTab !== 'songs') return;
+      const container = document.getElementById('lyric-buttons');
+      if (!container) return;
+      const blocks = Array.from(container.querySelectorAll('.section-block'));
+      if (!blocks.length) return;
+      const top = container.getBoundingClientRect().top;
+      let current = blocks[0];
+      for (const block of blocks) {
+        if (block.getBoundingClientRect().top - top <= 2) current = block;
+        else break;
+      }
+      const label = current.querySelector('.section-label');
+      setActiveSectionChip(label ? label.textContent : '');
+    }
+
+    function setupSongSectionNav() {
+      const container = document.getElementById('lyric-buttons');
+      if (!container || container.dataset.sectionNavBound === '1') return;
+      container.dataset.sectionNavBound = '1';
+      container.addEventListener('scroll', syncActiveSectionChipFromScroll, { passive: true });
     }
 
     function setupFocusedMainPanelEvents() {

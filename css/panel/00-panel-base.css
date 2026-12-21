@@ -7093,6 +7093,19 @@
       color: var(--text);
     }
 
+    /* The chip you are at, so the row says where the page is rather than
+       leaving every chip looking equally inert. */
+    .focused-section-chip.active {
+      background: color-mix(in srgb, var(--bsp-accent) 18%, transparent);
+      border-color: color-mix(in srgb, var(--bsp-accent) 45%, transparent);
+      color: var(--text);
+    }
+
+    .focused-section-chip:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--bsp-focus-ring, rgba(74, 134, 255, 0.45));
+    }
+
     body.workspace-layout-focused[data-sidebar-tab="songs"] #focused-editor-banner,
     body.workspace-layout-focused[data-sidebar-tab="bible"] #focused-editor-banner {
       display: flex;
