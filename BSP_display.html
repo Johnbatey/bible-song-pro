@@ -319,9 +319,23 @@
       return document.getElementById('media-stage');
     }
 
+    // A layer that leaves the stage takes its media with it. A detached element
+    // still holding an 8 MB data URL keeps its buffer alive until the collector
+    // reaches it, and a service runs for hours.
+    function releaseMediaLayer(layer) {
+      if (!layer) return;
+      layer.querySelectorAll('video, audio').forEach((el) => {
+        try { el.pause(); } catch (_) {}
+        el.removeAttribute('src');
+        try { el.load(); } catch (_) {}
+      });
+      if (layer.parentNode) layer.remove();
+    }
+
     function clearMediaStage() {
       const stage = getMediaStage();
       if (!stage) return;
+      [...stage.querySelectorAll('.bsp-media-layer')].forEach(releaseMediaLayer);
       stage.innerHTML = '';
       stage.classList.remove('media-active');
       stage.style.backgroundColor = 'transparent';
@@ -439,7 +453,7 @@
           nextLayer.style.transition = 'none';
           nextLayer.style.opacity = '1';
           nextLayer.style.transform = 'translateX(0) scale(1)';
-          if (old && old.parentNode) old.remove();
+          releaseMediaLayer(old);
           return;
         }
         requestAnimationFrame(() => {
@@ -458,7 +472,7 @@
             } else {
               old.style.opacity = '0';
             }
-            setTimeout(() => { if (old.parentNode) old.remove(); }, duration + 80);
+            setTimeout(() => releaseMediaLayer(old), duration + 80);
           }
         });
       }
@@ -469,7 +483,7 @@
         video.src = src;
         video.autoplay = true;
         video.playsInline = true;
-        video.loop = !!data.isLooping;
+        video.loop = data.isLooping !== false;
         video.volume = volume;
         video.style.objectFit = data.fit === 'cover' ? 'cover' : 'contain';
         video.style.objectPosition = `${mediaCoverPos.x}% ${mediaCoverPos.y}%`;
@@ -506,6 +520,11 @@
         img.onerror = activate;
         nextLayer.appendChild(img);
       }
+      // A load whose media never reached the stage would otherwise sit there for
+      // the rest of the service; only the live layer survives a new load.
+      [...stage.querySelectorAll('.bsp-media-layer')].forEach((layer) => {
+        if (layer !== mediaActiveLayer) releaseMediaLayer(layer);
+      });
       stage.appendChild(nextLayer);
     }
 
@@ -2435,7 +2454,11 @@
       const prevSrc = videoEl.dataset.src || '';
       const srcChanged = nextSrc && nextSrc !== prevSrc;
       const wantsFadeOut = !!options.fadeOut;
-      const loopController = getSeamlessLoopController(videoEl);
+      // Nothing to loop means nothing to preload: the secondary element is only
+      // worth creating once there is a source that will actually play.
+      const loopController = (nextSrc && shouldPlay && loop)
+        ? getSeamlessLoopController(videoEl)
+        : (seamlessLoopControllers.get(videoEl) || null);
       if (loopController && (!loop || !nextSrc || !shouldPlay || srcChanged)) {
         stopSeamlessLoop(loopController, { clearSrc: !nextSrc && !wantsFadeOut, resetActiveToPrimary: true });
       }
