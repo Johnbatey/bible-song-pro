@@ -24,6 +24,9 @@
   let redoStack = [];
   let outputVolume = 0.8;
   let isLooping = false;
+  // Video repeats on the display until it is taken down; this is the operator
+  // turning that off. Audio keeps following the loop control itself.
+  let videoLoopOff = false;
   let previewMuted = false;
   let previewMediaEl = null;
   let scrubTimer = null;
@@ -51,6 +54,11 @@
   const currentEasing = () => $('media-easing')?.value || mediaSettings.easing;
   const currentBgColor = () => $('media-bg-color')?.value || mediaSettings.bgColor;
 
+  function slideLoops(slide) {
+    if (slide && slide.type === 'video') return !videoLoopOff;
+    return isLooping;
+  }
+
   function pushUndo() {
     undoStack.push(JSON.stringify({ slides, currentIndex, outputVolume, isLooping, coverPos }));
     if (undoStack.length > 40) undoStack.shift();
@@ -64,6 +72,7 @@
       currentIndex = Number.isFinite(data.currentIndex) ? data.currentIndex : (slides.length ? 0 : -1);
       outputVolume = Number.isFinite(data.outputVolume) ? clamp(data.outputVolume, 0, 1) : 0.8;
       isLooping = !!data.isLooping;
+      videoLoopOff = false;
       coverPos = data.coverPos && Number.isFinite(data.coverPos.x) && Number.isFinite(data.coverPos.y)
         ? { x: clamp(data.coverPos.x, 0, 100), y: clamp(data.coverPos.y, 0, 100) }
         : { x: 50, y: 50 };
@@ -1132,7 +1141,7 @@
       const video = document.createElement('video');
       video.src = slide.src;
       video.controls = false;
-      video.loop = isLooping;
+      video.loop = slideLoops(slide);
       video.muted = previewMuted;
       video.volume = outputVolume;
       video.style.objectPosition = `${coverPos.x}% ${coverPos.y}%`;
@@ -1210,7 +1219,7 @@
       transition: currentTransition(),
       easing: currentEasing(),
       bgColor: currentBgColor(),
-      isLooping,
+      isLooping: slideLoops(slide),
       volume: outputVolume,
       coverPos: { x: coverPos.x, y: coverPos.y },
       dir: computeDirForIndex(currentIndex)
@@ -1232,7 +1241,8 @@
 
   function postRemote(cmd, value) {
     if (typeof window.bspPostMediaRemote === 'function') {
-      window.bspPostMediaRemote({ cmd, val: value, volume: outputVolume, isLooping });
+      const live = slides[lastOutputIndex >= 0 ? lastOutputIndex : currentIndex];
+      window.bspPostMediaRemote({ cmd, val: value, volume: outputVolume, isLooping: slideLoops(live) });
     }
   }
 
@@ -1397,9 +1407,12 @@
   }
 
   function toggleLoop() {
-    isLooping = !isLooping;
-    if (previewMediaEl) previewMediaEl.loop = isLooping;
-    postRemote('loop', isLooping);
+    const slide = slides[currentIndex];
+    const next = !slideLoops(slide);
+    if (slide && slide.type === 'video') videoLoopOff = !next;
+    else isLooping = next;
+    if (previewMediaEl) previewMediaEl.loop = next;
+    postRemote('loop', next);
     updateTransportUi();
     autosave();
   }
@@ -1515,7 +1528,7 @@
     const isMedia = !!slide && (slide.type === 'video' || slide.type === 'audio');
     document.querySelectorAll('.media-mini-controls').forEach((el) => el.classList.toggle('open', isMedia));
     document.querySelectorAll('.media-scrub').forEach((el) => el.classList.toggle('open', isMedia));
-    document.querySelectorAll('[data-media-loop]').forEach((el) => el.classList.toggle('active', isLooping));
+    document.querySelectorAll('[data-media-loop]').forEach((el) => el.classList.toggle('active', slideLoops(slide)));
     const mute = $('media-preview-mute');
     if (mute) mute.classList.toggle('active', previewMuted);
   }
@@ -1561,10 +1574,10 @@
   function syncLiveOutput() {
     if (previewMediaEl) {
       previewMediaEl.volume = outputVolume;
-      previewMediaEl.loop = isLooping;
+      previewMediaEl.loop = slideLoops(slides[currentIndex]);
     }
     postRemote('volume', outputVolume);
-    postRemote('loop', isLooping);
+    postRemote('loop', slideLoops(slides[lastOutputIndex >= 0 ? lastOutputIndex : currentIndex]));
     // Re-send only when the slide on screen is the one that is live, so changing an
     // option never projects whatever happens to be selected in preview.
     if (lastOutputIndex >= 0 && lastOutputIndex === currentIndex) project();
