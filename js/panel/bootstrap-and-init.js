@@ -3597,6 +3597,7 @@
       setupScrollPersistence();
       setupSidebarQuickActions();
       setupFooterTablist();
+      setupSongEditorViewSwitch();
       setupSidebarResizePersistence();
       setupFocusedMainPanelEvents();
       setupCollapsibleSettings();

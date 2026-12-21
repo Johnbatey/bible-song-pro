@@ -1090,6 +1090,22 @@
       refreshProjectLiveButtonState();
     }
 
+    // The button panel mirrors the projection: the same predicate decides whether
+    // a translation is shown, and the same page index pairs the two texts, so the
+    // live mark and the take always agree with what is on screen.
+    function getSongButtonSecondary(song) {
+      if (!song || getIsBibleItem(song)) return null;
+      const settings = getSongBilingualSettings();
+      if (!settings.bilingualEnabled) return null;
+      normalizeSongTranslationState(song);
+      if (!String(song.translatedLyrics || '').trim()) return null;
+      if (String(song.translationStatus || '').toLowerCase() !== 'ready') return null;
+      const mode = settings.displayMode || 'stacked';
+      if (mode === 'primary') return null;
+      const translatedSong = { ...song, content: song.translatedLyrics, text: song.translatedLyrics };
+      return { mode, pages: getPagesFromItem(translatedSong, false) };
+    }
+
     function updateButtonView(opts = {}) {
       const container = document.getElementById('lyric-buttons');
       if (!container) return;
@@ -1108,6 +1124,7 @@
       const isBible = getIsBibleItem(currentItem);
       const bibleVersionIndex = (isBible && currentItem.version) ? Object.keys(bibles).indexOf(currentItem.version) : -1;
       const pages = getPagesFromItem(currentItem, isBible);
+      const secondary = isBible ? null : getSongButtonSecondary(currentItem);
       let lastTag = ""; let block = null;
 
       pages.forEach((p, idx) => {
@@ -1124,7 +1141,17 @@
 
         const btn = document.createElement('button');
         btn.className = `lyric-btn ${idx === lineCursor ? 'active' : ''}`;
-        btn.innerHTML = p.text;
+        const secondaryPage = secondary
+          ? (secondary.pages[Math.max(0, Math.min(idx, secondary.pages.length - 1))] || null)
+          : null;
+        if (secondary && secondaryPage && secondary.mode === 'translated-only') {
+          btn.innerHTML = secondaryPage.text;
+        } else if (secondary && secondaryPage) {
+          btn.classList.add('is-bilingual');
+          btn.innerHTML = buildStackedSongBilingualHtml(p.text, secondaryPage.text, getSongBilingualSettings().secondaryFontScale);
+        } else {
+          btn.innerHTML = p.text;
+        }
         btn.dataset.pageIndex = String(idx);
 
         const isCurrentlyLive = isLive && livePointer &&

@@ -6949,6 +6949,115 @@
       flex: 1;
     }
 
+    /* The text page edits one language at a time: Primary writes the song,
+       Translated writes its translation into the same editor. */
+    #song-editor-view-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex: 0 0 auto;
+    }
+
+    #song-editor-view-switch[hidden] { display: none; }
+
+    #song-editor-view-switch [data-song-view] {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      padding: 3px 10px;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    #song-editor-view-switch [data-song-view]:hover { color: var(--text); }
+
+    #song-editor-view-switch [data-song-view].active {
+      background: var(--bsp-accent, var(--accent));
+      color: var(--accent-ink, #ffffff);
+    }
+
+    #song-editor-view-switch [data-song-view]:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--bsp-focus-ring, rgba(74, 134, 255, 0.45));
+    }
+
+    [data-theme-mode="light"] #song-editor-view-switch {
+      background: rgba(0, 0, 0, 0.04);
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    /* What is left of the old Translation block: the actions that only make
+       sense while the Translated view is showing. */
+    #song-translation-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 7px 16px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg-panel) 92%, var(--bsp-accent) 8%);
+      flex-shrink: 0;
+    }
+
+    #song-translation-actions[hidden] { display: none; }
+
+    #song-translation-status {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .song-translation-actions-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .song-translation-actions-tools .btn {
+      min-height: 30px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+
+    /* A row carrying both languages grows to hold them; the translated line
+       sits under the primary one, exactly as the projection stacks them. */
+    #lyric-buttons .lyric-btn.is-bilingual {
+      height: auto;
+      min-height: 37px;
+      max-height: none;
+      align-items: flex-start;
+      padding-top: 8px;
+      padding-bottom: 8px;
+      white-space: normal;
+    }
+
+    #lyric-buttons .lyric-btn.is-bilingual .song-bilingual-stack {
+      width: 100%;
+      min-width: 0;
+    }
+
+    #lyric-buttons .lyric-btn.is-bilingual .song-bilingual-secondary {
+      color: var(--bsp-muted, var(--text-secondary));
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     #focused-editor-section-nav {
       display: none;
       align-items: center;
