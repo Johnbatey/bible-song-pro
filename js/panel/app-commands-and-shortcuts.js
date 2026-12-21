@@ -244,6 +244,9 @@
           return;
         }
         if (isTypingTarget) return;
+        // While focus is inside the footer tablist its own handler owns the
+        // keys: arrows and Enter there move between tabs, not slides.
+        if (target && typeof target.closest === 'function' && target.closest('#page-nav-bar .page-nav-primary')) return;
         if (!isMod && !e.altKey && !e.shiftKey && keyLower === 's') {
           e.preventDefault();
           toggleSidebar();

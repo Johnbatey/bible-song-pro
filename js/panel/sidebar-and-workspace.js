@@ -29,7 +29,35 @@
 
     function updateBottomNavSidebarButtons(tab) {
       document.querySelectorAll('#page-nav-bar .page-nav-btn[data-side-tab]').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.sideTab === tab);
+        const on = btn.dataset.sideTab === tab;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.tabIndex = on ? 0 : -1;
+      });
+    }
+
+    // The footer nav is a tablist: arrows walk it, Home and End jump to the
+    // ends, and Enter or Space activate the focused tab through its own click.
+    function setupFooterTablist() {
+      const list = document.querySelector('#page-nav-bar .page-nav-primary');
+      if (!list || list.dataset.bound === '1') return;
+      list.dataset.bound = '1';
+      list.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const items = [...list.querySelectorAll('[role="tab"]')];
+        const i = items.indexOf(document.activeElement);
+        if (i < 0) return;
+        let next = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % items.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + items.length) % items.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = items.length - 1;
+        if (next < 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const btn = items[next];
+        btn.focus();
+        btn.click();
       });
     }
 
