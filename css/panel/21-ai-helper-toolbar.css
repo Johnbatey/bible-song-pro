@@ -23,6 +23,11 @@
             background: #f59e0b;
             box-shadow: 0 0 0 1px rgba(255,255,255,0.2), 0 0 10px rgba(245, 158, 11, 0.5);
           }
+          /* The model popover speaks the Quick Actions panel's language: the
+             same 244px card, the same 3px inner radius, the same 9.5px header
+             and 9px group titles, the same 22px fields — and every colour from
+             a theme token, so it follows all ten themes instead of the one
+             near-black palette it used to hard-code. */
           .bsp-ai-pop {
             position: fixed;
             right: 10px;
@@ -31,110 +36,204 @@
             top: 160px;
             max-height: calc(100vh - 220px);
             overflow-y: auto;
+            overscroll-behavior: contain;
             z-index: 9999;
-            width: 258px;
+            width: 244px;
             display: none;
             flex-direction: column;
-            gap: 8px;
-            padding: 10px;
-            border-radius: 10px;
-            border: 1px solid rgba(255,255,255,0.12);
-            background: #12151d;
-            color: #e6ebf5;
-            box-shadow: 0 14px 34px rgba(0,0,0,0.55);
-            font: 500 11px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            gap: 0;
+            padding: 0;
+            border-radius: var(--bsp-r-max, 6px);
+            border: 1px solid var(--border, rgba(255,255,255,0.10));
+            background: var(--bg-panel, #16181c);
+            color: var(--text, #e7ebf3);
+            box-shadow: 0 14px 34px rgba(0,0,0,0.42);
+            font: 500 13px/1.35 -apple-system, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--text, #fff) 18%, transparent) transparent;
           }
           .bsp-ai-pop.open { display: flex; }
+          /* The glass theme's surfaces are translucent, so they carry a blur.
+             The popup floats over the workspace rather than the sidebar, so
+             without it the song text behind it reads through the panel. */
+          [data-theme="liquid-glass"] .bsp-ai-pop {
+            backdrop-filter: blur(var(--lg-blur-heavy, 60px)) saturate(1.8);
+            -webkit-backdrop-filter: blur(var(--lg-blur-heavy, 60px)) saturate(1.8);
+          }
+          .bsp-ai-pop::-webkit-scrollbar { width: 8px; }
+          .bsp-ai-pop::-webkit-scrollbar-thumb {
+            background: color-mix(in srgb, var(--text, #fff) 18%, transparent);
+            border-radius: 2px;
+          }
           .bsp-ai-pop-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
+            padding: 8px 10px 7px;
+            border-bottom: 1px solid var(--border, rgba(255,255,255,0.09));
           }
-          .bsp-ai-pop-title { font-size: 11px; font-weight: 700; letter-spacing: 0.2px; }
+          .bsp-ai-pop-title {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-secondary, #8b98ae);
+          }
           .bsp-ai-pop-close {
             border: 0;
             background: transparent;
-            color: #93a0b8;
+            color: var(--text-secondary, #8b98ae);
             cursor: pointer;
             font-size: 12px;
             line-height: 1;
             padding: 2px 4px;
+            border-radius: 3px;
           }
-          .bsp-ai-pop-conn { font-size: 10px; color: #93a0b8; }
-          .bsp-ai-pop-conn.is-running { color: #86efac; }
-          .bsp-ai-pop-conn.is-idle { color: #fbbf24; }
-          .bsp-ai-pop-conn.is-offline { color: #f8a1aa; }
+          .bsp-ai-pop-close:hover { color: var(--text, #e7ebf3); }
+          .bsp-ai-pop-conn {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 10px 0;
+            font-size: 10px;
+            font-weight: 500;
+            color: var(--text-secondary, #8b98ae);
+          }
+          .bsp-ai-pop-conn::before {
+            content: '';
+            flex: 0 0 auto;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+          }
+          .bsp-ai-pop-conn.is-running { color: var(--success, #22C55E); }
+          .bsp-ai-pop-conn.is-idle { color: var(--warning, #F59E0B); }
+          .bsp-ai-pop-conn.is-offline { color: var(--danger, #EF4444); }
+          .bsp-ai-pop-group { padding: 7px 10px 8px; }
+          .bsp-ai-pop-group + .bsp-ai-pop-group {
+            border-top: 1px solid var(--border, rgba(255,255,255,0.09));
+          }
+          .bsp-ai-pop-group-title {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-secondary, #8b98ae);
+            opacity: 0.8;
+            margin-bottom: 4px;
+          }
           .bsp-ai-pop-row {
             display: flex;
             align-items: center;
-            gap: 6px;
-            font-size: 10px;
-            color: #a7b2c6;
+            gap: 8px;
+            padding: 4px 0;
+            font-size: 11px;
+            line-height: 1.3;
+            color: var(--text, #e7ebf3);
           }
-          .bsp-ai-pop-row > span { flex: 0 0 44px; }
+          .bsp-ai-pop-row > span {
+            flex: 0 0 44px;
+            color: var(--text-secondary, #8b98ae);
+          }
           .bsp-ai-pop-row select {
             flex: 1 1 auto;
             min-width: 0;
-            padding: 4px 6px;
-            border-radius: 6px;
-            border: 1px solid rgba(255,255,255,0.14);
-            background: #0b0d12;
-            color: #e6ebf5;
-            font-size: 10px;
+            height: 22px;
+            padding: 0 20px 0 7px;
+            border-radius: 3px;
+            border: 1px solid var(--border, rgba(255,255,255,0.10));
+            background-color: color-mix(in srgb, var(--text, #fff) 6%, transparent);
+            color: var(--text, #e7ebf3);
+            font: inherit;
+            font-size: 11px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
           .bsp-ai-pop-mini {
             flex: 0 0 auto;
-            padding: 3px 6px;
-            border-radius: 6px;
-            border: 1px solid rgba(255,255,255,0.14);
-            background: transparent;
-            color: #cbd5e6;
+            height: 22px;
+            padding: 0 7px;
+            border-radius: 3px;
+            border: 1px solid var(--border, rgba(255,255,255,0.10));
+            background: color-mix(in srgb, var(--text, #fff) 6%, transparent);
+            color: var(--text, #e7ebf3);
             cursor: pointer;
-            font-size: 10px;
+            font: inherit;
+            font-size: 11px;
           }
-          .bsp-ai-pop-note { font-size: 9px; color: #93a0b8; }
-          .bsp-ai-pop-status { font-size: 10px; color: #93a0b8; }
-          .bsp-ai-pop-status.is-ready { color: #86efac; }
-          .bsp-ai-pop-status.is-error { color: #f8a1aa; }
+          .bsp-ai-pop-mini:hover {
+            background: color-mix(in srgb, var(--text, #fff) 12%, transparent);
+          }
+          .bsp-ai-pop-note {
+            font-size: 9px;
+            line-height: 1.4;
+            color: var(--text-secondary, #8b98ae);
+            margin-top: 2px;
+          }
+          .bsp-ai-pop-status {
+            font-size: 10px;
+            color: var(--text-secondary, #8b98ae);
+            margin-top: 2px;
+          }
+          .bsp-ai-pop-status.is-ready { color: var(--success, #22C55E); }
+          .bsp-ai-pop-status.is-error { color: var(--danger, #EF4444); }
           .bsp-ai-pop-bar {
             display: none;
-            height: 5px;
+            height: 4px;
+            margin-top: 5px;
             border-radius: 999px;
-            background: rgba(255,255,255,0.12);
+            background: color-mix(in srgb, var(--text, #fff) 14%, transparent);
             overflow: hidden;
           }
           .bsp-ai-pop-fill {
             width: 0;
             height: 100%;
-            background: #4f8cff;
+            background: var(--accent, #0A84FF);
             transition: width 0.2s ease;
           }
           .bsp-ai-pop-actions { display: flex; gap: 6px; }
           .bsp-ai-pop-btn {
             flex: 1 1 0;
-            padding: 5px 8px;
-            border-radius: 6px;
-            border: 1px solid rgba(255,255,255,0.14);
-            background: rgba(255,255,255,0.05);
-            color: #dbe3f2;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 3px;
+            border: 1px solid var(--border, rgba(255,255,255,0.10));
+            background: color-mix(in srgb, var(--text, #fff) 6%, transparent);
+            color: var(--text, #e7ebf3);
             cursor: pointer;
-            font-size: 10px;
+            font: inherit;
+            font-size: 11px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .bsp-ai-pop-btn:hover:not(:disabled) {
+            background: color-mix(in srgb, var(--text, #fff) 12%, transparent);
           }
           .bsp-ai-pop-btn:disabled { opacity: 0.6; cursor: default; }
-          .bsp-ai-pop-cost { font-size: 10px; color: #fbbf24; }
-
+          .bsp-ai-pop-cost {
+            font-size: 10px;
+            color: var(--warning, #F59E0B);
+            margin-top: 5px;
+          }
           .bsp-ai-pop-guard {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 0;
           }
           #bsp-ai-install {
-            background: rgba(79, 140, 255, 0.18);
-            border-color: rgba(79, 140, 255, 0.45);
-            color: #cfe0ff;
+            width: 100%;
+            margin-top: 6px;
+            background: color-mix(in srgb, var(--accent, #0A84FF) 18%, transparent);
+            border-color: color-mix(in srgb, var(--accent, #0A84FF) 45%, transparent);
+            color: var(--text, #e7ebf3);
           }
-
+          #bsp-ai-install:hover:not(:disabled) {
+            background: color-mix(in srgb, var(--accent, #0A84FF) 26%, transparent);
+          }
 
           /* The helper, the Live Scripture HUD and its settings stay one group in
              the toolbar, so they never get separated across the wrap. */
