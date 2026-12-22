@@ -425,6 +425,9 @@ app.whenReady().then(() => {
     return { ok: true };
   });
   ipcMain.handle('bsp:save-theme', () => ({ ok: true }));
+  /* The panel shows the version in two places; both read it from here so they
+     follow package.json instead of drifting from it. */
+  ipcMain.handle('bsp:get-version', () => app.getVersion());
   ipcMain.handle('bsp:open-in-location', async (_event, targetPath) => {
     if (targetPath) await shell.showItemInFolder(targetPath);
     return { ok: true };

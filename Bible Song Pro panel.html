@@ -1382,7 +1382,7 @@
                 <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="var(--accent)"/>
                 <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
               </svg><span class="settings-footer-plugin">Bible Song<span class="settings-footer-pro">PRO</span></span></span><br>
-              <a class="settings-footer-link" href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a> • v2.1.0
+              <a class="settings-footer-link" href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a> • <span id="settings-footer-version">v2.3.0</span>
             </div>
           </div>
         </div>
@@ -2409,7 +2409,7 @@
               <div style="padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;border:1px solid rgba(107,122,148,0.3)">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div style="font-weight:600;font-size:13px;color:var(--text)">Application Updates</div>
-                  <span style="font-size:11px;color:#6b7a94">v2.1.0</span>
+                  <span id="settings-updates-version" style="font-size:11px;color:#6b7a94">v2.3.0</span>
                 </div>
                 <div style="font-size:12px;color:#6b7a94;line-height:1.5">Keep Bible Song Pro up to date with the latest features, improvements, and bug fixes. Updates are automatically checked periodically.</div>
                 <div id="settings-update-status" style="font-size:12px;color:var(--text);padding:8px;background:rgba(107,122,148,0.15);border-radius:4px;text-align:center">Update status: idle</div>
@@ -4061,6 +4061,33 @@
 	      if (autoProjectQuotedEl) autoProjectQuotedEl.addEventListener('change', persistSettingsFromUi);
 	      setInterval(publishAiMode, 5000);
 	      renderHud();
+    })();
+  </script>
+
+  <script>
+    // ── App version ─────────────────────────────────────────────
+    // The Settings footer and the Updates panel both show the version. They
+    // read it from the main process so they follow package.json instead of
+    // drifting from it; the literal is only the fallback for a browser tab,
+    // where there is no desktop bridge.
+    (function () {
+      var FALLBACK = '2.3.0';
+      var TARGETS = ['settings-footer-version', 'settings-updates-version'];
+
+      function paint(version) {
+        var text = 'v' + (version || FALLBACK);
+        TARGETS.forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = text;
+        });
+      }
+
+      paint(FALLBACK);
+      try {
+        if (window.BSPDesktop && typeof window.BSPDesktop.getVersion === 'function') {
+          window.BSPDesktop.getVersion().then(paint).catch(function () {});
+        }
+      } catch (_) {}
     })();
   </script>
 </body>
