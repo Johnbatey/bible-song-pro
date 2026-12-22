@@ -6537,7 +6537,8 @@
       height: 20px;
     }
 
-    /* Brand mark lives in the top toolbar so the window keeps one row of chrome. */
+    /* Brand mark lives in the top toolbar so the window keeps one row of chrome.
+       The mark alone carries the brand; the window title names the app. */
     .toolbar-brand {
       display: flex;
       align-items: center;
@@ -6547,21 +6548,6 @@
       align-self: stretch;
       border-right: 1px solid rgba(255, 255, 255, 0.07);
       flex-shrink: 0;
-    }
-
-    .toolbar-brand .settings-footer-plugin {
-      font-size: 12px;
-      letter-spacing: 0.06em;
-      white-space: nowrap;
-    }
-
-    @media (max-width: 900px) {
-      .toolbar-brand .settings-footer-plugin {
-        display: none;
-      }
-      .toolbar-brand {
-        padding-right: 8px;
-      }
     }
 
     [data-theme-mode="light"] .toolbar-brand {
