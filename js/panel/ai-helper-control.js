@@ -153,6 +153,8 @@
       '<button type="button" class="bsp-ai-pop-close" id="bsp-ai-pop-close" aria-label="Close">✕</button>',
       '</div>',
       '<div class="bsp-ai-pop-conn" id="bsp-ai-pop-conn">Helper not connected</div>',
+      '<div class="bsp-ai-pop-group">',
+      '<div class="bsp-ai-pop-group-title">Speech</div>',
       '<label class="bsp-ai-pop-row"><span>Engine</span>',
       '<select id="bsp-ai-engine">' + engineOptionsHtml() + '</select></label>',
       '<div class="bsp-ai-pop-note" id="bsp-ai-key-note"></div>',
@@ -163,10 +165,9 @@
       '<label class="bsp-ai-pop-row"><span>Mic</span>',
       '<select id="bsp-ai-mic"><option value="">Default microphone</option></select>',
       '<button type="button" class="bsp-ai-pop-mini" id="bsp-ai-refresh-mics" title="Refresh the helper\'s microphone list">↻</button></label>',
-      '<div class="bsp-ai-pop-actions">',
-      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-download">Download Model</button>',
-      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-summon">Open Helper</button>',
       '</div>',
+      '<div class="bsp-ai-pop-group" id="bsp-ai-guard-group">',
+      '<div class="bsp-ai-pop-group-title">Guard</div>',
       '<div class="bsp-ai-pop-guard" id="bsp-ai-guard">',
       '<label class="bsp-ai-pop-row"><span title="Stop the cloud engine after this much silence">Quiet</span>',
       '<select id="bsp-ai-autostop">',
@@ -184,8 +185,16 @@
       '</select></label>',
       '<div class="bsp-ai-pop-note">Quiet stops the cloud engine after that much silence. Limit caps one session.</div>',
       '</div>',
+      '</div>',
+      '<div class="bsp-ai-pop-group">',
+      '<div class="bsp-ai-pop-group-title">Actions</div>',
+      '<div class="bsp-ai-pop-actions">',
+      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-download">Download Model</button>',
+      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-summon">Open Helper</button>',
+      '</div>',
       '<div class="bsp-ai-pop-cost" id="bsp-ai-cost"></div>',
-      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-install">Get the AI Helper</button>'
+      '<button type="button" class="bsp-ai-pop-btn" id="bsp-ai-install">Get the AI Helper</button>',
+      '</div>'
     ].join('');
     document.body.appendChild(popup);
     bindPopup();
@@ -391,9 +400,13 @@
     const guard = byId('bsp-ai-guard');
     if (!guard) return;
     // The guard protects cloud credits, so it only appears for the cloud engine.
+    // Its group goes with it, otherwise the popup keeps an empty titled section.
     const engine = currentEngine();
-    guard.style.display = engine === 'deepgram' ? '' : 'none';
-    if (engine !== 'deepgram' || !helperState) return;
+    const show = engine === 'deepgram';
+    guard.style.display = show ? '' : 'none';
+    const group = byId('bsp-ai-guard-group');
+    if (group) group.style.display = show ? '' : 'none';
+    if (!show || !helperState) return;
     const silence = byId('bsp-ai-autostop');
     const cap = byId('bsp-ai-cap');
     const silenceSec = Number(helperState.autoStopSilenceSec);
