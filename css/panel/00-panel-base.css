@@ -19344,10 +19344,11 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 }
 
 /* ── Surfaces: pop-ups, menus, dialogs and toasts are one object ────── */
-[data-theme] :is(.preset-popover, .output-popover, .bible-tool-panel,
-  .dual-version-picker-menu, #footer-bible-version-popover,
-  #sidebar-quick-actions-panel, .media-context-menu, .ab-popup-menu,
-  .sl-context-menu, .rec-fx-popup, .bsp-ai-pop) {
+[data-theme] :is(#live-scripture-hud, .preset-popover, .output-popover,
+  .bible-tool-panel, .dual-version-picker-menu,
+  #footer-bible-version-popover, #sidebar-quick-actions-panel,
+  .media-context-menu, .ab-popup-menu, .sl-context-menu, .rec-fx-popup,
+  .bsp-ai-pop) {
   background: var(--bsp-surface-raised);
   border-color: var(--bsp-border);
   color: var(--bsp-text);
