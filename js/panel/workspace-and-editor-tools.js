@@ -2405,17 +2405,66 @@
       });
     }
 
+    // The editor saves on every keystroke, so the field already holds what was
+    // typed; only a value that differs needs writing. Taking it before the swap
+    // records which language it belonged to, so it can never land in the other.
+    function takePendingEditorText() {
+      if (!currentItem || getIsBibleItem(currentItem)) return null;
+      const editor = document.getElementById('lyric-editor');
+      if (!editor) return null;
+      const text = editor.value;
+      const field = songEditorView === 'translated'
+        ? String(currentItem.translatedLyrics || '')
+        : String(currentItem.content || '');
+      return text === field ? null : { view: songEditorView, text };
+    }
+
+    // Writes the field now — cheap, and the guarantee that nothing typed is
+    // lost — and leaves the whole-state snapshot, which deep-clones every Bible
+    // and costs most of a second, off the click path.
+    function commitPendingEditorText(pending) {
+      if (!pending || !currentItem || getIsBibleItem(currentItem)) return;
+      const song = currentItem;
+      if (pending.view === 'translated') {
+        normalizeSongTranslationState(song);
+        song.translatedLyrics = pending.text;
+        song.translationLanguage = getSongBilingualSettings().targetLanguage;
+        song.translationHash = computeTranslationHash(song.content || song.text || '', song.translationLanguage);
+        song.translationStatus = pending.text.trim() ? 'ready' : 'idle';
+        song.translatedAt = pending.text.trim() ? Date.now() : 0;
+      } else {
+        song.content = pending.text;
+        song.text = pending.text;
+        song.updatedAt = Date.now();
+        song.searchableText = normalizeSearchText(`${song.title || ''}\n${pending.text}`);
+        markSongTranslationStale(song);
+      }
+      scheduleSongPersist(song);
+      scheduleStateSnapshot();
+    }
+
+    let stateSnapshotTimer = 0;
+    function scheduleStateSnapshot() {
+      if (stateSnapshotTimer) return;
+      stateSnapshotTimer = setTimeout(() => {
+        stateSnapshotTimer = 0;
+        saveState();
+        saveToStorageDebounced();
+      }, 200);
+    }
+
     function setSongEditorView(view) {
       const next = view === 'translated' ? 'translated' : 'primary';
       if (next === songEditorView) return;
-      // Save before the swap: the editor is about to hold the other field, and
-      // whatever was typed belongs to the one it is leaving.
-      if (currentItem && !getIsBibleItem(currentItem)) saveCurrentItem();
+      // Paint first: the swap is a handful of DOM writes, and everything that
+      // used to sit in front of it is either already saved or deferred.
+      const pending = takePendingEditorText();
       songEditorView = next;
       syncSongEditorValue();
       updateSongEditorViewSwitch();
       refreshSongTranslationActions(currentItem);
       updateFocusedEditorBanner();
+      commitPendingEditorText(pending);
     }
 
     function setupSongEditorViewSwitch() {
