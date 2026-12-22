@@ -6448,6 +6448,26 @@
       gap: 3px;
     }
 
+    /* The mark sits beside the wordmark in the settings footer, on the same
+       baseline as the words. Its bars take the wordmark's own ink and only the
+       accent bar takes the theme accent, so it reads on a paper surface too. */
+    .settings-footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      vertical-align: middle;
+      color: var(--settings-footer-color, var(--accent-light));
+    }
+
+    .settings-footer-brand .settings-footer-plugin {
+      margin-right: 0;
+    }
+
+    .settings-footer-mark {
+      display: block;
+      flex-shrink: 0;
+    }
+
     .settings-footer-pro {
       font-size: 7px;
       vertical-align: super;
