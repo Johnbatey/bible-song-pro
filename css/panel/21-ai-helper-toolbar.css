@@ -44,9 +44,9 @@
             gap: 0;
             padding: 0;
             border-radius: var(--bsp-r-max, 6px);
-            border: 1px solid var(--border, rgba(255,255,255,0.10));
-            background: var(--bg-panel, #16181c);
-            color: var(--text, #e7ebf3);
+            border: 1px solid var(--bsp-border, var(--border, rgba(255,255,255,0.10)));
+            background: var(--bsp-surface-raised, var(--bg-panel, #16181c));
+            color: var(--bsp-text, var(--text, #e7ebf3));
             box-shadow: 0 14px 34px rgba(0,0,0,0.42);
             font: 500 13px/1.35 -apple-system, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
             scrollbar-width: thin;
