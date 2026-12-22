@@ -37,6 +37,9 @@ const BSPDesktop = {
   async saveTheme(theme) {
     return ipcRenderer.invoke('bsp:save-theme', theme);
   },
+  async getVersion() {
+    return ipcRenderer.invoke('bsp:get-version');
+  },
   async openRecordingInLocation(payload = {}) {
     return ipcRenderer.invoke('bsp:open-in-location', payload.path);
   },
