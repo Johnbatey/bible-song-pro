@@ -285,11 +285,93 @@ function loadEnterHarness(refApi, kjvChapters) {
   };
 }
 
-function expectEqual(actual, expected, label) {
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(actual)), expected, label);
+/* The search box a live detection must not take, and the chapter edge the
+   arrows walk into. The real functions from the panel, with the repaint they
+   drive recorded rather than drawn. */
+function loadSearchGuardHarness(refApi, kjvChapters) {
+  const sandbox = createPanelSandbox(refApi, kjvChapters);
+  const calls = { rendered: [], songs: [], buttons: 0, projected: [], selected: [] };
+  const boxes = {
+    'nav-mirror-search': { id: 'nav-mirror-search', value: '' },
+    'song-search': { id: 'song-search', value: '' }
+  };
+  sandbox.__activeElement = null;
+  sandbox.__boxes = boxes;
+  sandbox.__nodes = { 'song-list': makeFakeNode('div') };
+  sandbox.document.getElementById = (id) => {
+    if (boxes[id]) return boxes[id];
+    return sandbox.__nodes[id] || null;
+  };
+  Object.defineProperty(sandbox.document, 'activeElement', {
+    get() { return sandbox.__activeElement; },
+    configurable: true
+  });
+  vm.runInContext(fs.readFileSync(PANEL_RENDER_PATH, 'utf8'), sandbox, { filename: PANEL_RENDER_PATH });
+
+  const pagesFor = (item) => String(item.content || '')
+    .split('\n')
+    .filter((line) => /^\d+\s/.test(line))
+    .map((line) => ({ raw: line, text: line, verseCount: 1, startVerse: line.split(' ')[0], tag: 'Scripture' }));
+
+  sandbox.getPagesFromItem = (item) => pagesFor(item);
+  sandbox.matchesVerseStart = (raw, verse) => {
+    const match = String(raw || '').match(/^(\d+)/);
+    return !!match && match[1] === String(verse);
+  };
+  sandbox.getBibleItemKey = (item) => (item ? `${item.version}|${item.title}` : '');
+  sandbox.setBibleGroupAnchor = () => true;
+  sandbox.normalizeSongTranslationState = () => {};
+  sandbox.syncSongEditorValue = () => {};
+  sandbox.refreshSongTranslationActions = () => {};
+  sandbox.getScheduleLineHint = () => null;
+  sandbox.setLines = () => {};
+  sandbox.enforceBibleModeRules = () => {};
+  sandbox.maybeTranslateCurrentSongOnOpen = () => {};
+  sandbox.scrollButtonsToTop = () => {};
+  sandbox.saveToStorageDebounced = () => {};
+  sandbox.renderVersionBar = () => {};
+  sandbox.updateBibleLists = () => {};
+  sandbox.updateButtonView = () => { calls.buttons += 1; };
+  sandbox.projectLive = (trigger, opts) => { calls.projected.push({ trigger, opts: opts || {} }); };
+  sandbox.pushLiveUpdate = () => true;
+  sandbox.renderBibleSearchResults = (query) => { calls.rendered.push(String(query)); };
+  sandbox.renderSongs = () => { calls.songs.push(sandbox.sidebarTab); };
+  sandbox.setSearchValueForTab = (tab, value) => { sandbox.__stored = { tab, value }; };
+  sandbox.getSearchValueForTab = (tab) => (sandbox.__stored && sandbox.__stored.tab === tab ? sandbox.__stored.value : '');
+  sandbox.isLive = false;
+  sandbox.livePointer = null;
+  sandbox.liveLineCursor = 0;
+  sandbox.buttonContextTab = 'bible';
+  sandbox.sidebarTab = 'bible';
+  sandbox.currentIndex = -1;
+  sandbox.currentItem = null;
+  sandbox.lineCursor = 0;
+  sandbox.activeBibleVersion = 'KJV';
+
+  return {
+    calls,
+    sandbox,
+    boxes,
+    focus(id) { sandbox.__activeElement = id ? boxes[id] : null; },
+    reset() {
+      calls.rendered.length = 0;
+      calls.songs.length = 0;
+      calls.buttons = 0;
+      calls.projected.length = 0;
+      calls.selected.length = 0;
+      sandbox.__stored = null;
+    },
+    selectChapter(book, chapter) {
+      const index = kjvChapters.findIndex((entry) => entry.book === book && String(entry.chapter) === String(chapter));
+      sandbox.selectItem(index, { skipButtonView: true });
+      return index;
+    }
+  };
 }
 
-function checkFields(actual, expected, label) {
+function expectEqual(actual, expected, label) {
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(actual)), expected, label);
+}function checkFields(actual, expected, label) {
   if (expected === null) {
     assert.strictEqual(actual, null, label);
     return;
@@ -335,6 +417,7 @@ const kjvChapters = loadKjvChapters();
 const panelSandbox = createPanelSandbox(ref, kjvChapters);
 const panel = panelSandbox.__panelApi;
 const enter = loadEnterHarness(ref, kjvChapters);
+const guard = loadSearchGuardHarness(ref, kjvChapters);
 
 // ---------------------------------------------------------------------------
 // Module: book normalisation and aliases
@@ -1200,6 +1283,116 @@ test('Enter gives a passage its comparison translation in dual mode', () => {
     enter.sandbox.dualVersionModeEnabled = false;
     enter.sandbox.dualVersionSecondaryId = null;
   }
+});
+
+// ---------------------------------------------------------------------------
+// The search box a live detection must not take (row 4.18)
+// ---------------------------------------------------------------------------
+
+test('the box counts as focused through either input', () => {
+  guard.focus('nav-mirror-search');
+  assert.strictEqual(guard.sandbox.isBibleSearchBoxFocused(), true, 'the nav mirror is the box while the sidebar is closed');
+  guard.focus('song-search');
+  assert.strictEqual(guard.sandbox.isBibleSearchBoxFocused(), true, "the sidebar's own input is the box too");
+  guard.focus(null);
+  assert.strictEqual(guard.sandbox.isBibleSearchBoxFocused(), false, 'nothing focused is not typing');
+});
+
+test('a detection puts a reference query and its results back', () => {
+  guard.reset();
+  guard.boxes['song-search'].value = 'John 3:16';
+  guard.boxes['nav-mirror-search'].value = 'John 3:16';
+  guard.sandbox.restoreBibleSearchAfterDetection('bible', 'John 3:16');
+  assert.strictEqual(guard.boxes['song-search'].value, 'John 3:16', 'the sidebar input keeps the reference');
+  assert.strictEqual(guard.boxes['nav-mirror-search'].value, 'John 3:16', 'the nav mirror keeps it too');
+  expectEqual(guard.calls.rendered, ['John 3:16'], 'the reference results are re-rendered from the box');
+  expectEqual(guard.calls.songs, [], 'the chapter list is not what the operator is looking at');
+  expectEqual(guard.sandbox.__stored, { tab: 'bible', value: 'John 3:16' }, "the tab's own query is kept");
+});
+
+test('a detection on another tab keeps that tab\'s search', () => {
+  guard.reset();
+  guard.sandbox.sidebarTab = 'songs';
+  guard.boxes['song-search'].value = 'amazing';
+  guard.boxes['nav-mirror-search'].value = 'amazing';
+  guard.sandbox.restoreBibleSearchAfterDetection('songs', 'amazing');
+  assert.strictEqual(guard.boxes['nav-mirror-search'].value, 'amazing', 'the song search is not replaced by the Bible tab\'s');
+  expectEqual(guard.calls.songs, ['songs'], 'the song results are re-rendered');
+  expectEqual(guard.calls.rendered, [], 'no Bible results are drawn on the songs tab');
+  guard.sandbox.sidebarTab = 'bible';
+});
+
+test('a selection can name the Bible list while another tab is in front', () => {
+  guard.sandbox.sidebarTab = 'songs';
+  guard.sandbox.buttonContextTab = 'songs';
+  const index = chapterIndexFor(kjvChapters, 'Psalms', 23);
+  guard.sandbox.selectItem(index, { skipButtonView: true, list: kjvChapters });
+  assert.strictEqual(guard.sandbox.currentItem.title, 'Psalms 23', 'the Bible chapter is selected, not a song');
+  assert.strictEqual(guard.sandbox.currentIndex, index);
+  guard.sandbox.sidebarTab = 'bible';
+  guard.sandbox.buttonContextTab = 'bible';
+});
+
+test('out of the box, a detection takes the search with it', () => {
+  guard.reset();
+  guard.sandbox.sidebarTab = 'bible';
+  guard.boxes['song-search'].value = 'John 3:16';
+  guard.boxes['nav-mirror-search'].value = 'John 3:16';
+  guard.sandbox.__stored = { tab: 'bible', value: 'John 3:16' };
+  guard.sandbox.clearBibleSearchForDetection();
+  assert.strictEqual(guard.boxes['song-search'].value, '', 'the sidebar input is cleared');
+  assert.strictEqual(guard.boxes['nav-mirror-search'].value, '', 'the nav mirror is cleared');
+  expectEqual(guard.sandbox.__stored, { tab: 'bible', value: '' }, "the tab's stored query is cleared");
+  expectEqual(guard.calls.songs, ['bible'], 'the list is redrawn on the detected chapter');
+});
+
+// ---------------------------------------------------------------------------
+// Arrows step verses, and walk into the next chapter at the edge (row 4.13)
+// ---------------------------------------------------------------------------
+
+test('stepping past the last verse of a chapter enters the next one', () => {
+  guard.sandbox.sidebarTab = 'bible';
+  guard.sandbox.buttonContextTab = 'bible';
+  const genesis1 = guard.selectChapter('Genesis', 1);
+  const pages = guard.sandbox.getPagesFromItem(guard.sandbox.currentItem, true);
+  guard.sandbox.lineCursor = pages.length - 1;
+  const stepped = guard.sandbox.stepBibleChapter(1);
+  assert.strictEqual(stepped, true, 'the step is taken');
+  assert.strictEqual(guard.sandbox.currentItem.title, 'Genesis 2', 'the next chapter is selected');
+  assert.strictEqual(guard.sandbox.currentIndex, genesis1 + 1);
+  assert.strictEqual(guard.sandbox.lineCursor, 0, 'it lands on the first verse of the new chapter');
+});
+
+test('stepping back from the first verse enters the previous chapter at its end', () => {
+  guard.sandbox.sidebarTab = 'bible';
+  guard.sandbox.buttonContextTab = 'bible';
+  const genesis2 = guard.selectChapter('Genesis', 2);
+  guard.sandbox.lineCursor = 0;
+  const stepped = guard.sandbox.stepBibleChapter(-1);
+  assert.strictEqual(stepped, true, 'the step is taken');
+  assert.strictEqual(guard.sandbox.currentItem.title, 'Genesis 1', 'the previous chapter is selected');
+  assert.strictEqual(guard.sandbox.currentIndex, genesis2 - 1);
+  const pages = guard.sandbox.getPagesFromItem(guard.sandbox.currentItem, true);
+  assert.strictEqual(guard.sandbox.lineCursor, pages.length - 1, 'it lands on the last verse of the previous chapter');
+});
+
+test('the first chapter has nothing before it and the last nothing after', () => {
+  guard.sandbox.sidebarTab = 'bible';
+  guard.sandbox.buttonContextTab = 'bible';
+  guard.sandbox.selectItem(0, { skipButtonView: true });
+  assert.strictEqual(guard.sandbox.stepBibleChapter(-1), false, 'Genesis 1 has no previous chapter');
+  assert.strictEqual(guard.sandbox.currentItem.title, 'Genesis 1', 'and the selection does not move');
+  guard.sandbox.selectItem(kjvChapters.length - 1, { skipButtonView: true });
+  assert.strictEqual(guard.sandbox.stepBibleChapter(1), false, 'Revelation 22 has no next chapter');
+});
+
+test('a song stops at its own last line instead of walking into a chapter', () => {
+  guard.sandbox.sidebarTab = 'songs';
+  guard.sandbox.buttonContextTab = 'songs';
+  guard.sandbox.currentItem = { title: 'Amazing Grace', content: 'one\ntwo', id: 'song-1' };
+  guard.sandbox.currentIndex = 0;
+  guard.sandbox.lineCursor = 1;
+  assert.strictEqual(guard.sandbox.stepBibleChapter(1), false, 'a song is not a Bible chapter');
 });
 
 // ---------------------------------------------------------------------------

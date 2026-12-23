@@ -1551,7 +1551,9 @@
           }
         }
         saveToStorageDebounced();
+        return;
       }
+      stepBibleChapter(-1);
     }
     
     function nextSlide() {
@@ -1567,7 +1569,9 @@
           }
         }
         saveToStorageDebounced();
+        return;
       }
+      stepBibleChapter(1);
     }
     
     function openModal(id) {

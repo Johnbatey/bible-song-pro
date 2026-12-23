@@ -373,7 +373,17 @@
       return idx;
     }
 
+    /* A spoken version request can arrive while the operator is typing in the
+       search box; the translation changes underneath, the search does not. */
     function changeActiveBibleVersion(ver) {
+      const typing = isBibleSearchBoxFocused();
+      const typingTab = sidebarTab;
+      const typingValue = typing ? getBibleSearchBoxValue() : '';
+      changeActiveBibleVersionNow(ver);
+      if (typing) restoreBibleSearchAfterDetection(typingTab, typingValue);
+    }
+
+    function changeActiveBibleVersionNow(ver) {
       const previousPrimary = activeBibleVersion;
       let targetVerse = null;
       let targetLineCursor = lineCursor;
@@ -695,6 +705,77 @@
         const extracted = extractBookAndChapter(currentItem);
         addBibleRecentReference(buildBibleRefEntry(extracted.book, extracted.chap, verse, null, activeBibleVersion));
       }
+    }
+
+    /* ── the search box a live detection must not take ──────────────
+       The box the operator types in is the sidebar's own input, or the nav
+       mirror that stands in for it while the sidebar is closed. A detection
+       arriving mid-word used to take both: a reference's results were replaced
+       by the chapter list, and a search begun on another tab lost its text
+       when the detection brought the Bible tab forward. */
+    function bibleSearchBoxes() {
+      return ['nav-mirror-search', 'song-search']
+        .map((id) => document.getElementById(id))
+        .filter(Boolean);
+    }
+
+    function isBibleSearchBoxFocused() {
+      const active = document.activeElement;
+      return !!active && bibleSearchBoxes().includes(active);
+    }
+
+    function getBibleSearchBoxValue() {
+      const main = document.getElementById('song-search');
+      return main ? String(main.value || '') : '';
+    }
+
+    /* Put the operator's search back exactly as the detection found it: the
+       text in both boxes, the tab's own stored query, and the results it
+       produced. The chapter has already moved underneath. */
+    function restoreBibleSearchAfterDetection(tab, value) {
+      setSearchValueForTab(tab, value);
+      bibleSearchBoxes().forEach((box) => {
+        if (box.value !== value) box.value = value;
+      });
+      if (tab === 'bible' && String(value || '').trim()) {
+        renderBibleSearchResults(value);
+        return;
+      }
+      renderSongs();
+    }
+
+    /* Following live is the point: with the operator out of the box, a
+       detection resets the panel to the detected chapter and takes the search
+       with it, so the box and the list agree on where the panel is. */
+    function clearBibleSearchForDetection() {
+      const had = getBibleSearchBoxValue() !== '' || getSearchValueForTab('bible') !== '';
+      setSearchValueForTab('bible', '');
+      bibleSearchBoxes().forEach((box) => {
+        if (box.value !== '') box.value = '';
+      });
+      if (had) renderSongs();
+    }
+
+    /* Stepping past the end of a chapter walks into the next one, which is what
+       the reference app's arrows do: the last verse of Genesis 1 is followed by
+       the first of Genesis 2, not by nothing. Songs still stop at their own
+       last line. */
+    function stepBibleChapter(delta) {
+      if (!currentItem || !getIsBibleItem(currentItem)) return false;
+      const list = bibles[currentItem.version] || [];
+      const next = currentIndex + delta;
+      if (next < 0 || next >= list.length) return false;
+      selectItem(next, { skipButtonView: true });
+      if (!currentItem) return false;
+      const pages = getPagesFromItem(currentItem, true);
+      lineCursor = delta > 0 ? 0 : Math.max(0, pages.length - 1);
+      updateButtonView();
+      if (isLive && livePointer) {
+        liveLineCursor = lineCursor;
+        if (!pushLiveUpdate()) projectLive(true);
+      }
+      saveToStorageDebounced();
+      return true;
     }
 
     function navigateSidebar(delta) {
@@ -2443,7 +2524,10 @@
       const preserveLineCursor = !!opts.preserveLineCursor;
       const preserveButtonScroll = !!opts.preserveButtonScroll;
       const skipButtonView = !!opts.skipButtonView;
-      let list = getButtonContextList();
+      /* A caller that knows which list it means — a detection landing while the
+         operator is on another tab — names it, so the selection is the Bible's
+         whatever the dock is showing. */
+      let list = Array.isArray(opts.list) ? opts.list : getButtonContextList();
       currentIndex = i; currentItem = list[i] || null;
       if (!currentItem) return;
       if (!getIsBibleItem(currentItem)) normalizeSongTranslationState(currentItem);
