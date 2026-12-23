@@ -949,7 +949,7 @@
             error: 'That is a SQLite Bible, and this window has no database reader loaded. Open Bible Song Pro and import it there, or export the library as XML or JSON.',
           };
         }
-        const tables = await opts.readSqlite(bytes);
+        const tables = await prepareSqliteTables(await opts.readSqlite(bytes), opts.inflate);
         const res = sqliteBibleData(tables, baseId);
         if (res.error) return { ok: false, reason: res.reason || 'sqlite', error: res.error };
         versionName = res.name || baseId;
@@ -1039,7 +1039,7 @@
       return { ok: true, exists: true, versionId: existing.id, versionName: existing.name, format };
     }
 
-    const canon = checkProtestantCanon(Object.keys(booksData));
+    const canon = checkProtestantCanon(Object.keys(booksData), localizedBookNames);
     const licensing = checkImportLicensing({ id: versionId, name: versionName, abbreviation, declaredLicense });
 
     return {
@@ -1115,15 +1115,24 @@
    * A report, not a refusal: a library carrying the Apocrypha is still a Bible
    * and its books are kept. What the check catches is a file whose books are
    * misnamed or missing, which is what an operator needs to be told about. */
-  function checkProtestantCanon(bookNames) {
+  function checkProtestantCanon(bookNames, localizedBookNames) {
     const names = (bookNames || []).map((name) => String(name || '').trim()).filter(Boolean);
+    /* What the import recorded about a book beats what a language table would
+       guess: a library that calls Exodus "Kejadian" is not a second Genesis, and
+       the Indonesian table spells Genesis that way. */
+    const recorded = new Map();
+    (localizedBookNames || []).forEach((entry) => {
+      if (entry && entry.name && entry.number) recorded.set(String(entry.name), Number(entry.number));
+    });
+
     const seen = new Map();
     const unknown = [];
     const duplicates = [];
     let apocrypha = 0;
 
     names.forEach((name) => {
-      const canonical = matchCanonicalBook(name);
+      const recordedNumber = recorded.get(name);
+      const canonical = recordedNumber ? CANONICAL_BOOKS[recordedNumber - 1] : matchCanonicalBook(name);
       if (!canonical) {
         /* A name no table knows is either a book outside the Protestant canon or
            a spelling nothing recognises; both are worth naming. */
@@ -1299,6 +1308,51 @@
     return chapters;
   }
 
+  /* A zlib stream, inflated. The browser and Node spell this differently and
+     neither spelling is available in the other, so the one that exists is used. */
+  async function inflateBytes(bytes) {
+    if (typeof module === 'object' && module.exports) {
+      const zlib = require('zlib');
+      return zlib.inflateSync(Buffer.from(bytes)).toString('utf8');
+    }
+    const stream = new DecompressionStream('deflate');
+    const writer = stream.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const buffer = await new Response(stream.readable).arrayBuffer();
+    return new TextDecoder('utf-8').decode(buffer);
+  }
+
+  /* An EasyWorship plugin keeps one zlib stream per book. Inflating them is the
+     only step that needs the platform, so it happens here, once, before the rows
+     are read — and a stream that will not inflate is left as it is, so the reader
+     refuses the file rather than importing an empty translation. */
+  async function prepareSqliteTables(tables, inflate) {
+    const list = Array.isArray(tables) ? tables : [];
+    const lower = list.map((table) => String(table.name || '').toLowerCase());
+    if (!['header', 'books', 'streams'].every((name) => lower.includes(name))) return list;
+    const run = typeof inflate === 'function' ? inflate : inflateBytes;
+    const out = [];
+    for (const table of list) {
+      if (String(table.name || '').toLowerCase() !== 'streams') { out.push(table); continue; }
+      const rows = [];
+      for (const row of table.rows || []) {
+        const stream = row.stream;
+        if (stream && typeof stream !== 'string') {
+          try {
+            rows.push({ ...row, stream: await run(stream) });
+          } catch (_) {
+            rows.push({ ...row, stream: '' });
+          }
+        } else {
+          rows.push(row);
+        }
+      }
+      out.push({ ...table, rows });
+    }
+    return out;
+  }
+
   /* `tables` is [{ name, columns, rows }] with the streams already inflated to
      text by the caller, because inflating is the one part that differs between a
      browser and Node. */
@@ -1364,7 +1418,16 @@
 
     if (['header', 'books', 'streams'].every((table) => lower.includes(table))) {
       const easyWorship = easyWorshipData(list, fallbackName);
-      if (easyWorship) return easyWorship;
+      if (easyWorship && Object.keys(easyWorship.bibleData).length) return easyWorship;
+      /* The plugin's own tables are there, so this is an EasyWorship file; what
+         failed is its text. Saying so is the difference between an operator
+         knowing the plugin is damaged and thinking the app cannot read .ewb. */
+      if (easyWorship) {
+        return {
+          error: 'That EasyWorship Bible plugin has its text in streams this app could not decompress, so there are no verses in it to import. Re-export the plugin from EasyWorship and import it again.',
+          reason: 'ewb-streams',
+        };
+      }
     }
 
     const verseTable = list.find((table) => {
@@ -1544,6 +1607,8 @@
     checkImportLicensing,
     localizedBookNumberForName,
     easyWorshipData,
+    inflateBytes,
+    prepareSqliteTables,
     ewbChapterText,
     ewbNextChapter,
     sqliteBibleData,
