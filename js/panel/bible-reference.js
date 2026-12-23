@@ -79,6 +79,82 @@
   const BOOK_CHAPTERS = {};
   ALL_BOOKS.forEach((book) => { BOOK_CHAPTERS[book.name] = book.chapters; });
 
+  /* Verses per chapter, so a reference past the end of a chapter is refused
+     instead of naming a verse that does not exist. The count is the largest any
+     bundled translation has for that chapter — KJV, NKJV, NASB and NLT disagree
+     in five chapters (3 John 1, Numbers 1 and 2, Revelation 12) — so the parser
+     never refuses a verse one of them carries. A translation imported later may
+     number its verses differently; the panel takes a refused reference when the
+     loaded version actually has it. */
+  const BOOK_VERSE_COUNTS = {
+  'Genesis': [31, 25, 24, 26, 32, 22, 24, 22, 29, 32, 32, 20, 18, 24, 21, 16, 27, 33, 38, 18, 34, 24, 20, 67, 34, 35, 46, 22, 35, 43, 55, 32, 20, 31, 29, 43, 36, 30, 23, 23, 57, 38, 34, 34, 28, 34, 31, 22, 33, 26],
+  'Exodus': [22, 25, 22, 31, 23, 30, 25, 32, 35, 29, 10, 51, 22, 31, 27, 36, 16, 27, 25, 26, 36, 31, 33, 18, 40, 37, 21, 43, 46, 38, 18, 35, 23, 35, 35, 38, 29, 31, 43, 38],
+  'Leviticus': [17, 16, 17, 35, 19, 30, 38, 36, 24, 20, 47, 8, 59, 57, 33, 34, 16, 30, 37, 27, 24, 33, 44, 23, 55, 46, 34],
+  'Numbers': [54, 34, 51, 49, 31, 27, 89, 26, 23, 36, 35, 16, 33, 45, 41, 50, 13, 32, 22, 29, 35, 41, 30, 25, 18, 65, 23, 31, 40, 16, 54, 42, 56, 29, 34, 13],
+  'Deuteronomy': [46, 37, 29, 49, 33, 25, 26, 20, 29, 22, 32, 32, 18, 29, 23, 22, 20, 22, 21, 20, 23, 30, 25, 22, 19, 19, 26, 68, 29, 20, 30, 52, 29, 12],
+  'Joshua': [18, 24, 17, 24, 15, 27, 26, 35, 27, 43, 23, 24, 33, 15, 63, 10, 18, 28, 51, 9, 45, 34, 16, 33],
+  'Judges': [36, 23, 31, 24, 31, 40, 25, 35, 57, 18, 40, 15, 25, 20, 20, 31, 13, 31, 30, 48, 25],
+  'Ruth': [22, 23, 18, 22],
+  '1 Samuel': [28, 36, 21, 22, 12, 21, 17, 22, 27, 27, 15, 25, 23, 52, 35, 23, 58, 30, 24, 42, 15, 23, 29, 22, 44, 25, 12, 25, 11, 31, 13],
+  '2 Samuel': [27, 32, 39, 12, 25, 23, 29, 18, 13, 19, 27, 31, 39, 33, 37, 23, 29, 33, 43, 26, 22, 51, 39, 25],
+  '1 Kings': [53, 46, 28, 34, 18, 38, 51, 66, 28, 29, 43, 33, 34, 31, 34, 34, 24, 46, 21, 43, 29, 53],
+  '2 Kings': [18, 25, 27, 44, 27, 33, 20, 29, 37, 36, 21, 21, 25, 29, 38, 20, 41, 37, 37, 21, 26, 20, 37, 20, 30],
+  '1 Chronicles': [54, 55, 24, 43, 26, 81, 40, 40, 44, 14, 47, 40, 14, 17, 29, 43, 27, 17, 19, 8, 30, 19, 32, 31, 31, 32, 34, 21, 30],
+  '2 Chronicles': [17, 18, 17, 22, 14, 42, 22, 18, 31, 19, 23, 16, 22, 15, 19, 14, 19, 34, 11, 37, 20, 12, 21, 27, 28, 23, 9, 27, 36, 27, 21, 33, 25, 33, 27, 23],
+  'Ezra': [11, 70, 13, 24, 17, 22, 28, 36, 15, 44],
+  'Nehemiah': [11, 20, 32, 23, 19, 19, 73, 18, 38, 39, 36, 47, 31],
+  'Esther': [22, 23, 15, 17, 14, 14, 10, 17, 32, 3],
+  'Job': [22, 13, 26, 21, 27, 30, 21, 22, 35, 22, 20, 25, 28, 22, 35, 22, 16, 21, 29, 29, 34, 30, 17, 25, 6, 14, 23, 28, 25, 31, 40, 22, 33, 37, 16, 33, 24, 41, 30, 24, 34, 17],
+  'Psalms': [6, 12, 8, 8, 12, 10, 17, 9, 20, 18, 7, 8, 6, 7, 5, 11, 15, 50, 14, 9, 13, 31, 6, 10, 22, 12, 14, 9, 11, 12, 24, 11, 22, 22, 28, 12, 40, 22, 13, 17, 13, 11, 5, 26, 17, 11, 9, 14, 20, 23, 19, 9, 6, 7, 23, 13, 11, 11, 17, 12, 8, 12, 11, 10, 13, 20, 7, 35, 36, 5, 24, 20, 28, 23, 10, 12, 20, 72, 13, 19, 16, 8, 18, 12, 13, 17, 7, 18, 52, 17, 16, 15, 5, 23, 11, 13, 12, 9, 9, 5, 8, 28, 22, 35, 45, 48, 43, 13, 31, 7, 10, 10, 9, 8, 18, 19, 2, 29, 176, 7, 8, 9, 4, 8, 5, 6, 5, 6, 8, 8, 3, 18, 3, 3, 21, 26, 9, 8, 24, 13, 10, 7, 12, 15, 21, 10, 20, 14, 9, 6],
+  'Proverbs': [33, 22, 35, 27, 23, 35, 27, 36, 18, 32, 31, 28, 25, 35, 33, 33, 28, 24, 29, 30, 31, 29, 35, 34, 28, 28, 27, 28, 27, 33, 31],
+  'Ecclesiastes': [18, 26, 22, 16, 20, 12, 29, 17, 18, 20, 10, 14],
+  'Song of Solomon': [17, 17, 11, 16, 16, 13, 13, 14],
+  'Isaiah': [31, 22, 26, 6, 30, 13, 25, 22, 21, 34, 16, 6, 22, 32, 9, 14, 14, 7, 25, 6, 17, 25, 18, 23, 12, 21, 13, 29, 24, 33, 9, 20, 24, 17, 10, 22, 38, 22, 8, 31, 29, 25, 28, 28, 25, 13, 15, 22, 26, 11, 23, 15, 12, 17, 13, 12, 21, 14, 21, 22, 11, 12, 19, 12, 25, 24],
+  'Jeremiah': [19, 37, 25, 31, 31, 30, 34, 22, 26, 25, 23, 17, 27, 22, 21, 21, 27, 23, 15, 18, 14, 30, 40, 10, 38, 24, 22, 17, 32, 24, 40, 44, 26, 22, 19, 32, 21, 28, 18, 16, 18, 22, 13, 30, 5, 28, 7, 47, 39, 46, 64, 34],
+  'Lamentations': [22, 22, 66, 22, 22],
+  'Ezekiel': [28, 10, 27, 17, 17, 14, 27, 18, 11, 22, 25, 28, 23, 23, 8, 63, 24, 32, 14, 49, 32, 31, 49, 27, 17, 21, 36, 26, 21, 26, 18, 32, 33, 31, 15, 38, 28, 23, 29, 49, 26, 20, 27, 31, 25, 24, 23, 35],
+  'Daniel': [21, 49, 30, 37, 31, 28, 28, 27, 27, 21, 45, 13],
+  'Hosea': [11, 23, 5, 19, 15, 11, 16, 14, 17, 15, 12, 14, 16, 9],
+  'Joel': [20, 32, 21],
+  'Amos': [15, 16, 15, 13, 27, 14, 17, 14, 15],
+  'Obadiah': [21],
+  'Jonah': [17, 10, 10, 11],
+  'Micah': [16, 13, 12, 13, 15, 16, 20],
+  'Nahum': [15, 13, 19],
+  'Habakkuk': [17, 20, 19],
+  'Zephaniah': [18, 15, 20],
+  'Haggai': [15, 23],
+  'Zechariah': [21, 13, 10, 14, 11, 15, 14, 23, 17, 12, 17, 14, 9, 21],
+  'Malachi': [14, 17, 18, 6],
+  'Matthew': [25, 23, 17, 25, 48, 34, 29, 34, 38, 42, 30, 50, 58, 36, 39, 28, 27, 35, 30, 34, 46, 46, 39, 51, 46, 75, 66, 20],
+  'Mark': [45, 28, 35, 41, 43, 56, 37, 38, 50, 52, 33, 44, 37, 72, 47, 20],
+  'Luke': [80, 52, 38, 44, 39, 49, 50, 56, 62, 42, 54, 59, 35, 35, 32, 31, 37, 43, 48, 47, 38, 71, 56, 53],
+  'John': [51, 25, 36, 54, 47, 71, 53, 59, 41, 42, 57, 50, 38, 31, 27, 33, 26, 40, 42, 31, 25],
+  'Acts': [26, 47, 26, 37, 42, 15, 60, 40, 43, 48, 30, 25, 52, 28, 41, 40, 34, 28, 41, 38, 40, 30, 35, 27, 27, 32, 44, 31],
+  'Romans': [32, 29, 31, 25, 21, 23, 25, 39, 33, 21, 36, 21, 14, 23, 33, 27],
+  '1 Corinthians': [31, 16, 23, 21, 13, 20, 40, 13, 27, 33, 34, 31, 13, 40, 58, 24],
+  '2 Corinthians': [24, 17, 18, 18, 21, 18, 16, 24, 15, 18, 33, 21, 14],
+  'Galatians': [24, 21, 29, 31, 26, 18],
+  'Ephesians': [23, 22, 21, 32, 33, 24],
+  'Philippians': [30, 30, 21, 23],
+  'Colossians': [29, 23, 25, 18],
+  '1 Thessalonians': [10, 20, 13, 18, 28],
+  '2 Thessalonians': [12, 17, 18],
+  '1 Timothy': [20, 15, 16, 16, 25, 21],
+  '2 Timothy': [18, 26, 17, 22],
+  'Titus': [16, 15, 15],
+  'Philemon': [25],
+  'Hebrews': [14, 18, 19, 16, 14, 20, 28, 13, 28, 39, 40, 29, 25],
+  'James': [27, 26, 18, 17, 20],
+  '1 Peter': [25, 25, 22, 19, 14],
+  '2 Peter': [21, 22, 18],
+  '1 John': [10, 29, 24, 21, 21],
+  '2 John': [13],
+  '3 John': [15],
+  'Jude': [25],
+  'Revelation': [20, 29, 22, 11, 14, 17, 17, 13, 21, 11, 19, 18, 18, 20, 8, 21, 18, 24, 21, 15, 27, 21],
+  };
+
   const EXTRA_BOOK_ALIASES = {
   Genesis: ['genese', 'jenesis', 'oriki', 'genisis'],
   Exodus: ['exodo', 'exode', 'eksodu', 'ekisodu'],
@@ -216,6 +292,36 @@
     if (!Number.isInteger(chapter) || chapter < 1) return false;
     const max = BOOK_CHAPTERS[book];
     return !max || chapter <= max;
+  }
+
+  function chapterVerseCount(book, chapter) {
+    const counts = BOOK_VERSE_COUNTS[book];
+    if (!counts || !Number.isInteger(chapter) || chapter < 1) return null;
+    return counts[chapter - 1] || null;
+  }
+
+  /* What is past the end of the book, named the way an operator reads it:
+     'John 3 has 36 verses'. Null when the range is inside the canon, and null
+     for a range that is malformed rather than out of bounds — that is a
+     different refusal and validateRange already makes it. */
+  function rangeProblem(book, range) {
+    if (!range) return null;
+    const { chapterStart, chapterEnd, verseStart = null, verseEnd = null } = range;
+    if (!Number.isInteger(chapterStart) || !Number.isInteger(chapterEnd)) return null;
+    if (chapterStart < 1 || chapterEnd < 1) return null;
+    const maxChapter = BOOK_CHAPTERS[book];
+    if (maxChapter && chapterStart > maxChapter) return `${book} has ${maxChapter} chapters`;
+    if (maxChapter && chapterEnd > maxChapter) return `${book} has ${maxChapter} chapters`;
+    if (verseStart == null) return null;
+    if (!Number.isInteger(verseStart) || verseStart < 1) return null;
+    const startCount = chapterVerseCount(book, chapterStart);
+    if (startCount && verseStart > startCount) return `${book} ${chapterStart} has ${startCount} verses`;
+    if (verseEnd == null) return null;
+    if (!Number.isInteger(verseEnd) || verseEnd < 1) return null;
+    const endChapter = chapterStart === chapterEnd ? chapterStart : chapterEnd;
+    const endCount = chapterVerseCount(book, endChapter);
+    if (endCount && verseEnd > endCount) return `${book} ${endChapter} has ${endCount} verses`;
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -428,7 +534,7 @@
     } else if (verseEnd != null) {
       if (!Number.isInteger(verseEnd) || verseEnd < 1) return false;
     }
-    return true;
+    return rangeProblem(book, range) === null;
   }
 
   function formatRange(book, range) {
@@ -465,7 +571,7 @@
     return range.verseStart != null && range.verseEnd != null && range.verseEnd !== range.verseStart;
   }
 
-  function buildParsedResult({ raw, book, bookInput, ranges, hasColon, spoken, markers }) {
+  function buildParsedResult({ raw, book, bookInput, ranges, hasColon, spoken, markers, outOfRange }) {
     const hasVerse = ranges.some((range) => range.verseStart != null);
     const chapterStart = Math.min.apply(null, ranges.map((range) => range.chapterStart));
     const chapterEnd = Math.max.apply(null, ranges.map((range) => range.chapterEnd));
@@ -524,11 +630,13 @@
         verseEnd: range.verseEnd == null ? null : range.verseEnd
       })),
       verseNumbers,
-      displayRef
+      displayRef,
+      outOfRange: !!outOfRange
     };
   }
 
-  function parseNumericRest(rawRest, book) {
+  function parseNumericRest(rawRest, book, opts) {
+    const options = opts || {};
     let rest = foldText(rawRest)
       .replace(/[\u2013\u2014\u2212]/g, '-')
       .trim();
@@ -544,6 +652,19 @@
     const ranges = [];
     let context = null;
     let sawColon = /:/.test(rest);
+    let outOfRange = false;
+    /* A range past the end of the canon is refused, and the refusal is named.
+       A caller that can check the loaded translation instead (the panel does)
+       asks for the range anyway and decides for itself. */
+    const accept = (range) => {
+      if (validateRange(book, range)) return true;
+      const problem = rangeProblem(book, range);
+      if (!problem) return false;
+      if (options.problems) options.problems.push(problem);
+      if (!options.allowOutOfRange) return false;
+      outOfRange = true;
+      return true;
+    };
 
     for (let index = 0; index < rawPieces.length; index += 1) {
       let piece = rawPieces[index].trim();
@@ -562,7 +683,7 @@
           verseStart: Number(m[2]),
           verseEnd: Number(m[4])
         };
-        if (!validateRange(book, range)) return null;
+        if (!accept(range)) return null;
         ranges.push(range);
         context = { kind: 'verse', chapter: range.chapterEnd };
         continue;
@@ -574,7 +695,7 @@
           verseStart: Number(m[2]),
           verseEnd: Number(m[3])
         };
-        if (!validateRange(book, range)) return null;
+        if (!accept(range)) return null;
         ranges.push(range);
         context = { kind: 'verse', chapter: range.chapterStart };
         continue;
@@ -583,14 +704,14 @@
         const chapter = Number(m[1]);
         if (m[2] === '') {
           const range = { chapterStart: chapter, chapterEnd: chapter, verseStart: null, verseEnd: null };
-          if (!validateRange(book, range)) return null;
+          if (!accept(range)) return null;
           ranges.push(range);
           context = { kind: 'chapter', chapter };
           continue;
         }
         const verse = Number(m[2]);
         const range = { chapterStart: chapter, chapterEnd: chapter, verseStart: verse, verseEnd: verse };
-        if (!validateRange(book, range)) return null;
+        if (!accept(range)) return null;
         ranges.push(range);
         context = { kind: 'verse', chapter };
         continue;
@@ -605,12 +726,12 @@
             verseStart: first,
             verseEnd: second
           };
-          if (!validateRange(book, range)) return null;
+          if (!accept(range)) return null;
           ranges.push(range);
           continue;
         }
         const range = { chapterStart: first, chapterEnd: second, verseStart: null, verseEnd: null };
-        if (!validateRange(book, range)) return null;
+        if (!accept(range)) return null;
         ranges.push(range);
         context = { kind: 'chapter', chapter: second };
         continue;
@@ -624,12 +745,12 @@
             verseStart: value,
             verseEnd: value
           };
-          if (!validateRange(book, range)) return null;
+          if (!accept(range)) return null;
           ranges.push(range);
           continue;
         }
         const range = { chapterStart: value, chapterEnd: value, verseStart: null, verseEnd: null };
-        if (!validateRange(book, range)) return null;
+        if (!accept(range)) return null;
         ranges.push(range);
         context = { kind: 'chapter', chapter: value };
         continue;
@@ -637,10 +758,11 @@
       return null;
     }
     if (!ranges.length) return null;
-    return { ranges, hasColon: sawColon, spoken: false, markers: hadMarkers };
+    return { ranges, hasColon: sawColon, spoken: false, markers: hadMarkers, outOfRange };
   }
 
-  function parseSpokenRest(rawRest, book) {
+  function parseSpokenRest(rawRest, book, opts) {
+    const options = opts || {};
     const cleaned = foldText(rawRest)
       .replace(/[\u2013\u2014\u2212]/g, '-')
       .replace(/[,.;!?]+/g, ' ');
@@ -661,18 +783,28 @@
     let chapter = null;
     let verseStart = null;
     let verseEnd = null;
+    let outOfRange = false;
+    const chapterInsideCanon = () => {
+      if (isValidChapter(book, chapter)) return true;
+      const max = BOOK_CHAPTERS[book];
+      if (!max || !Number.isInteger(chapter) || chapter < 1 || chapter <= max) return false;
+      if (options.problems) options.problems.push(`${book} has ${max} chapters`);
+      if (!options.allowOutOfRange) return false;
+      outOfRange = true;
+      return true;
+    };
     if (groups.length === 1) {
       chapter = groups[0].value;
-      if (!isValidChapter(book, chapter)) return null;
+      if (!chapterInsideCanon()) return null;
     } else if (groups.length === 2) {
       chapter = groups[0].value;
       verseStart = groups[1].value;
-      if (!isValidChapter(book, chapter) || !Number.isInteger(verseStart) || verseStart < 1) return null;
+      if (!chapterInsideCanon() || !Number.isInteger(verseStart) || verseStart < 1) return null;
     } else if (groups.length === 3 && groups[1].connector) {
       chapter = groups[0].value;
       verseStart = groups[1].value;
       verseEnd = groups[2].value;
-      if (!isValidChapter(book, chapter) || verseStart < 1 || verseEnd < verseStart) return null;
+      if (!chapterInsideCanon() || verseStart < 1 || verseEnd < verseStart) return null;
     } else {
       return null;
     }
@@ -688,21 +820,28 @@
         verseEnd: verseEnd == null ? verseStart : verseEnd
       };
     }
-    if (!validateRange(book, range)) return null;
+    if (!validateRange(book, range)) {
+      const problem = rangeProblem(book, range);
+      if (!problem) return null;
+      if (options.problems) options.problems.push(problem);
+      if (!options.allowOutOfRange) return null;
+      outOfRange = true;
+    }
     return {
       ranges: [range],
       hasColon: false,
       spoken: true,
-      markers: sawMarkers
+      markers: sawMarkers,
+      outOfRange
     };
   }
 
-  function parseRestForBook(book, rawRest, raw, bookInput) {
+  function parseRestForBook(book, rawRest, raw, bookInput, opts) {
     const rest = String(rawRest || '').trim();
     if (!rest) return null;
     const hadColon = rest.includes(':');
     if (/\d/.test(rest)) {
-      const numeric = parseNumericRest(rest, book);
+      const numeric = parseNumericRest(rest, book, opts);
       if (!numeric) return null;
       return buildParsedResult({
         raw,
@@ -711,10 +850,11 @@
         ranges: numeric.ranges,
         hasColon: hadColon || numeric.hasColon,
         spoken: false,
-        markers: numeric.markers
+        markers: numeric.markers,
+        outOfRange: numeric.outOfRange
       });
     }
-    const spoken = parseSpokenRest(rest, book);
+    const spoken = parseSpokenRest(rest, book, opts);
     if (spoken) {
       return buildParsedResult({
         raw,
@@ -723,13 +863,15 @@
         ranges: spoken.ranges,
         hasColon: hadColon,
         spoken: true,
-        markers: spoken.markers
+        markers: spoken.markers,
+        outOfRange: spoken.outOfRange
       });
     }
     return null;
   }
 
-  function parseReference(raw) {
+  function parseReference(raw, opts) {
+    const options = opts || {};
     if (typeof raw !== 'string') return null;
     if (!raw.trim()) return null;
     const prepared = prepareInput(raw);
@@ -750,10 +892,30 @@
       if (!book) continue;
       const rest = tokens.slice(count).join(' ');
       if (!rest) continue;
-      const parsed = parseRestForBook(book, rest, raw, normalizeBookInput(cleanCandidate));
+      const parsed = parseRestForBook(book, rest, raw, normalizeBookInput(cleanCandidate), options);
       if (parsed) return parsed;
     }
     return null;
+  }
+
+  /* The reference a caller asked for even though it runs past the end of the
+     canon, so a caller that can look at the loaded translation can decide for
+     itself. Null when the input is not a reference at all. */
+  function parseReferenceLoose(raw) {
+    return parseReference(raw, { allowOutOfRange: true });
+  }
+
+  /* Why a reference was refused, in the operator's words, or null when nothing
+     shaped like a reference was refused. 'John 3:999' answers 'John 3:999 —
+     John 3 has 36 verses'; 'Zebra 3:1' answers nothing, because no book was
+     named. */
+  function referenceRefusal(raw) {
+    const problems = [];
+    if (parseReference(raw, { problems })) return null;
+    if (!problems.length) return null;
+    const loose = parseReferenceLoose(raw);
+    const named = (loose && loose.displayRef) ? `${loose.displayRef} — ` : '';
+    return `${named}${problems[0]}`;
   }
 
   // ---------------------------------------------------------------------------
@@ -1085,6 +1247,9 @@
     BOOK_CHAPTERS,
     normalizeBookName,
     parseReference,
+    parseReferenceLoose,
+    referenceRefusal,
+    chapterVerseCount,
     buildPassageSnapshot,
     extractReferences,
     extractContextualHints,
