@@ -369,6 +369,51 @@ function loadSearchGuardHarness(refApi, kjvChapters) {
   };
 }
 
+/* The comparison column's verse, from the real panel module: a chapter the two
+   translations number differently must not pair two different verses. */
+function loadDualVerseHarness() {
+  const sandbox = {
+    console,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    document: {
+      readyState: 'complete',
+      addEventListener: () => {},
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      body: {},
+      createDocumentFragment: () => makeFakeNode('fragment'),
+      createTextNode: (text) => makeFakeNode('text', text),
+      createElement: (tag) => makeFakeNode(tag)
+    }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/panel/songs-and-bible.js'), 'utf8'), sandbox, {
+    filename: path.join(ROOT, 'js/panel/songs-and-bible.js')
+  });
+  const pagesFor = (item) => String(item.content || '')
+    .split('\n')
+    .filter((line) => /^\d+\s/.test(line))
+    .map((line) => ({ raw: line, text: line, verseCount: 1, startVerse: line.split(' ')[0], tag: 'Scripture' }));
+  sandbox.getPagesFromItem = (item) => pagesFor(item);
+  sandbox.getIsBibleItem = (item) => !!(item && item.version);
+  sandbox.extractBookAndChapter = (item) => ({ book: item.book || null, chap: item.chapter || null });
+  sandbox.findBibleChapterIndex = (version, book, chap) => {
+    const list = sandbox.bibles[version] || [];
+    return list.findIndex((entry) => entry.book === book && String(entry.chapter) === String(chap));
+  };
+  sandbox.dualVersionModeEnabled = false;
+  sandbox.dualVersionSecondaryId = null;
+  sandbox.currentIndex = 0;
+  const notice = { hidden: true, textContent: '' };
+  sandbox.__notice = notice;
+  sandbox.document.getElementById = (id) => (id === 'dual-verse-notice' ? notice : null);
+  return sandbox;
+}
+
 function expectEqual(actual, expected, label) {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(actual)), expected, label);
 }function checkFields(actual, expected, label) {
@@ -418,6 +463,7 @@ const panelSandbox = createPanelSandbox(ref, kjvChapters);
 const panel = panelSandbox.__panelApi;
 const enter = loadEnterHarness(ref, kjvChapters);
 const guard = loadSearchGuardHarness(ref, kjvChapters);
+const dual = loadDualVerseHarness();
 
 // ---------------------------------------------------------------------------
 // Module: book normalisation and aliases
@@ -1393,6 +1439,58 @@ test('a song stops at its own last line instead of walking into a chapter', () =
   guard.sandbox.currentIndex = 0;
   guard.sandbox.lineCursor = 1;
   assert.strictEqual(guard.sandbox.stepBibleChapter(1), false, 'a song is not a Bible chapter');
+});
+
+// ---------------------------------------------------------------------------
+// The comparison column's verse (row 4.9)
+// ---------------------------------------------------------------------------
+
+test('the comparison column is found by verse number, not by page position', () => {
+  /* 3 John 1: fourteen verses in the KJV, fifteen in the NASB. */
+  const kjv = { version: 'KJV', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 14 }, (_, i) => `${i + 1} kjv ${i + 1}`).join('\n') };
+  const nasb = { version: 'NASB', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 15 }, (_, i) => `${i + 1} nasb ${i + 1}`).join('\n') };
+  dual.bibles = { KJV: [kjv], NASB: [nasb] };
+  const resolved = dual.resolveDualSecondaryPage(nasb, '14', 13);
+  assert.strictEqual(resolved.missing, false, 'the NASB has a verse 14');
+  assert.strictEqual(resolved.page.startVerse, '14', 'and it is the one with that number');
+  assert.ok(/nasb 14/.test(resolved.page.raw), `the row is the NASB's own verse 14, got ${resolved.page.raw}`);
+});
+
+test('a verse the other translation does not have is said so, not filled in', () => {
+  const kjv = { version: 'KJV', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 14 }, (_, i) => `${i + 1} kjv ${i + 1}`).join('\n') };
+  const nasb = { version: 'NASB', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 15 }, (_, i) => `${i + 1} nasb ${i + 1}`).join('\n') };
+  dual.bibles = { KJV: [kjv], NASB: [nasb] };
+  const resolved = dual.resolveDualSecondaryPage(kjv, '15', 14);
+  assert.strictEqual(resolved.missing, true, 'the KJV has no verse 15 in that chapter');
+  assert.strictEqual(resolved.page, null, 'and the column is left empty rather than clamped to the last verse');
+});
+
+test('the dock says when the comparison column has nothing to show', () => {
+  const kjv = { version: 'KJV', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 14 }, (_, i) => `${i + 1} kjv ${i + 1}`).join('\n') };
+  const nasb = { version: 'NASB', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 15 }, (_, i) => `${i + 1} nasb ${i + 1}`).join('\n') };
+  dual.bibles = { KJV: [kjv], NASB: [nasb] };
+  dual.dualVersionModeEnabled = true;
+  dual.dualVersionSecondaryId = 'KJV';
+  dual.currentIndex = 0;
+  dual.updateDualVerseNotice(nasb, 14);
+  assert.strictEqual(dual.__notice.hidden, false, 'the notice is shown');
+  assert.strictEqual(dual.__notice.textContent, 'This translation has no verse here.');
+  dual.updateDualVerseNotice(nasb, 13);
+  assert.strictEqual(dual.__notice.hidden, true, 'and it goes when the verse is there');
+  assert.strictEqual(dual.__notice.textContent, '');
+});
+
+test('no notice without a comparison translation', () => {
+  const kjv = { version: 'KJV', book: '3 John', chapter: '1', title: '3 John 1', content: '1 kjv 1\n2 kjv 2' };
+  dual.bibles = { KJV: [kjv] };
+  dual.dualVersionModeEnabled = false;
+  dual.dualVersionSecondaryId = null;
+  dual.updateDualVerseNotice(kjv, 0);
+  assert.strictEqual(dual.__notice.hidden, true, 'single-translation mode says nothing');
+  dual.dualVersionModeEnabled = true;
+  dual.dualVersionSecondaryId = 'KJV';
+  dual.updateDualVerseNotice({ title: 'Amazing Grace', content: 'one\ntwo', id: 'song-1' }, 0);
+  assert.strictEqual(dual.__notice.hidden, true, 'a song has no comparison column');
 });
 
 // ---------------------------------------------------------------------------
