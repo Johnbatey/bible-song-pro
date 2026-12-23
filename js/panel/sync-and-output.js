@@ -49,6 +49,8 @@
         actionEl.textContent = aiDebugTrim(aiDebugState.action, 120);
         actionEl.className = 'ai-debug-value' + ((/live|selected|projected|connected|received/i).test(aiDebugState.action) ? ' is-ok' : ((/error|fail|missing|not found|unresolved|closed/i).test(aiDebugState.action) ? ' is-error' : ''));
       }
+      const closeMatchEl = document.getElementById('ai-debug-close-match');
+      if (closeMatchEl) closeMatchEl.textContent = aiDebugTrim(aiDebugState.closeMatch, 120);
     }
 
     function updateAiRelayDebugState(patch = {}) {
@@ -556,6 +558,33 @@
       api.requestQueryVector(text).catch(() => {});
       return api.cachedQueryVector(text);
     }
+
+    // ---- Close Match (Studio's close-match-history) -------------
+    // The verse that held the best slot and then lost it. Panel history only:
+    // it never touches the wall, the detection rules or the projection.
+    let aiCloseMatches = [];
+    let aiBestSlot = null;
+
+    function recordAiBestSlot(match, versionId) {
+      const api = window.BSPCloseMatches;
+      if (!api) return;
+      const next = api.bestSlotFrom(match, versionId, Date.now());
+      if (!next) return;
+      const handoff = api.handoffOnReplacement(aiBestSlot, next.reference);
+      if (handoff) aiCloseMatches = api.rememberCloseMatch(aiCloseMatches, handoff);
+      aiBestSlot = next;
+      updateAiRelayDebugState({
+        closeMatch: aiCloseMatches.length
+          ? `${aiCloseMatches.length} · ${aiCloseMatches[0].reference} (${api.closeMatchAge(aiCloseMatches[0].seenAt, Date.now())})`
+          : '-'
+      });
+    }
+
+    /* The history, for anything that wants to show it. A surface is a UI
+       decision, so this is the seam rather than a new element. */
+    window.bspGetAiCloseMatches = function bspGetAiCloseMatches() {
+      return aiCloseMatches.slice();
+    };
 
     function detectAiScriptureFromTranscript(payload, versionId, isFinal) {
       const detector = getAiLiveScriptureDetector();
@@ -1247,6 +1276,7 @@
         const detected = detectAiScriptureFromTranscript(d, versionId, isFinal);
         const bestHit = detected.bestHit;
         const suggestions = detected.suggestions;
+        recordAiBestSlot(bestHit, versionId);
 
         const hudPayload = {
           transcript: transcriptText,

@@ -514,6 +514,100 @@ test('a candidate the matrix does not cover keeps its place', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Cloud engine request options (Studio's deepgram-service.cjs)
+// ---------------------------------------------------------------------------
+
+function loadHelperScript(file) {
+  const box = { console };
+  box.window = box;
+  box.globalThis = box;
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), box, { filename: file });
+  return box;
+}
+
+test('the cloud engine asks Deepgram for the options Studio asks for', () => {
+  const box = loadHelperScript('helper-app/engine-deepgram.js');
+  const url = box.BSP_DEEPGRAM_BUILD_URL('nova-2', 'en');
+  const params = new URL(url).searchParams;
+  assert.strictEqual(params.get('model'), 'nova-2');
+  assert.strictEqual(params.get('language'), 'en');
+  assert.strictEqual(params.get('punctuate'), 'true');
+  /* smart_format is what turns "3 16" into "3:16" before the parser sees it. */
+  assert.strictEqual(params.get('smart_format'), 'true');
+  assert.strictEqual(params.get('interim_results'), 'true');
+  /* Studio endpoints at 250, not our old 400. */
+  assert.strictEqual(params.get('endpointing'), '250');
+  assert.strictEqual(params.get('vad_events'), 'true');
+  assert.strictEqual(params.get('utterance_end_ms'), '1000');
+  /* The book names are boosted, and the two words that frame a citation. */
+  const keywords = params.getAll('keywords');
+  assert.ok(keywords.includes('Psalms:2.5'), 'Psalms is boosted');
+  assert.ok(keywords.includes('Corinthians:2.5'), 'Corinthians is boosted');
+  assert.ok(keywords.includes('Chapter:2.0'));
+  assert.ok(keywords.includes('Verse:2.0'));
+  assert.strictEqual(keywords.length, box.BSP_DEEPGRAM_KEYWORDS.length + 2);
+});
+
+test('the cloud engine leaves the language off when it is auto', () => {
+  const box = loadHelperScript('helper-app/engine-deepgram.js');
+  const params = new URL(box.BSP_DEEPGRAM_BUILD_URL('nova-3', 'auto')).searchParams;
+  assert.strictEqual(params.get('language'), null);
+  assert.strictEqual(params.get('model'), 'nova-3');
+});
+
+// ---------------------------------------------------------------------------
+// Close Match history (Studio's close-match-history.ts)
+// ---------------------------------------------------------------------------
+
+test('Close Match remembers the verse that lost the best slot, and only then', () => {
+  const box = loadHelperScript('js/panel/close-match-history.js');
+  const api = box.BSPCloseMatches;
+  const slot = (reference, at) => ({ reference, book: 'John', chapter: 3, verse: 16, text: 'x', version: 'KJV', score: 0.9, mode: 'verbatim', at });
+
+  /* Same verse again is not a replacement. */
+  assert.strictEqual(api.handoffOnReplacement(slot('John 3:16', 1), 'John 3:16'), null);
+  /* No detection at all leaves the slot as it was. */
+  assert.strictEqual(api.handoffOnReplacement(slot('John 3:16', 1), null), null);
+  assert.strictEqual(api.handoffOnReplacement(null, 'John 3:16'), null);
+
+  const row = api.handoffOnReplacement(slot('John 3:16', 1000), 'Romans 8:28');
+  assert.ok(row);
+  assert.strictEqual(row.reference, 'John 3:16');
+  assert.strictEqual(row.seenAt, 1000);
+  assert.strictEqual(row.score, 0.9);
+});
+
+test('Close Match keeps six verses, newest first, one row per verse', () => {
+  const box = loadHelperScript('js/panel/close-match-history.js');
+  const api = box.BSPCloseMatches;
+  const row = (reference, at) => ({ reference, book: 'John', chapter: 3, verse: 16, text: '', version: 'KJV', score: null, mode: null, seenAt: at });
+
+  let list = [];
+  for (let i = 0; i < 8; i += 1) list = api.rememberCloseMatch(list, row(`Ref ${i}`, i));
+  assert.strictEqual(list.length, api.CLOSE_MATCH_CAP);
+  assert.strictEqual(list[0].reference, 'Ref 7', 'newest first');
+  assert.strictEqual(list[5].reference, 'Ref 2', 'old rows fall off the end');
+
+  /* A verse seen again is bumped, not duplicated. */
+  list = api.rememberCloseMatch(list, row('Ref 3', 99));
+  assert.strictEqual(list.length, api.CLOSE_MATCH_CAP);
+  assert.strictEqual(list[0].reference, 'Ref 3');
+  assert.strictEqual(list.filter((entry) => entry.reference === 'Ref 3').length, 1);
+});
+
+test('Close Match counts its rows plus the suggestions after the best one', () => {
+  const box = loadHelperScript('js/panel/close-match-history.js');
+  const api = box.BSPCloseMatches;
+  assert.strictEqual(api.closeMatchColumnCount(0, 0), 0);
+  assert.strictEqual(api.closeMatchColumnCount(0, 1), 0, 'the best match has its own panel');
+  assert.strictEqual(api.closeMatchColumnCount(2, 3), 4);
+  assert.strictEqual(api.closeMatchAge(1000, 1000), 'just now');
+  assert.strictEqual(api.closeMatchAge(1000, 12000), '11 s ago');
+  assert.strictEqual(api.closeMatchAge(1000, 121000), '2 min ago');
+});
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

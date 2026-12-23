@@ -13,13 +13,39 @@
   ];
   const DEFAULT_CLOUD_MODEL = 'nova-2';
 
+  /* The book names Deepgram is told to listen for. A preacher says "Psalms"
+     and "Corinthians" over a music bed; boosting them is what keeps the
+     recogniser from writing "salms" and "corinthians" into the transcript the
+     matcher then has to guess at. Ported from Studio's deepgram-service.cjs,
+     same boosts: 2.5 for a book, 2.0 for the two words that frame a citation. */
+  const KEYWORDS = [
+    'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
+    'Samuel', 'Kings', 'Chronicles', 'Ezra', 'Nehemiah', 'Esther', 'Job', 'Psalms',
+    'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Isaiah', 'Jeremiah', 'Lamentations',
+    'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum',
+    'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi', 'Matthew', 'Mark', 'Luke',
+    'John', 'Acts', 'Romans', 'Corinthians', 'Galatians', 'Ephesians', 'Philippians',
+    'Colossians', 'Thessalonians', 'Timothy', 'Titus', 'Philemon', 'Hebrews', 'James',
+    'Peter', 'Jude', 'Revelation'
+  ];
+
   function buildListenUrl(modelId, language) {
     const model = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
     const lang = String(language || '').trim().toLowerCase();
+    const keywords = KEYWORDS.map((word) => `&keywords=${encodeURIComponent(word)}:2.5`).join('')
+      + `&keywords=${encodeURIComponent('Chapter')}:2.0`
+      + `&keywords=${encodeURIComponent('Verse')}:2.0`;
     return 'wss://api.deepgram.com/v1/listen'
       + '?model=' + encodeURIComponent(model)
       + (lang && lang !== 'auto' ? '&language=' + encodeURIComponent(lang) : '')
-      + '&punctuate=true&interim_results=true&endpointing=400';
+      /* smart_format turns "3 16" into "3:16" and "first corinthians" into
+         "1 Corinthians", which is what the reference parser reads. endpointing
+         250 ends a turn sooner than our old 400, and utterance_end_ms 1000
+         closes an utterance after a second of silence so a trailing verse
+         number is not left hanging. */
+      + '&punctuate=true&smart_format=true&interim_results=true'
+      + '&endpointing=250&vad_events=true&utterance_end_ms=1000'
+      + keywords;
   }
 
   function buildMicUnavailableMessage() {
@@ -118,6 +144,16 @@
       this.socket.addEventListener('message', (event) => {
         let payload;
         try { payload = JSON.parse(event.data); } catch (_) { return; }
+        /* Deepgram closes an utterance after utterance_end_ms of silence. Studio
+           declares the event and nothing consumes it; ours reports it to the
+           helper's log so an operator debugging a dropped trailing verse number
+           can see the boundary arrive. It deliberately does not re-run a
+           detection: re-reading the same window would confirm a guess without
+           the second look the gate exists to require. */
+        if (payload && payload.type === 'UtteranceEnd') {
+          try { this.onStatus({ running: true, engine: 'deepgram', message: 'utterance end' }); } catch (_) {}
+          return;
+        }
         const text = payload && payload.channel && payload.channel.alternatives
           && payload.channel.alternatives[0] && payload.channel.alternatives[0].transcript;
         if (!text) return;
@@ -189,4 +225,8 @@
   root.BSPDeepgramEngine = DeepgramEngine;
   root.BSP_DEEPGRAM_MODELS = CLOUD_MODELS;
   root.BSP_DEEPGRAM_DEFAULT_MODEL = DEFAULT_CLOUD_MODEL;
+  /* Exposed so the verifier can read the query string the engine would open
+     without a microphone or a Deepgram key. */
+  root.BSP_DEEPGRAM_BUILD_URL = buildListenUrl;
+  root.BSP_DEEPGRAM_KEYWORDS = KEYWORDS;
 })(typeof window !== 'undefined' ? window : globalThis);
