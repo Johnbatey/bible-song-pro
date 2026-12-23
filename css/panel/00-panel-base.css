@@ -12609,6 +12609,16 @@
       max-width: 760px;
     }
 
+    /* A translation a saved selection named that the bundle no longer carries.
+       It sits above the buttons and stays until the operator changes version. */
+    .retired-bible-notice {
+      margin-bottom: 10px;
+      padding: 10px 14px;
+      border-style: solid;
+      border-color: rgba(255, 193, 94, 0.35);
+      color: var(--text-primary, #f2f2f2);
+    }
+
     .lyric-btn {
       flex: 1;
       width: 100%;

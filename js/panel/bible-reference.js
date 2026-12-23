@@ -80,12 +80,11 @@
   ALL_BOOKS.forEach((book) => { BOOK_CHAPTERS[book.name] = book.chapters; });
 
   /* Verses per chapter, so a reference past the end of a chapter is refused
-     instead of naming a verse that does not exist. The count is the largest any
-     bundled translation has for that chapter — KJV, NKJV, NASB and NLT disagree
-     in five chapters (3 John 1, Numbers 1 and 2, Revelation 12) — so the parser
-     never refuses a verse one of them carries. A translation imported later may
-     number its verses differently; the panel takes a refused reference when the
-     loaded version actually has it. */
+     instead of naming a verse that does not exist. These are the King James
+     counts, chapter for chapter, because the King James is the only translation
+     the panel bundles. A translation imported later may number its verses
+     differently, so the panel takes a refused reference when the loaded version
+     actually has it (parseReferenceLoose plus bibleReferenceHasVerses). */
   const BOOK_VERSE_COUNTS = {
   'Genesis': [31, 25, 24, 26, 32, 22, 24, 22, 29, 32, 32, 20, 18, 24, 21, 16, 27, 33, 38, 18, 34, 24, 20, 67, 34, 35, 46, 22, 35, 43, 55, 32, 20, 31, 29, 43, 36, 30, 23, 23, 57, 38, 34, 34, 28, 34, 31, 22, 33, 26],
   'Exodus': [22, 25, 22, 31, 23, 30, 25, 32, 35, 29, 10, 51, 22, 31, 27, 36, 16, 27, 25, 26, 36, 31, 33, 18, 40, 37, 21, 43, 46, 38, 18, 35, 23, 35, 35, 38, 29, 31, 43, 38],
@@ -150,9 +149,9 @@
   '2 Peter': [21, 22, 18],
   '1 John': [10, 29, 24, 21, 21],
   '2 John': [13],
-  '3 John': [15],
+  '3 John': [14],
   'Jude': [25],
-  'Revelation': [20, 29, 22, 11, 14, 17, 17, 13, 21, 11, 19, 18, 18, 20, 8, 21, 18, 24, 21, 15, 27, 21],
+  'Revelation': [20, 29, 22, 11, 14, 17, 17, 13, 21, 11, 19, 17, 18, 20, 8, 21, 18, 24, 21, 15, 27, 21],
   };
 
   const EXTRA_BOOK_ALIASES = {

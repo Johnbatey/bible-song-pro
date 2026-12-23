@@ -60,7 +60,27 @@
       const installed = Object.keys(bibles);
       const stored = Array.isArray(biblePinnedVersions) ? biblePinnedVersions : null;
       const ids = stored || installed.slice(0, BIBLE_PIN_SLOTS);
+      if (stored) stored.forEach((id) => { if (!installed.includes(id)) noteRetiredBibleVersion(id); });
       return ids.filter((id) => installed.includes(id)).slice(0, BIBLE_PIN_SLOTS);
+    }
+
+    /* Translations a saved selection named that the bundle no longer carries. The
+       panel falls back to one that is loaded and records the name here, so the
+       operator is told which translation went instead of finding a different
+       Bible on screen with no explanation. */
+    let retiredBibleVersions = [];
+
+    /* Records a translation a saved selection named that is not loaded, so the
+       notice can say which one went. Called from every place that reads a saved
+       version id, so a selection, a pin and a secondary translation all report. */
+    function noteRetiredBibleVersion(id) {
+      const versionId = String(id == null ? '' : id).trim();
+      if (!versionId || (bibles && bibles[versionId])) return;
+      if (!retiredBibleVersions.includes(versionId)) retiredBibleVersions.push(versionId);
+    }
+
+    function getRetiredBibleVersions() {
+      return retiredBibleVersions.slice();
     }
 
     function savePinnedBibleVersions(ids) {

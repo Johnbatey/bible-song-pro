@@ -1422,6 +1422,28 @@
       schedulePersistAppState();
     }
 
+    /* Re-sends the last payload the display accepted, with a fresh timestamp and
+       sequence so it is not dropped as a duplicate. Used when the live pointer
+       names a translation that is gone: the verse is still in the payload. */
+    function repostStoredLiveState() {
+      const stored = (lastLiveState && lastLiveState.kind === 'update') ? lastLiveState.payload : null;
+      if (!stored) return false;
+      const msg = { ...stored, ts: Date.now(), seq: nextSeq(), sceneLayers: getOutputSceneLayers() };
+      broadcastMessage(msg);
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ source: 'bsp-panel-parent', message: msg }, '*');
+        }
+      } catch (_) {}
+      embeddedProgramDisplayState = { kind: 'update', payload: msg };
+      syncEmbeddedProgramDisplay();
+      syncStandaloneOutputDirect();
+      syncLsProjectionPreview();
+      lastLiveState = { kind: 'update', payload: msg };
+      if (appState && appState.live) appState.live.lastLiveState = lastLiveState;
+      return true;
+    }
+
     function postClear(opts = {}) {
       if (isRestoringBackup) return;
       const msg = {
@@ -1565,7 +1587,15 @@
       } else {
         liveItem = songs[livePointer.index];
       }
-      if (!liveItem) return false;
+      if (!liveItem) {
+        /* The pointer names a translation the bundle no longer carries. The verse
+           it was showing is still in the stored payload, so the display is sent
+           that payload again rather than going blank. */
+        if (livePointer.kind === 'bible' && livePointer.version && !bibles[livePointer.version]) {
+          return repostStoredLiveState();
+        }
+        return false;
+      }
       const pendingSongSnapshot = (livePointer.kind === 'songs' && aiPendingSongPageSnapshot &&
         aiPendingSongPageSnapshot.songIndex === livePointer.index)
         ? aiPendingSongPageSnapshot.pageSnapshot

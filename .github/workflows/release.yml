@@ -16,8 +16,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The bundle ships public-domain scripture only. This runs before anything is
+  # built, so a release cannot carry a copyrighted translation: bibles/ holds the
+  # King James, and a copyrighted code in the manifest, a built wrapper or a
+  # source XML stops the workflow here.
+  licensing:
+    name: Check bundled scripture licensing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check bundled scripture licensing
+        run: node scripts/check-bible-licensing.cjs --strict
+
   build:
     name: Build ${{ matrix.label }}
+    needs: [licensing]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -131,6 +151,7 @@ jobs:
   # makes it, so this job zips those paths by hand.
   core:
     name: Build OBS Core zip
+    needs: [licensing]
     runs-on: ubuntu-latest
     steps:
       - name: Check out
