@@ -1833,10 +1833,10 @@
             });
         } else {
           const secondaryList = bibles[dualVersionSecondaryId];
-          const chapterIndexForSecondary = getDualBibleChapterIndex(liveItem, livePointer);
+          const chapterIndexForSecondary = findDualSecondaryChapterIndex(dualVersionSecondaryId, liveItem, livePointer);
           const secondaryItem = (secondaryList && chapterIndexForSecondary != null)
             ? secondaryList[chapterIndexForSecondary]
-            : (secondaryList ? secondaryList[livePointer.index] : null);
+            : null;
           if (secondaryItem) {
             /* The comparison column is the verse with this number in the other
                translation, not the page in this position: a chapter the two

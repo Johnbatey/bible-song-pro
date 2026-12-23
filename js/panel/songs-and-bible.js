@@ -1648,6 +1648,25 @@
       return null;
     }
 
+    /* The comparison column is the same *chapter* in the other translation, not
+       the chapter in the same position. An imported library orders its books its
+       own way — a Bible that puts the Psalms first has Genesis at index 1 — so a
+       position is only a fallback for a chapter the other translation does not
+       have under that name. */
+    function findDualSecondaryChapterIndex(secondaryVersionId, liveItem, pointer) {
+      const secondaryList = bibles[secondaryVersionId];
+      if (!Array.isArray(secondaryList) || !secondaryList.length) return null;
+      const fallback = getDualBibleChapterIndex(liveItem, pointer);
+      if (liveItem) {
+        const { book, chap } = extractBookAndChapter(liveItem);
+        if (book && chap) {
+          const found = findBibleChapterIndex(secondaryVersionId, book, chap, fallback == null ? 0 : fallback);
+          if (found >= 0 && found < secondaryList.length) return found;
+        }
+      }
+      return (fallback != null && fallback >= 0 && fallback < secondaryList.length) ? fallback : null;
+    }
+
     function resolveDualSecondaryRawForMeasurement(storedSnapshot, secondaryVersionId, pointer, lineCursor, liveItem) {
       if (storedSnapshot) {
         return storedSnapshot.raw || '';
@@ -1655,7 +1674,7 @@
       if (!secondaryVersionId || !pointer || typeof pointer.index !== 'number') {
         return '';
       }
-      const chapterIndex = getDualBibleChapterIndex(liveItem, pointer);
+      const chapterIndex = findDualSecondaryChapterIndex(secondaryVersionId, liveItem, pointer);
       if (chapterIndex == null) return '';
       const secondaryList = bibles[secondaryVersionId];
       if (!Array.isArray(secondaryList) || secondaryList.length === 0) return '';
