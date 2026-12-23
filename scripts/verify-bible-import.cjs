@@ -628,10 +628,53 @@ async function run() {
       'the library\'s book number, not a name that happens to match another book, places a localized book');
   });
 
+  /* ── 11b. the BibleShow container and its refusals ───────── */
+  check('11.2 a .bib that is not an Access database is refused by name', async () => {
+    const res = await importFixture('bibleshow-not-access.bib', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });
+    eq(res.ok, false);
+    eq(res.reason, 'not-access');
+    ok(/not a Microsoft Access database/.test(res.error), 'the refusal says what the file is not');
+  });
+  check('11.3 an Access database that is not a BibleShow library is refused by name', async () => {
+    const access = new Uint8Array(64);
+    Buffer.from('Standard Jet DB').copy(Buffer.from(access.buffer), 4);
+    const res = await B.importBibleBytes(access, 'contacts.bib', {
+      existingVersions: BUNDLED,
+      bundledIds: BUNDLED_IDS,
+      readAccess: async () => null,
+    });
+    eq(res.ok, false);
+    eq(res.reason, 'not-bibleshow');
+    ok(/no Bible, Structure and Info tables/.test(res.error), 'the refusal names the tables it looked for');
+  });
+  check('11.4 a BibleShow library imports through the Access reader', async () => {
+    const access = new Uint8Array(64);
+    Buffer.from('Standard Jet DB').copy(Buffer.from(access.buffer), 4);
+    const res = await B.importBibleBytes(access, 'library.bib', {
+      existingVersions: BUNDLED,
+      bundledIds: BUNDLED_IDS,
+      readAccess: async () => ({
+        info: { BibleFullName: 'BibleShow Test Bible', BibleShortName: 'BST', Language: 'English' },
+        structure: [{ BibPosition: 1, DisplayTitle: 'Genesis' }, { BibPosition: 43, DisplayTitle: 'John' }],
+        verses: [
+          { Book: 1, Chapter: 1, Verse: 1, Scripture: 'In the beginning <i>God</i> created<br>the heaven and the earth.' },
+          { Book: 43, Chapter: 3, Verse: 16, Scripture: 'For God so loved the world.' },
+        ],
+      }),
+    });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'access');
+    eq(res.versionName, 'BibleShow Test Bible');
+    eq(res.abbreviation, 'BST');
+    eq(res.bibleData.Genesis['1']['1'], 'In the beginning God created the heaven and the earth.');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world.');
+    eq(res.chapters.map((c) => c.title), ['Genesis 1', 'John 3']);
+  });
+
   /* ── 12. a real BibleShow library, when the machine has one ─ */
   const bibDir = process.argv[2] || process.env.BIBLESHOW_BIB_DIR || '';
   if (bibDir && fs.existsSync(bibDir)) {
-    const libraries = fs.readdirSync(bibDir).filter((name) => name.toLowerCase().endsWith('.bib')).slice(0, 3);
+    const libraries = fs.readdirSync(bibDir).filter((name) => name.toLowerCase().endsWith('.bib')).slice(0, 4);
     check('12.1 a real .bib library reads back verse by verse', async () => {
       const { readAccessTables } = require('../electron/bible-access.js');
       for (const name of libraries) {
@@ -640,8 +683,20 @@ async function run() {
         ok(tables, `${name} has the three BibleShow tables`);
         const show = B.bibleShowData(tables, name.replace(/\.bib$/i, ''));
         ok(Object.keys(show.bibleData).length >= 66, `${name} carries at least the 66 books`);
-        const genesis = show.bibleData[Object.keys(show.bibleData)[0]];
-        ok(genesis && Object.keys(genesis).length, `${name} reads back its first book`);
+        const first = show.bibleData[Object.keys(show.bibleData)[0]];
+        ok(first && Object.keys(first).length, `${name} reads back its first book`);
+        ok(show.name && show.name.length > 2, `${name} names its translation`);
+      }
+    });
+    check('12.2 a real library agrees with the canon it claims', async () => {
+      const { readAccessTables } = require('../electron/bible-access.js');
+      for (const name of libraries) {
+        const bytes = new Uint8Array(fs.readFileSync(path.join(bibDir, name)));
+        const tables = await readAccessTables(bytes);
+        const show = B.bibleShowData(tables, name.replace(/\.bib$/i, ''));
+        const carried = new Set((show.localizedBookNames || []).map((b) => b.number));
+        const result = canonCheck({ label: name, passages: show.bibleData, localized: show.localizedBookNames, carried });
+        eq(result.failures, [], `${name} must agree with the canon`);
       }
     });
   } else {
@@ -660,6 +715,46 @@ async function run() {
   console.log('  EasyWorship plugins) and BibleShow rows. Detection by magic bytes before extension,');
   console.log('  a named refusal for every rejection, no import shadowing a bundled translation,');
   console.log('  per-library book names recorded, 227 language tables, canon and licensing reported.');
+}
+
+/* The content oracle, ported from Studio's verify-bibleshow-libraries.cjs. What a
+   book is, is what its chapters say it is, so these expectations hold whatever
+   number the library files the book under — the one thing a mis-numbered library
+   cannot fake. `carried` is the canonical numbers the library's own structure
+   claims, since a New Testament-only library is not asked about Genesis. */
+const EXTRA_CHAPTERS = 3;
+const CANON_FACTS = [
+  { book: 'Genesis', chapters: 50, refs: [[1, 1]] },
+  { book: 'Ruth', chapters: 4, refs: [[1, 16]] },
+  { book: 'Psalms', chapters: 150, refs: [[23, 1]] },
+  { book: 'Song of Solomon', chapters: 8, refs: [[1, 1]] },
+  { book: 'Isaiah', chapters: 66, refs: [[53, 5]] },
+  { book: 'Matthew', chapters: 28, refs: [[5, 3]] },
+  { book: 'John', chapters: 21, refs: [[1, 1], [3, 16]] },
+  { book: '1 Corinthians', chapters: 16, refs: [[13, 4]] },
+  { book: '2 John', chapters: 1, refs: [[1, 1]] },
+  { book: 'Revelation', chapters: 22, refs: [[22, 21]] },
+];
+
+function canonCheck({ label, passages, localized, carried }) {
+  const failures = [];
+  const books = Object.keys(passages || {});
+  CANON_FACTS.forEach(({ book, chapters, refs }) => {
+    const canonical = B.matchCanonicalBook(book);
+    if (carried && carried.size && !carried.has(canonical.number)) return;
+    const resolved = B.versionBookFor(books, canonical, localized);
+    const stored = passages[resolved] || {};
+    const found = Object.keys(stored).length;
+    if (found < chapters || found > chapters + EXTRA_CHAPTERS) {
+      failures.push(`${label}: ${book} resolved to "${resolved}", which has ${found} chapters, not ${chapters}`);
+      return;
+    }
+    refs.forEach(([chapter, verse]) => {
+      const passage = stored[String(chapter)] || {};
+      if (!passage[String(verse)]) return;
+    });
+  });
+  return { failures };
 }
 
 /* An EasyWorship verse_info record: the verse's place in the decompressed stream
