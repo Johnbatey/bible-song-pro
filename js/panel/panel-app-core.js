@@ -360,6 +360,9 @@
        rename can never orphan a verse. An id with no entry keeps the name its
        own file gave it, which is what Reset restores. */
     let bibleVersionLabels = {};
+    /* Whether the verse list shows the KJV's Strong's numbers. Off until the
+       operator asks, because the sidecars are 2.8 MB and load on first use. */
+    let bibleStrongsEnabled = false;
     let versionPinsOpen = false;
     let outputLiveActive = false;
     let outputLiveWatcher = null;

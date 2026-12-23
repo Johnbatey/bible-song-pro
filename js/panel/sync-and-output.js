@@ -338,6 +338,8 @@
         appStateUpdatedAt = payload.stateUpdatedAt;
       }
       const stateValue = payload.appState || null;
+      const keepStrongs = bibleStrongsEnabled;
+      const keepLabels = bibleVersionLabels;
       let songRecords = Array.isArray(payload.songRecords) ? payload.songRecords : null;
       let bibleRecords = Array.isArray(payload.bibleRecords) ? payload.bibleRecords : null;
       if (!songRecords) {
@@ -347,6 +349,11 @@
         bibleRecords = Object.keys(bibles).map(name => buildBibleRecord(name, bibles[name] || [], { isNew: false }));
       }
       applyLoadedState(stateValue, songRecords, bibleRecords, { runInit: false, stateUpdatedAt: payload.stateUpdatedAt || 0 });
+      /* The display mirrors the corpus and the projection, not the panel's own
+         view preferences. A push from it must not turn the operator's Strong's
+         view off or forget what they renamed a translation to. */
+      bibleStrongsEnabled = keepStrongs;
+      bibleVersionLabels = keepLabels;
       saveState();
       const tasks = [];
       if (stateValue) {

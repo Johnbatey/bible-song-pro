@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
 const MODULE_PATH = path.join(ROOT, 'js/panel/bible-reference.js');
@@ -1682,15 +1683,159 @@ test('the drop position is the row under the pointer, or the end', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Strong's numbers and the word study (row 4.10)
+// ---------------------------------------------------------------------------
+
+/* The sidecars are packed as base64 of the gzipped files, so the panel's own
+   loader can be run here against the real bytes. */
+function loadStrongsHarness() {
+  const sandbox = {
+    console,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    atob,
+    Blob,
+    Response,
+    DecompressionStream,
+    document: {
+      readyState: 'complete',
+      addEventListener: () => {},
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      head: { appendChild: () => {} },
+      body: { appendChild: () => {} },
+      createElement: (tag) => makeFakeNode(tag)
+    }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/panel/strongs-and-word-study.js'), 'utf8'), sandbox, {
+    filename: path.join(ROOT, 'js/panel/strongs-and-word-study.js')
+  });
+  sandbox.extractBookAndChapter = (item) => ({ book: item.book || null, chap: item.chapter || null });
+  return sandbox;
+}
+
+function packedBase64(file) {
+  const source = fs.readFileSync(path.join(ROOT, 'bibles/strongs', file), 'utf8');
+  const match = source.match(/BSP_REGISTER_STRONGS_(?:TAGS|LEXICON)\("([A-Za-z0-9+/=]+)"\)/);
+  if (!match) throw new Error(`${file} does not carry a packed payload`);
+  return match[1];
+}
+
+const strongs = loadStrongsHarness();
+const strongsTests = [];
+function testAsync(name, fn) { strongsTests.push({ name, fn }); }
+
+testAsync('the packed tags are the file the reference app ships', async () => {
+  const packed = Buffer.from(packedBase64('KJV.js'), 'base64');
+  assert.strictEqual(
+    crypto.createHash('sha256').update(packed).digest('hex'),
+    'f388c7f189c43f07180f4ad3f47f7c294360789a83a50524ffe945dae1f79efb',
+    'the gzipped bytes are byte-identical to the published file'
+  );
+  strongs.BSP_REGISTER_STRONGS_TAGS(packed.toString('base64'));
+  const tags = await strongs.ensureStrongsTags();
+  assert.strictEqual(Object.keys(tags.books).length, 66, 'every book of the canon carries tags');
+});
+
+testAsync('the packed lexicon is the file the reference app ships', async () => {
+  const packed = Buffer.from(packedBase64('lexicon.js'), 'base64');
+  assert.strictEqual(
+    crypto.createHash('sha256').update(packed).digest('hex'),
+    'eb732a34b64795f3f5625f0abeac693405f397c3182df4971a110b8847f885c7',
+    'the gzipped bytes are byte-identical to the published file'
+  );
+  strongs.BSP_REGISTER_STRONGS_LEXICON(packed.toString('base64'));
+  const entries = await strongs.ensureStrongsLexicon();
+  assert.strictEqual(Object.keys(entries).length, 14197, '14,197 entries');
+  assert.strictEqual(entries.H430.lemma, '\u05d0\u05b1\u05dc\u05b9\u05d4\u05b4\u05d9\u05dd', 'H430 is the Hebrew for God');
+  assert.strictEqual(entries.G2316.language, 'Greek');
+});
+
+testAsync('every tagged verse lines up word for word with the bundled KJV', async () => {
+  const tags = await strongs.ensureStrongsTags();
+  let tagged = 0;
+  let untagged = 0;
+  const mismatched = [];
+  kjvChapters.forEach((chapter) => {
+    const byChapter = tags.books[chapter.book] && tags.books[chapter.book][String(chapter.chapter)];
+    String(chapter.content || '').split('\n').forEach((line) => {
+      const match = line.match(/^(\d+)\s+(.+)$/);
+      if (!match) return;
+      const [, verse, text] = match;
+      const codes = byChapter && byChapter[verse];
+      if (!Array.isArray(codes)) { untagged += 1; return; }
+      const words = String(text).split(/\s+/).filter(Boolean);
+      if (codes.length !== words.length) {
+        mismatched.push(`${chapter.book} ${chapter.chapter}:${verse} ${codes.length} codes / ${words.length} words`);
+        return;
+      }
+      tagged += 1;
+    });
+  });
+  assert.deepStrictEqual(mismatched.slice(0, 5), [], 'no verse is tagged against a different word count');
+  assert.ok(tagged > 30000, `most of the KJV is tagged, got ${tagged}`);
+  assert.ok(untagged < 400, `only the unaligned verses are plain, got ${untagged}`);
+});
+
+testAsync('a verse is drawn word by word with its numbers', async () => {
+  await strongs.ensureStrongsTags();
+  await strongs.ensureStrongsLexicon();
+  const item = { version: 'KJV', book: 'John', chapter: '3', title: 'John 3' };
+  const john3 = kjvChapters.find((entry) => entry.book === 'John' && String(entry.chapter) === '3');
+  const raw = String(john3.content || '').split('\n').find((line) => /^16\s/.test(line));
+  const words = raw.replace(/^16\s+/, '').split(/\s+/).filter(Boolean);
+  const page = { raw, text: '', verseCount: 1, startVerse: '16' };
+  const html = strongs.buildAnnotatedPageHtml(item, page);
+  assert.ok(html, 'the verse is tagged');
+  assert.ok(html.startsWith('<span class="jo-verse-sup">16</span>'), `the verse number leads, got ${html.slice(0, 60)}`);
+  assert.ok(/data-strongs="G2316"[^>]*>God</.test(html), 'God carries G2316');
+  assert.ok(/data-strongs="G25"[^>]*>loved</.test(html), 'loved carries G25');
+  assert.strictEqual((html.match(/class="strongs-tag"/g) || []).length, words.length, 'one number per word');
+});
+
+testAsync('a verse with no tags, and another translation, are drawn plainly', async () => {
+  await strongs.ensureStrongsTags();
+  const item = { version: 'KJV', book: 'John', chapter: '3', title: 'John 3' };
+  const untagged = { raw: '1 There was a man of the Pharisees', text: '', verseCount: 1, startVerse: '1' };
+  assert.strictEqual(strongs.buildAnnotatedPageHtml(item, { ...untagged, raw: '999 Not a verse' }), null, 'a verse the module does not know is plain');
+  const other = { version: 'NIV', book: 'John', chapter: '3', title: 'John 3' };
+  assert.strictEqual(strongs.buildAnnotatedPageHtml(other, { raw: '16 For God so loved the world', verseCount: 1, startVerse: '16' }), null, 'the tags are the KJV\'s and answer for nothing else');
+  const marked = { raw: '16 For [hl=#ff0000]God[/hl] so loved the world', verseCount: 1, startVerse: '16' };
+  assert.strictEqual(strongs.buildAnnotatedPageHtml(item, marked), null, 'a highlighted verse keeps its own rendering');
+});
+
+testAsync('a number resolves to its dictionary entry', async () => {
+  await strongs.ensureStrongsLexicon();
+  const entry = strongs.strongsEntry('g2316');
+  assert.ok(entry, 'the lookup is case-insensitive');
+  assert.strictEqual(entry.strongs, 'G2316');
+  assert.strictEqual(entry.transliteration, 'theós');
+  assert.ok(/supreme Divinity/.test(entry.gloss), `the gloss travels, got ${entry.gloss}`);
+  assert.strictEqual(strongs.strongsEntry('Z9999'), null, 'an unknown number answers nothing');
+});
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 
-const total = passed + failures.length;
-if (failures.length) {
-  failures.forEach((failure) => {
-    console.error(`FAIL ${failure.name}: ${failure.message}`);
-  });
-  console.error(`\n${passed}/${total} checks passed, ${failures.length} failed.`);
-  process.exit(1);
-}
-console.log(`PASS ${passed}/${total} checks against real KJV data (${kjvChapters.length} chapters).`);
+(async () => {
+  for (const item of strongsTests) {
+    try {
+      await item.fn();
+      passed += 1;
+    } catch (error) {
+      failures.push({ name: item.name, message: error.message });
+    }
+  }
+  const total = passed + failures.length;
+  if (failures.length) {
+    failures.forEach((failure) => {
+      console.error(`FAIL ${failure.name}: ${failure.message}`);
+    });
+    console.error(`\n${passed}/${total} checks passed, ${failures.length} failed.`);
+    process.exit(1);
+  }
+  console.log(`PASS ${passed}/${total} checks against real KJV data (${kjvChapters.length} chapters).`);
+})();
