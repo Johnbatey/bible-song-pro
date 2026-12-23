@@ -70,6 +70,9 @@
       --muted: var(--ink-2);
       --danger: var(--fault);
       --success: var(--ok);
+      /* A model that answered but is not the one picked: attention, not a
+         fault, so it is the accent rather than the error red. */
+      --warn: var(--signal);
     }
 
     body[data-theme="light"] {
@@ -551,6 +554,15 @@
       border-radius: var(--r-pill);
       transition: width 200ms linear;
     }
+    /* The licence and the required attribution for the model on screen. It
+       sits with the model, not in a separate credits page, because CC-BY-4.0
+       asks for the credit to travel with the thing it credits. */
+    #local-model-licence {
+      font-size: 10px;
+      line-height: 1.45;
+      color: var(--ink-3);
+    }
+    #local-model-licence:empty { display: none; }
 
     /* ---- Remote connect --------------------------------------------- */
     .remote {
@@ -794,11 +806,12 @@
     <div class="row hidden" id="local-model-row">
       <label for="local-model-select">Model</label>
       <select id="local-model-select">
-        <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny (50 MB download)</option>
-        <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base (bundled)</option>
-        <option value="Xenova/whisper-tiny.en">Whisper Tiny English (42 MB download)</option>
-        <option value="Xenova/whisper-tiny">Whisper Tiny Multilingual (43 MB download)</option>
-        <option value="Xenova/whisper-base">Whisper Base Multilingual (78 MB download)</option>
+        <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
+        <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
+        <option value="Xenova/whisper-tiny.en">Whisper Tiny (English) · 42MB download</option>
+        <option value="Xenova/whisper-tiny">Whisper Tiny (multilingual) · 43MB download</option>
+        <option value="Xenova/whisper-base">Whisper Base (multilingual) · 78MB download</option>
+        <option value="nvidia/parakeet-tdt-0.6b-v3">Parakeet TDT 0.6B v3 · 466MB download</option>
       </select>
       <button id="local-model-download" type="button" class="ghost compact">Download</button>
     </div>
@@ -816,6 +829,7 @@
       <div id="local-model-progress" style="display:none">
         <div id="local-model-progress-fill" style="width:0"></div>
       </div>
+      <div id="local-model-licence"></div>
     </div>
 
     <div class="row hidden" id="mic-row">
@@ -930,6 +944,7 @@
       localModelStatus:   document.getElementById('local-model-status'),
       localModelProgress: document.getElementById('local-model-progress'),
       localModelProgressFill: document.getElementById('local-model-progress-fill'),
+      localModelLicence:  document.getElementById('local-model-licence'),
       inputModeRow: document.getElementById('input-mode-row'),
       inputModeRemote: document.getElementById('input-mode-remote'),
       inputModeDesktop: document.getElementById('input-mode-desktop'),
@@ -1672,7 +1687,7 @@
           persistSetting({ localModelId: requested });
         }
         const modelId = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
-        const onState = ({ state, progress, message }) => updateLocalModelUi(state, progress, message);
+        const onState = ({ state, progress, message, level }) => updateLocalModelUi(state, progress, message, level);
         updateLocalModelUi('downloading', 0, 'Starting model download…');
         logEntry(`model download: ${modelId}`, 'info');
         window.bspHelperDownloadLocalModel(modelId, onState).catch((error) => {
@@ -1839,6 +1854,33 @@
       return !!bundled && !!value && bundled === value;
     }
 
+    /* The catalogue is the one list, so the licence and the attribution for the
+       model on screen are read from it rather than written a second time here. */
+    function modelEntry(modelId) {
+      const list = Array.isArray(window.BSP_LOCAL_MODEL_CATALOGUE) ? window.BSP_LOCAL_MODEL_CATALOGUE : [];
+      const value = String(modelId || '').trim();
+      return list.find((model) => model.id === value || model.key === value) || null;
+    }
+
+    function isParakeetModel(modelId) {
+      const model = modelEntry(modelId);
+      return !!model && model.family === 'parakeet';
+    }
+
+    function updateModelLicence() {
+      if (!els.localModelLicence) return;
+      const model = modelEntry(els.localModelSelect.value);
+      if (!model) {
+        els.localModelLicence.textContent = '';
+        return;
+      }
+      const parts = [];
+      if (model.licence) parts.push(`${model.licence} licence`);
+      if (model.languages) parts.push(model.languages);
+      if (model.attribution) parts.push(model.attribution);
+      els.localModelLicence.textContent = parts.join(' · ');
+    }
+
     function syncDownloadVisibility() {
       els.localModelDownload.style.display = isBundledModel(els.localModelSelect.value) ? 'none' : '';
     }
@@ -1897,6 +1939,7 @@
     function refreshEngineRows() {
       const kind    = els.engineSelect.value;
       els.engineLabel.textContent = engineLabelFor(kind);
+      updateModelLicence();
       const showMic = kind === 'deepgram' || kind === 'local';
       const showKey = kind === 'deepgram' || (REMOTE_CONTROL_MODE && !usesDesktopControlMode());
       const isLocal = kind === 'local';
@@ -1927,35 +1970,50 @@
           els.localModelProgress.style.display = 'none';
         } else {
           const st = window.bspHelperLocalModelState ? window.bspHelperLocalModelState() : { state: 'idle' };
-          updateLocalModelUi(st.state, 0, '');
+          updateLocalModelUi(st.state, 0, st.message || '', st.level || '');
         }
       }
     }
 
-    function updateLocalModelUi(state, progress, message) {
+    function updateLocalModelUi(state, progress, message, level) {
       localModelState = String(state || 'idle');
       localModelProgress = Math.max(0, Math.min(100, Math.round(progress || 0)));
       const stateLabels = {
         idle:        'No local model loaded yet.',
         downloading: 'Downloading… ' + Math.max(0, Math.min(100, Math.round(progress || 0))) + '%',
         loading:     message || 'Initializing model…',
-        ready:       'Model ready ✓',
+        /* The message names the recogniser that is open, or says which model
+           answered when the pick could not run. */
+        ready:       message || 'Model ready ✓',
         error:       message || 'Could not load model.'
       };
       els.localModelStatus.textContent = stateLabels[state] || stateLabels.idle;
-      els.localModelStatus.style.color = state === 'ready'
-        ? 'var(--success)'
-        : state === 'error'
-          ? 'var(--danger)'
-          : 'var(--muted)';
+      els.localModelStatus.style.color = level === 'warning'
+        ? 'var(--warn)'
+        : state === 'ready'
+          ? 'var(--success)'
+          : state === 'error'
+            ? 'var(--danger)'
+            : 'var(--muted)';
       const showBar = state === 'downloading' || state === 'loading';
       els.localModelProgress.style.display = showBar ? 'block' : 'none';
       const pct = state === 'loading' ? 100 : Math.max(0, Math.min(100, Math.round(progress || 0)));
       els.localModelProgressFill.style.width  = pct + '%';
       els.localModelProgressFill.style.opacity = state === 'loading' ? '0.6' : '1';
       const downloading = state === 'downloading' || state === 'loading';
-      if (state === 'ready') {
+      /* Parakeet's 466 MB is the one download worth being able to stop, so the
+         same button cancels it while it runs. */
+      const cancellable = downloading && isParakeetModel(els.localModelSelect.value);
+      if (level === 'warning') {
+        /* The model that answered is not the one picked, so the button offers
+           the fix rather than a tick. */
+        els.localModelDownload.textContent = 'Download Model';
+        els.localModelDownload.disabled    = false;
+      } else if (state === 'ready') {
         els.localModelDownload.textContent = 'Model Ready';
+        els.localModelDownload.disabled    = false;
+      } else if (cancellable) {
+        els.localModelDownload.textContent = 'Cancel';
         els.localModelDownload.disabled    = false;
       } else if (downloading) {
         els.localModelDownload.textContent = 'Downloading…';
@@ -1988,6 +2046,7 @@
     });
         els.localModelSelect.addEventListener('change', () => {
           persistSetting({ localModelId: els.localModelSelect.value });
+          updateModelLicence();
           // If model changes, reset status since the new model may not be loaded
           const st = window.bspHelperLocalModelState ? window.bspHelperLocalModelState() : { state: 'idle', loadedModelId: '' };
           if (st.loadedModelId && st.loadedModelId !== els.localModelSelect.value) {
@@ -2016,7 +2075,13 @@
             logEntry('this model ships with the helper — nothing to download', 'info');
             return;
           }
-          const onState = ({ state, progress, message }) => updateLocalModelUi(state, progress, message);
+          if (isParakeetModel(modelId) && (localModelState === 'downloading' || localModelState === 'loading')) {
+            const stopped = await window.bspHelperCancelLocalModelDownload();
+            logEntry(stopped && stopped.ok ? 'parakeet download cancelled' : ((stopped && stopped.error) || 'nothing to cancel'), 'info');
+            updateLocalModelUi('idle', 0, '');
+            return;
+          }
+          const onState = ({ state, progress, message, level }) => updateLocalModelUi(state, progress, message, level);
           updateLocalModelUi('downloading', 0, 'Starting model download…');
           try {
             await window.bspHelperDownloadLocalModel(modelId, onState);
@@ -2101,8 +2166,8 @@
       if (kind === 'local') {
         const modelId  = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
         const deviceId = els.micSelect.value || null;
-        const onModelState = ({ state, progress, message }) => {
-          if (els.engineSelect.value === 'local') updateLocalModelUi(state, progress, message);
+        const onModelState = ({ state, progress, message, level }) => {
+          if (els.engineSelect.value === 'local') updateLocalModelUi(state, progress, message, level);
         };
         return new LocalEngine({ modelId, deviceId, language: sermonLanguage, onTranscript, onStatus, onModelState });
       }

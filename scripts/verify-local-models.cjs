@@ -1,10 +1,16 @@
 'use strict';
 
-// Verifies the helper's on-device speech catalogue: that every id in
-// helper-app/local-models.js is a real Hugging Face repo carrying the ONNX
-// files the entry's dtype resolves to, that the picker offers exactly those
-// models with exactly those labels, and that the engine and the worker are
-// still driven by the one list rather than a copy of it.
+// Verifies the helper's on-device speech catalogue: that every transformer id
+// in helper-app/local-models.js is a real Hugging Face repo carrying the ONNX
+// files the entry's dtype resolves to, that the picker and the dock offer
+// exactly those models with exactly those labels, that the engine and the
+// worker are still driven by the one list rather than a copy of it, and that
+// the optional Parakeet engine is the release asset it says it is and can
+// actually open on this machine.
+//
+// It also holds the line on what was removed: MLX Whisper never transcribed
+// anything, and Moonshine Streaming has no runtime here. Both are checked for
+// absence, so neither can come back as an entry that looks like a choice.
 //
 // The Hub checks are what stop a catalogue entry that would fail on an
 // operator's first download. Run with --static-only to skip them (no network).
@@ -23,11 +29,19 @@ const HELPER_PAGE_PATH = path.join(ROOT, 'helper-app/index.html');
 const ENGINE_PATH = path.join(ROOT, 'helper-app/engine-local.js');
 const WORKER_PATH = path.join(ROOT, 'helper-app/live-scripture-offline-worker.js');
 const MAIN_PATH = path.join(ROOT, 'helper-app/main.js');
+const PRELOAD_PATH = path.join(ROOT, 'helper-app/preload.js');
+const PARAKEET_SERVICE_PATH = path.join(ROOT, 'helper-app/parakeet-service.cjs');
+const PARAKEET_DOWNLOAD_PATH = path.join(ROOT, 'helper-app/parakeet-download.cjs');
+const DOCK_CONTROL_PATH = path.join(ROOT, 'js/panel/ai-helper-control.js');
 const HUB_API = 'https://huggingface.co/api/models';
 
 // The files transformers.js asks a repo for, per weight variant of each dtype.
 const DTYPE_SUFFIX = { q4: 'q4', q8: 'quantized' };
 const METADATA_FILES = ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json'];
+
+// The families that run through transformers.js. Parakeet is the other engine.
+const TRANSFORMER_FAMILIES = ['moonshine', 'whisper'];
+const PARAKEET_ID = 'nvidia/parakeet-tdt-0.6b-v3';
 
 const staticOnly = process.argv.includes('--static-only');
 
@@ -71,11 +85,26 @@ check('every entry is a complete, loadable model description', () => {
     assert.ok(String(model.label || '').trim(), `${where}: label is empty`);
     assert.ok(String(model.size || '').trim(), `${where}: size is empty`);
     assert.ok(Number(model.approxMB) > 0, `${where}: approxMB is not a positive number`);
-    assert.ok(['moonshine', 'whisper'].includes(model.family), `${where}: family must be moonshine or whisper`);
-    assert.ok(['q4', 'q8'].includes(model.dtype), `${where}: dtype must be q4 or q8`);
+    assert.ok([...TRANSFORMER_FAMILIES, 'parakeet'].includes(model.family), `${where}: family must be moonshine, whisper or parakeet`);
+    if (TRANSFORMER_FAMILIES.includes(model.family)) {
+      assert.ok(['q4', 'q8'].includes(model.dtype), `${where}: dtype must be q4 or q8`);
+    }
     assert.ok(String(model.licence || '').trim(), `${where}: licence is empty`);
     assert.strictEqual(typeof model.multilingual, 'boolean', `${where}: multilingual must be a boolean`);
   });
+});
+
+check('Parakeet is one optional entry, described the way the engine runs it', () => {
+  const parakeet = models.filter((model) => model.family === 'parakeet');
+  assert.strictEqual(parakeet.length, 1, `expected one parakeet entry, found ${parakeet.length}`);
+  const entry = parakeet[0];
+  assert.strictEqual(entry.id, PARAKEET_ID, 'the parakeet entry is not NVIDIA\'s model');
+  assert.strictEqual(entry.bundled, false, 'Parakeet must never be bundled: it is 640 MB');
+  assert.strictEqual(entry.licence, 'CC-BY-4.0', 'Parakeet is CC-BY-4.0');
+  assert.match(String(entry.attribution || ''), /NVIDIA Parakeet TDT 0\.6B v3 \(CC-BY-4\.0\)/,
+    'the entry carries no attribution, so the window cannot show one');
+  assert.match(String(entry.size || ''), /download/, 'the entry must state its download size before it is downloaded');
+  assert.ok(Number(entry.installedMB) >= 600, 'the entry must state what it costs on disk');
 });
 
 check('ids and keys are unique', () => {
@@ -167,6 +196,72 @@ check('the page loads the catalogue before the engine', () => {
 });
 
 // ---------------------------------------------------------------------------
+// The dock popover: the same list, so the two windows cannot disagree
+// ---------------------------------------------------------------------------
+
+function readDockOptions() {
+  const source = fs.readFileSync(DOCK_CONTROL_PATH, 'utf8');
+  const block = /const MODEL_OPTIONS = \[([\s\S]*?)\n  \];/.exec(source);
+  assert.ok(block, 'js/panel/ai-helper-control.js has no MODEL_OPTIONS');
+  const options = [];
+  const optionRe = /\{ id: '([^']+)', engine: '([^']+)', label: '([^']+)', size: '([^']+)'/g;
+  let match;
+  while ((match = optionRe.exec(block[1]))) {
+    options.push({ id: match[1], engine: match[2], label: match[3], size: match[4] });
+  }
+  return options;
+}
+
+check('the dock offers the same local models, in the same order, with the same labels', () => {
+  const local = readDockOptions().filter((option) => option.engine === 'local');
+  assert.deepStrictEqual(local.map((option) => option.id), models.map((model) => model.id),
+    'the dock local models are not the catalogue, in order');
+  local.forEach((option, index) => {
+    assert.strictEqual(option.label, models[index].label, `${option.id}: dock label differs from the catalogue`);
+    assert.strictEqual(option.size, models[index].size, `${option.id}: dock size differs from the catalogue`);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The engine: two families, two routes
+// ---------------------------------------------------------------------------
+
+function loadEngine() {
+  const sandbox = { console };
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(CATALOGUE_PATH, 'utf8'), sandbox, { filename: CATALOGUE_PATH });
+  vm.runInContext(fs.readFileSync(ENGINE_PATH, 'utf8'), sandbox, { filename: ENGINE_PATH });
+  return sandbox;
+}
+
+check('the engine routes Parakeet to the helper and the transformers to the worker', () => {
+  const engine = loadEngine();
+  assert.strictEqual(engine.bspLocalModelFamily(PARAKEET_ID), 'parakeet', 'the engine does not know Parakeet by id');
+  assert.strictEqual(engine.bspLocalModelFamily('onnx-community/moonshine-base-ONNX'), 'moonshine');
+  const source = fs.readFileSync(ENGINE_PATH, 'utf8');
+  assert.ok(/parakeetWarmup/.test(source), 'the engine never asks the helper to open Parakeet');
+  assert.ok(/parakeetTranscribe/.test(source), 'the engine never sends audio to Parakeet');
+  assert.ok(/models: TRANSFORMER_MODELS/.test(source), 'the worker is still handed the whole catalogue');
+  const worker = fs.readFileSync(WORKER_PATH, 'utf8');
+  assert.ok(/TRANSFORMER_FAMILIES\.includes\(model\.family\)/.test(worker), 'the worker accepts families it cannot load');
+});
+
+check('a pick that cannot run says which model answered instead', () => {
+  const engine = loadEngine();
+  const notice = engine.bspLocalFallbackNotice('Parakeet TDT 0.6B v3', 'Moonshine Base', 'Model not downloaded');
+  assert.match(notice, /Parakeet TDT 0\.6B v3/, 'the notice does not name the pick');
+  assert.match(notice, /Model not downloaded/, 'the notice does not give the reason');
+  assert.match(notice, /Using Moonshine Base instead/, 'the notice does not name the model that answered');
+  const source = fs.readFileSync(ENGINE_PATH, 'utf8');
+  assert.ok(/_fallback = \{ chosen: model\.label/.test(source), 'the engine does not record the fallback');
+  assert.ok(/fallbackNotice\(model\.label, used\.label, outcome\.error\)/.test(source),
+    'the fallback is not stated in the status');
+});
+
+// ---------------------------------------------------------------------------
 // The worker: family-aware calls, and the bare retry underneath
 // ---------------------------------------------------------------------------
 
@@ -200,6 +295,103 @@ check('the worker retries bare when a model rejects the options', () => {
 });
 
 // ---------------------------------------------------------------------------
+// What was removed stays removed
+// ---------------------------------------------------------------------------
+
+console.log('\nNo engine that cannot transcribe:');
+const removals = [
+  ['no MLX service file is back', () => {
+    const files = fs.readdirSync(path.join(ROOT, 'helper-app'));
+    assert.deepStrictEqual(files.filter((name) => /mlx/i.test(name)), [], 'an mlx file is back in helper-app');
+  }],
+  ['no MLX or streaming entry in the catalogue', () => {
+    const bad = models.filter((model) => /mlx|streaming/i.test(`${model.key} ${model.id} ${model.label}`));
+    assert.deepStrictEqual(bad.map((model) => model.key), [], 'the catalogue offers a model that cannot load');
+  }],
+  ['no MLX or streaming option in the picker', () => {
+    const { options } = readPickerOptions();
+    assert.deepStrictEqual(options.filter((option) => /mlx|streaming/i.test(`${option.id} ${option.label}`)).map((option) => option.id), []);
+  }],
+  ['the engine and the worker name no removed engine', () => {
+    [ENGINE_PATH, WORKER_PATH].forEach((file) => {
+      const source = fs.readFileSync(file, 'utf8');
+      assert.equal(/moonshine_streaming|moonshine-streaming|['"]mlx['"]|mlx-whisper/i.test(source), false,
+        `${path.basename(file)} names a removed engine`);
+    });
+  }],
+  ['the worker loads only the families transformers.js implements', () => {
+    const worker = fs.readFileSync(WORKER_PATH, 'utf8');
+    const families = /const TRANSFORMER_FAMILIES = \[([^\]]+)\]/.exec(worker);
+    assert.ok(families, 'the worker has no family allow-list');
+    assert.deepStrictEqual(
+      families[1].split(',').map((name) => name.trim().replace(/'/g, '')).filter(Boolean),
+      TRANSFORMER_FAMILIES
+    );
+  }],
+];
+for (const [name, run] of removals) {
+  try { run(); passed += 1; console.log(`  ✓ ${name}`); }
+  catch (err) { console.log(`  ✗ ${name} — ${err.message}`); failures.push(`${name}: ${err.message}`); }
+}
+
+// ---------------------------------------------------------------------------
+// Parakeet: the release asset, the runtime, and the way the window reaches it
+// ---------------------------------------------------------------------------
+
+console.log('\nParakeet, the optional engine:');
+const {
+  PARAKEET_DOWNLOAD,
+  MODEL_DIR_NAME,
+  PARAKEET_MODEL_TYPE,
+  PARAKEET_FILES,
+  loadSherpa,
+} = require(PARAKEET_SERVICE_PATH);
+const parakeetDownload = require(PARAKEET_DOWNLOAD_PATH);
+
+const parakeetChecks = [
+  ['the download is the sherpa-onnx release asset',
+    () => assert.match(PARAKEET_DOWNLOAD.url, /^https:\/\/github\.com\/k2-fsa\/sherpa-onnx\/releases\/download\/asr-models\/sherpa-onnx-nemo-parakeet-tdt-0\.6b-v3-int8\.tar\.bz2$/)],
+  ['the stated size is the one the release serves (488 251 891 bytes)',
+    () => assert.equal(PARAKEET_DOWNLOAD.archiveBytes, 488251891)],
+  ['the licence is the one NVIDIA publishes',
+    () => assert.equal(PARAKEET_DOWNLOAD.licence, 'CC-BY-4.0')],
+  ['the attribution names NVIDIA and rides with the app',
+    () => assert.match(PARAKEET_DOWNLOAD.attribution, /NVIDIA Parakeet TDT 0\.6B v3 \(CC-BY-4\.0\)/)],
+  ['it installs into a folder of its own under userData/models',
+    () => assert.equal(MODEL_DIR_NAME, 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8')],
+  ['it is opened as a NeMo transducer with three graphs and a token table', () => {
+    assert.equal(PARAKEET_MODEL_TYPE, 'nemo_transducer');
+    assert.deepStrictEqual(Object.keys(PARAKEET_FILES).sort(), ['decoder', 'encoder', 'joiner', 'tokens']);
+  }],
+  ['the native runtime loads on this machine', () => {
+    const loaded = loadSherpa();
+    assert.ok(loaded.ok, loaded.error);
+  }],
+  ['the download checks the disk before it starts', () => {
+    assert.equal(typeof parakeetDownload.checkSpace, 'function', 'the download never checks free space');
+    const answer = parakeetDownload.checkSpace(ROOT);
+    assert.equal(typeof answer.ok, 'boolean');
+  }],
+  ['a cancel is offered, and a half-unpacked folder is removed', () => {
+    const source = fs.readFileSync(PARAKEET_DOWNLOAD_PATH, 'utf8');
+    assert.ok(/function cancel\(/.test(source), 'the download cannot be cancelled');
+    assert.ok(/fs\.rmSync\(modelDir, \{ recursive: true, force: true \}\)/.test(source), 'a part-unpacked model is left on disk');
+  }],
+  ['the window reaches it through the bridge, not the worker', () => {
+    const preload = fs.readFileSync(PRELOAD_PATH, 'utf8');
+    ['parakeetStatus', 'parakeetWarmup', 'parakeetTranscribe', 'parakeetDownload', 'parakeetCancelDownload', 'onParakeetProgress']
+      .forEach((name) => assert.ok(preload.includes(name), `preload does not expose ${name}`));
+    const main = fs.readFileSync(MAIN_PATH, 'utf8');
+    ['helper:parakeet-status', 'helper:parakeet-warmup', 'helper:parakeet-transcribe', 'helper:parakeet-download', 'helper:parakeet-cancel']
+      .forEach((channel) => assert.ok(main.includes(channel), `main.js does not answer ${channel}`));
+  }],
+];
+for (const [name, run] of parakeetChecks) {
+  try { run(); passed += 1; console.log(`  ✓ ${name}`); }
+  catch (err) { console.log(`  ✗ ${name} — ${err.message}`); failures.push(`${name}: ${err.message}`); }
+}
+
+// ---------------------------------------------------------------------------
 // The Hub: every id resolves, and its files are there for its dtype
 // ---------------------------------------------------------------------------
 
@@ -215,6 +407,9 @@ async function fetchRepo(id) {
 
 async function hubChecks() {
   for (const model of models) {
+    /* Parakeet is not a Hub repo with ONNX weights: it is a release tarball,
+       checked above. Asking the Hub for its files would test nothing. */
+    if (!TRANSFORMER_FAMILIES.includes(model.family)) continue;
     let repo;
     try {
       repo = await fetchRepo(model.id);

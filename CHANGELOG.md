@@ -10,7 +10,9 @@ Studio parity: the dock's Bible, Songs and Media tabs, the display's lower third
 
 - Live Scripture settings in the dock: engine, model and microphone, with the helper's state echoed back so both windows agree
 - Bundled Moonshine Base model in the helper installer, so the free local engine works with no internet; Moonshine Tiny and other models stay downloadable
-- Local and Cloud engines, each with its own models (Moonshine Base/Tiny, Deepgram Nova 2/Nova 3)
+- Local and Cloud engines, each with its own models (Moonshine Base/Tiny, Whisper Tiny and Base, Deepgram Nova 2/Nova 3)
+- Parakeet TDT 0.6B v3 as an optional local engine: 466 MB download, 640 MB on disk, opened through sherpa-onnx in the helper's main process. It is listed before it is downloaded, the download reports bytes as they arrive and can be cancelled, and a pick that cannot run falls back to the bundled model and says so
+- The model list now matches Bible Song Pro Studio's: Moonshine Base first as the default, then Moonshine Tiny, Whisper Tiny (English), Whisper Tiny (multilingual), Whisper Base (multilingual) and Parakeet, with each model's licence and attribution under the picker
 - Cloud usage guard: auto-stop after a set silence, and an optional per-session limit
 - Headless helper mode with a tray icon, started and stopped with OBS through a bundled Lua script
 - `Get the AI Helper` shortcut in the dock when the helper is not running

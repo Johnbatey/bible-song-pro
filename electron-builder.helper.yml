@@ -19,6 +19,14 @@ files:
 extraMetadata:
   main: helper-app/main.js
 
+# The Parakeet engine is a native addon (sherpa-onnx-node plus the
+# sherpa-onnx-<platform>-<arch> binary beside it). A .node file cannot be loaded
+# from inside an asar archive, so these are unpacked next to it. The addon picks
+# its binary by process.arch at runtime, which is why both Mac architectures can
+# ship in one build.
+asarUnpack:
+  - "**/node_modules/sherpa-onnx*/**/*"
+
 # The bundled speech model (Moonshine Base) is fetched by scripts/fetch-models.js
 # and copied next to the app, so the free local engine works with no internet.
 # Run "npm run models:fetch" before packaging.
