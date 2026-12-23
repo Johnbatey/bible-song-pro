@@ -4806,10 +4806,27 @@
         }
       }
 
-      activeBibleVersion = appState.selectedBibleId || (appState.bibleNav ? appState.bibleNav.versionId : null);
+      const requestedBibleVersion = appState.selectedBibleId || (appState.bibleNav ? appState.bibleNav.versionId : null);
+      activeBibleVersion = requestedBibleVersion;
       if (!activeBibleVersion || !bibles[activeBibleVersion]) {
         const versions = Object.keys(bibles);
         if (versions.length > 0) activeBibleVersion = versions[0];
+        /* A saved selection on a translation that is no longer bundled falls back
+           to one that is loaded. The notice says which one went, so the swap is
+           never silent. */
+        if (requestedBibleVersion) noteRetiredBibleVersion(requestedBibleVersion);
+      }
+      if (retiredBibleVersions.length && typeof showToast === 'function') {
+        const gone = typeof formatRetiredBibleNames === 'function'
+          ? formatRetiredBibleNames(retiredBibleVersions)
+          : retiredBibleVersions.join(', ');
+        const shown = activeBibleVersion && typeof bibleVersionLabel === 'function'
+          ? ` Showing ${bibleVersionLabel(activeBibleVersion)} instead.`
+          : '';
+        const message = retiredBibleVersions.length === 1
+          ? `${gone} is no longer bundled with Bible Song Pro.${shown}`
+          : `${gone} are no longer bundled with Bible Song Pro.${shown}`;
+        setTimeout(() => showToast(message, 6000), 1500);
       }
 
       if (appState.settings) {

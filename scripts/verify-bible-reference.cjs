@@ -620,12 +620,18 @@ test('referenceRefusal names the chapter or verse that does not exist', () => {
   assert.strictEqual(ref.referenceRefusal('faith'), null);
 });
 
-test('the verse counts accept what any bundled translation carries', () => {
-  /* KJV, NKJV, NASB and NLT disagree in five chapters, so the table is the
-     largest of the four and the parser never refuses a verse one of them has. */
-  assert.ok(ref.parseReference('3 John 1:15'), 'NASB has 3 John 1:15');
+test('the verse counts are the King James counts, chapter for chapter', () => {
+  /* The King James is the only translation the panel bundles, so the table is
+     its own verse counts and the parser refuses a verse the King James does not
+     have. Two chapters are where the other translations used to differ: 3 John 1
+     carried 15 verses in NASB and Revelation 12 carried 18 in NLT. */
+  assert.strictEqual(ref.chapterVerseCount('3 John', 1), 14);
+  assert.strictEqual(ref.chapterVerseCount('Revelation', 12), 17);
+  assert.ok(ref.parseReference('3 John 1:14'), 'KJV has 3 John 1:14');
   assert.ok(ref.parseReference('Numbers 1:54'), 'KJV has Numbers 1:54');
-  assert.ok(ref.parseReference('Revelation 12:18'), 'NLT has Revelation 12:18');
+  assert.ok(ref.parseReference('Revelation 12:17'), 'KJV has Revelation 12:17');
+  assert.strictEqual(ref.parseReference('3 John 1:15'), null, 'KJV has no 3 John 1:15');
+  assert.strictEqual(ref.parseReference('Revelation 12:18'), null, 'KJV has no Revelation 12:18');
   assert.strictEqual(ref.parseReference('3 John 1:16'), null);
   assert.strictEqual(ref.chapterVerseCount('John', 3), 36);
   assert.strictEqual(ref.chapterVerseCount('Psalms', 119), 176);
@@ -639,6 +645,13 @@ test('the loose parse keeps a refused reference for a caller that can check', ()
   assert.strictEqual(loose.outOfRange, true);
   assert.strictEqual(ref.parseReferenceLoose('John 3:16').outOfRange, false);
   assert.strictEqual(ref.parseReferenceLoose('Zebra 3:1'), null);
+  /* A translation imported with its own verse numbering reaches these through
+     the loose parse, which is what the panel checks against the loaded version. */
+  ['3 John 1:15', 'Revelation 12:18'].forEach((raw) => {
+    const hit = ref.parseReferenceLoose(raw);
+    assert.ok(hit, `expected the loose parse for ${raw}`);
+    assert.strictEqual(hit.outOfRange, true, `${raw} is out of range for the King James`);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1042,6 +1055,28 @@ test('the version bar offers five pins the operator can order', () => {
     box.biblePinnedVersions = null;
   }
   expectEqual(box.getPinnedBibleVersions(), ['KJV']);
+});
+
+test('a translation the bundle no longer carries is named, not swapped in silence', () => {
+  const box = enter.sandbox;
+  /* The bundle ships the King James only. A saved pin on a translation that is
+     gone drops out of the bar and is recorded, so the notice can say which one
+     went instead of the operator finding a different Bible on screen. */
+  box.biblePinnedVersions = ['KJV', 'NKJV'];
+  try {
+    expectEqual(box.getPinnedBibleVersions(), ['KJV']);
+    /* Array.from copies out of the sandbox realm, so deepStrictEqual compares
+       values rather than two different Array prototypes. */
+    const retired = Array.from(box.getRetiredBibleVersions());
+    assert.ok(retired.includes('NKJV'), 'NKJV is recorded so the notice can name it');
+    assert.ok(!retired.includes('KJV'), 'a translation that is loaded is never recorded');
+    box.getPinnedBibleVersions();
+    expectEqual(box.getRetiredBibleVersions(), retired, 'the same name is recorded once');
+    box.noteRetiredBibleVersion('KJV');
+    expectEqual(box.getRetiredBibleVersions(), retired, 'a loaded translation is never recorded');
+  } finally {
+    box.biblePinnedVersions = null;
+  }
 });
 
 test('the version bar builds five pills and the editor button', () => {

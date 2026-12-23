@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 'use strict';
 
-/* Licensing check for bundled scripture.
+/* Licensing gate for bundled scripture.
  *
  *   node scripts/check-bible-licensing.cjs            # report
- *   node scripts/check-bible-licensing.cjs --strict   # exit 1 if anything needs a decision
+ *   node scripts/check-bible-licensing.cjs --strict   # exit 1 unless the bundle is public domain only
  *
- * Bible Song Pro bundles four translations. Three of them — NKJV, NASB and NLT —
- * are copyrighted, and whether they may be redistributed with the app is a
- * question for the project owner, not something this script decides. So the check
- * reports and does not act: it names every bundled translation, says whether it is
- * public domain or awaiting a decision, and lists any file in the tree whose name
- * carries a copyrighted code that is not one of the bundled four.
+ * Bible Song Pro ships public-domain scripture only, the same rule Bible Song Pro
+ * Studio follows. The King James is the one translation in bibles/, and a
+ * copyrighted translation is not redistributed with the app. This script is what
+ * holds that line: it names every bundled translation, says whether it is public
+ * domain, and fails when a copyrighted code appears in bibles/ — in the manifest,
+ * as a built wrapper, or as a source XML waiting to be built.
  *
- * `--strict` turns the report into a gate, for the day the decision is made and
- * the tree is expected to hold public-domain scripture only.
+ * `--strict` is the gate. `npm run verify:bible-licensing` runs it, and the
+ * release workflow runs it before it builds anything, so a release cannot carry a
+ * copyrighted translation. Without `--strict` the script only reports, which is
+ * what you want while adding a public-domain translation.
  *
  * The allowlist and the denylist are the same ones Bible Song Pro Studio uses
  * (scripts/check-bible-licensing.cjs there), so the two projects agree on what
@@ -69,7 +71,6 @@ function strayFiles(ids) {
     entries.forEach((entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'source') return;
         walk(full);
         return;
       }
@@ -96,12 +97,15 @@ function audit() {
   });
   const review = bundled.filter((entry) => entry.status === 'review');
   const unknown = bundled.filter((entry) => entry.status === 'unknown');
+  const strays = strayFiles(ids);
   return {
     bundled,
     review: review.map((entry) => entry.id),
     unknown: unknown.map((entry) => entry.id),
-    strays: strayFiles(ids),
-    ok: review.length === 0 && unknown.length === 0,
+    strays,
+    /* An empty bundle is not a pass. A manifest that names nothing would
+       otherwise satisfy every rule below by having nothing to break. */
+    ok: bundled.length > 0 && review.length === 0 && unknown.length === 0 && strays.length === 0,
   };
 }
 
@@ -115,8 +119,8 @@ function report(result) {
   });
   if (result.review.length) {
     console.log(`\n  ${result.review.length} bundled translation(s) are copyrighted: ${result.review.join(', ')}.`);
-    console.log('  They ship today. Whether they may is the project owner\'s decision, so this');
-    console.log('  check reports it and changes nothing.');
+    console.log('  The bundle ships public-domain scripture only, so these must not be in bibles/.');
+    console.log('  Remove them, or record the licence that allows redistributing them.');
   }
   if (result.unknown.length) {
     console.log(`\n  ${result.unknown.length} bundled translation(s) have no licence on record: ${result.unknown.join(', ')}.`);
@@ -125,7 +129,9 @@ function report(result) {
     console.log(`\n  ${result.strays.length} file(s) carry a copyrighted code that is not a bundled translation:`);
     result.strays.forEach((file) => console.log(`    ${file}`));
   }
-  if (!result.review.length && !result.unknown.length && !result.strays.length) {
+  if (!result.bundled.length) {
+    console.log('\n  No bundled translation. bibles/manifest.js names nothing, so the panel has no scripture.');
+  } else if (!result.review.length && !result.unknown.length && !result.strays.length) {
     console.log('\n  Every bundled translation is public domain.');
   }
   console.log('');
@@ -138,7 +144,7 @@ if (require.main === module) {
     console.error('✗ --strict: bundled scripture is not all public domain.');
     process.exit(1);
   }
-  console.log(`✓ Licensing check ran: ${result.bundled.length} bundled translation(s), ${result.review.length} awaiting a decision.`);
+  console.log(`✓ Licensing check ran: ${result.bundled.length} bundled translation(s), ${result.review.length} copyrighted.`);
 }
 
 module.exports = { audit, classify, PUBLIC_DOMAIN, COPYRIGHTED };
