@@ -19928,23 +19928,29 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   background: transparent;
   color: var(--bsp-text-secondary);
   cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease,
+  transition: color 0.12s ease, background-color 0.12s ease,
               transform 160ms var(--ease-out);
 }
 
-[data-theme] .setlist-row:hover .setlist-row-btn,
-[data-theme] .setlist-row:focus-within .setlist-row-btn,
-[data-theme] .setlist-row:focus-visible .setlist-row-btn {
-  opacity: 0.8;
-  pointer-events: auto;
+/* The steps and the remove wait until the row is under the pointer or has the
+   keyboard, and take no width until then: the reference keeps the room it
+   needs in the sidebar's narrow column as well as on the page. */
+[data-theme] .setlist-row-btn-step,
+[data-theme] .setlist-row-btn-remove {
+  display: none;
+}
+
+[data-theme] .setlist-row:hover .setlist-row-btn-step,
+[data-theme] .setlist-row:hover .setlist-row-btn-remove,
+[data-theme] .setlist-row:focus-within .setlist-row-btn-step,
+[data-theme] .setlist-row:focus-within .setlist-row-btn-remove,
+[data-theme] .setlist-row:focus-visible .setlist-row-btn-step,
+[data-theme] .setlist-row:focus-visible .setlist-row-btn-remove {
+  display: inline-flex;
 }
 
 [data-theme] .setlist-row-btn-live {
   padding: 4px;
-  opacity: 1;
-  pointer-events: auto;
   color: var(--bsp-text);
 }
 
@@ -19957,10 +19963,9 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   color: var(--bsp-text);
 }
 
-/* A step that cannot be taken stays out of the way until the row is under the
-   pointer, then shows faintly — the dock's own treatment. */
-[data-theme] .setlist-row:hover .setlist-row-btn:disabled,
-[data-theme] .setlist-row:focus-within .setlist-row-btn:disabled {
+/* A step that cannot be taken shows faintly rather than disappearing, so the
+   row does not change width as the pointer crosses it. */
+[data-theme] .setlist-row .setlist-row-btn:disabled {
   opacity: 0.2;
   pointer-events: none;
 }
