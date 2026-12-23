@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const MODULE_PATH = path.join(ROOT, 'js/panel/bible-reference.js');
 const KJV_PATH = path.join(ROOT, 'bibles/KJV.js');
 const PANEL_STATE_PATH = path.join(ROOT, 'js/panel/state-and-storage.js');
+const PANEL_RENDER_PATH = path.join(ROOT, 'js/panel/render-and-selection.js');
 
 function loadReferenceModule() {
   const sandbox = {};
@@ -78,21 +79,29 @@ function loadKjvChapters() {
   return chapters;
 }
 
-function loadPanelApi(refApi, kjvChapters) {
+function createPanelSandbox(refApi, kjvChapters) {
   const sandbox = {
     console,
     setTimeout: () => 0,
     clearTimeout: () => {},
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
     document: {
       readyState: 'complete',
       addEventListener: () => {},
-      getElementById: () => null,
-      querySelectorAll: () => []
+      getElementById: (id) => (id === 'song-search' ? sandbox.__searchInput : null),
+      querySelectorAll: () => [],
+      body: {}
     },
     bibles: { KJV: kjvChapters },
     activeBibleVersion: 'KJV',
+    sidebarTab: 'bible',
+    currentItem: null,
+    currentIndex: -1,
+    lineCursor: 0,
     BSPBibleRef: refApi
   };
+  sandbox.__searchInput = { value: '' };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   const panelSource = fs.readFileSync(PANEL_STATE_PATH, 'utf8');
@@ -121,7 +130,73 @@ globalThis.__panelApi = {
   normalizeSearchText
 };`;
   vm.runInContext(wrapped, sandbox, { filename: PANEL_STATE_PATH });
-  return sandbox.__panelApi;
+  return sandbox;
+}
+
+function loadPanelApi(refApi, kjvChapters) {
+  return createPanelSandbox(refApi, kjvChapters).__panelApi;
+}
+
+/* The real Enter handler from the panel, with the page machinery it drives
+   stubbed: what it decides to project is what this records. */
+function loadEnterHarness(refApi, kjvChapters) {
+  const sandbox = createPanelSandbox(refApi, kjvChapters);
+  vm.runInContext(fs.readFileSync(PANEL_RENDER_PATH, 'utf8'), sandbox, { filename: PANEL_RENDER_PATH });
+  const calls = { projected: [], selected: [], anchors: [], recent: [] };
+  const pagesFor = (item) => String(item.content || '')
+    .split('\n')
+    .filter((line) => /^\d+\s/.test(line))
+    .map((line) => ({ raw: line, text: line, verseCount: 1, startVerse: line.split(' ')[0], tag: 'Scripture' }));
+  sandbox.selectItem = (index, opts) => {
+    calls.selected.push({ index, opts: opts || {} });
+    sandbox.currentIndex = index;
+    sandbox.currentItem = kjvChapters[index] || null;
+  };
+  sandbox.setBibleGroupAnchor = (verse) => { calls.anchors.push(String(verse)); return true; };
+  sandbox.getPagesFromItem = (item) => pagesFor(item);
+  sandbox.matchesVerseStart = (raw, verse) => {
+    const match = String(raw || '').match(/^(\d+)/);
+    return !!match && match[1] === String(verse);
+  };
+  sandbox.updateButtonView = () => {};
+  sandbox.projectLive = (trigger, opts) => { calls.projected.push({ trigger, opts: opts || {} }); };
+  sandbox.addBibleRecentReference = (entry) => { calls.recent.push(entry); };
+  sandbox.buildBibleRefEntry = (book, chapter, verseStart, verseEnd, versionId) => ({
+    book, chapter, verseStart, verseEnd, versionId
+  });
+  sandbox.shouldShortenBibleBooks = () => false;
+  sandbox.shortenBibleBookName = (name) => name;
+  sandbox.combineVersesIntoFlow = (lines) => lines.map((line) => `<sup>${line}</sup>`).join('');
+  sandbox.renderVersionBar = () => {};
+  sandbox.handleSearch = () => { calls.searched = true; };
+  sandbox.dualVersionModeEnabled = false;
+  sandbox.dualVersionSecondaryId = null;
+  sandbox.activeRatio = 'full';
+  sandbox.formatBibleVersionLabel = (id) => id;
+  return {
+    calls,
+    sandbox,
+    enter(query) {
+      calls.projected.length = 0;
+      calls.selected.length = 0;
+      calls.anchors.length = 0;
+      calls.recent.length = 0;
+      calls.searched = false;
+      sandbox.__searchInput.value = query;
+      sandbox.lineCursor = 0;
+      let prevented = false;
+      sandbox.handleSearchEnter({ key: 'Enter', preventDefault: () => { prevented = true; } });
+      return {
+        prevented,
+        projected: calls.projected.slice(),
+        selected: calls.selected.slice(),
+        anchors: calls.anchors.slice(),
+        recent: calls.recent.slice(),
+        searched: calls.searched,
+        lineCursor: sandbox.lineCursor
+      };
+    }
+  };
 }
 
 function expectEqual(actual, expected, label) {
@@ -172,6 +247,7 @@ function test(name, fn) {
 const ref = loadReferenceModule();
 const kjvChapters = loadKjvChapters();
 const panel = loadPanelApi(ref, kjvChapters);
+const enter = loadEnterHarness(ref, kjvChapters);
 
 // ---------------------------------------------------------------------------
 // Module: book normalisation and aliases
@@ -305,6 +381,53 @@ const parseCases = [
   {
     input: 'John 3:16–18',
     expected: { book: 'John', chapterStart: 3, verseStart: 16, verseEnd: 18, isVerseRange: true }
+  },
+  {
+    input: 'John 3.16',
+    expected: {
+      book: 'John', bookInput: 'john', chapterStart: 3, chapterEnd: 3,
+      verseStart: 16, verseEnd: null, hasColon: true,
+      isChapterQuery: false, isVersePrefixQuery: true,
+      isRange: false, isVerseRange: false, isList: false,
+      displayRef: 'John 3:16'
+    }
+  },
+  {
+    input: 'John 3,16',
+    expected: {
+      book: 'John', chapterStart: 3, chapterEnd: 3,
+      verseStart: 16, verseEnd: null, hasColon: true,
+      isRange: false, isList: false, displayRef: 'John 3:16'
+    }
+  },
+  {
+    input: '1. Samuel 3.16',
+    expected: {
+      book: '1 Samuel', bookInput: '1 samuel', chapterStart: 3,
+      verseStart: 16, displayRef: '1 Samuel 3:16'
+    }
+  },
+  {
+    input: 'John 3.16-18',
+    expected: {
+      book: 'John', chapterStart: 3, verseStart: 16, verseEnd: 18,
+      isVerseRange: true, isRange: true, displayRef: 'John 3:16-18'
+    }
+  },
+  {
+    input: 'Genesis 1.1-2.3',
+    expected: {
+      book: 'Genesis', chapterStart: 1, chapterEnd: 2,
+      verseStart: 1, verseEnd: 3, isCrossChapter: true,
+      displayRef: 'Genesis 1:1-2:3'
+    }
+  },
+  {
+    input: 'John 3.16,17',
+    expected: {
+      book: 'John', verseStart: 16, isList: true, isRange: true,
+      verseNumbers: [16, 17], displayRef: 'John 3:16,17'
+    }
   },
   {
     input: 'John 3:16,18',
@@ -641,6 +764,182 @@ test('panel resolves cross-chapter spans across real KJV chapters', () => {
   assert.strictEqual(matches[matches.length - 1].chapterIndex, chapterIndexFor(kjvChapters, 'John', 4));
   assert.ok(!matches.some((entry) => entry.chapter === '3' && entry.verse === '15'));
   assert.ok(!matches.some((entry) => entry.chapter === '4' && entry.verse === '3'));
+});
+
+// ---------------------------------------------------------------------------
+// Panel: the passage a range projects
+// ---------------------------------------------------------------------------
+
+function passageFor(query) {
+  const parsed = panel.parseBibleReferenceQuery(query);
+  assert.ok(parsed, `expected ${query} to parse`);
+  const matches = panel.findBibleReferenceMatches(parsed, { versionId: 'KJV' });
+  assert.ok(matches.length, `expected ${query} to resolve verses`);
+  const snapshot = ref.buildPassageSnapshot(matches, parsed.displayRef);
+  assert.ok(snapshot, `expected a passage snapshot for ${query}`);
+  return { parsed, matches, snapshot };
+}
+
+function verseTextFor(kjvChapters, book, chapter, verse) {
+  const item = kjvChapters.find((entry) => entry.book === book && String(entry.chapter) === String(chapter));
+  if (!item) throw new Error(`Missing ${book} ${chapter}`);
+  const line = String(item.content || '').split('\n').find((entry) => entry.startsWith(`${verse} `));
+  if (!line) throw new Error(`Missing ${book} ${chapter}:${verse}`);
+  return line.slice(String(verse).length + 1);
+}
+
+test('passage snapshot carries every verse of a verse range', () => {
+  const { snapshot } = passageFor('John 3:16-18');
+  assert.strictEqual(snapshot.verseCount, 3);
+  assert.strictEqual(snapshot.startVerse, '16');
+  assert.strictEqual(snapshot.endVerse, '18');
+  assert.strictEqual(snapshot.referenceLabel, 'John 3:16-18');
+  const lines = snapshot.raw.split('\n');
+  expectEqual(lines.map((line) => line.split(' ')[0]), ['16', '17', '18']);
+  expectEqual(lines, [16, 17, 18].map((verse) => `${verse} ${verseTextFor(kjvChapters, 'John', 3, verse)}`));
+});
+
+test('passage snapshot carries both chapters of a chapter range', () => {
+  const { snapshot } = passageFor('Ps 23-24');
+  const psalm23 = verseNumbersFor(kjvChapters, 'Psalms', 23);
+  const psalm24 = verseNumbersFor(kjvChapters, 'Psalms', 24);
+  assert.strictEqual(snapshot.verseCount, psalm23.length + psalm24.length);
+  assert.strictEqual(snapshot.startVerse, '1');
+  assert.strictEqual(snapshot.endVerse, psalm24[psalm24.length - 1]);
+  assert.strictEqual(snapshot.referenceLabel, 'Psalms 23-24');
+  const lines = snapshot.raw.split('\n');
+  assert.strictEqual(lines.length, psalm23.length + psalm24.length);
+  assert.ok(lines[0].includes('The LORD is my shepherd'));
+  assert.ok(lines[psalm23.length - 1].includes(verseTextFor(kjvChapters, 'Psalms', 23, psalm23[psalm23.length - 1])));
+  assert.ok(lines[psalm23.length].startsWith('1 '));
+  assert.ok(lines[lines.length - 1].startsWith(`${psalm24[psalm24.length - 1]} `));
+});
+
+test('passage snapshot trims a span that crosses the chapter break', () => {
+  const { snapshot } = passageFor('John 3:16-4:2');
+  const john3 = verseNumbersFor(kjvChapters, 'John', 3).filter((verse) => Number(verse) >= 16);
+  const john4 = verseNumbersFor(kjvChapters, 'John', 4).filter((verse) => Number(verse) <= 2);
+  assert.strictEqual(snapshot.verseCount, john3.length + john4.length);
+  assert.strictEqual(snapshot.startVerse, '16');
+  assert.strictEqual(snapshot.endVerse, '2');
+  assert.strictEqual(snapshot.referenceLabel, 'John 3:16-4:2');
+  const lines = snapshot.raw.split('\n');
+  assert.ok(lines[0].startsWith('16 '));
+  assert.ok(lines[john3.length - 1].startsWith(`${john3[john3.length - 1]} `));
+  assert.ok(lines[john3.length].startsWith('1 '));
+  assert.ok(lines[lines.length - 1].startsWith('2 '));
+  assert.ok(!lines.some((line) => line.startsWith('15 ')));
+  assert.ok(!lines.some((line) => line.startsWith('3 ')));
+});
+
+test('passage snapshot keeps a verse list in order', () => {
+  const { snapshot } = passageFor('John 3:16,18');
+  assert.strictEqual(snapshot.verseCount, 2);
+  assert.strictEqual(snapshot.startVerse, '16');
+  assert.strictEqual(snapshot.endVerse, '18');
+  assert.strictEqual(snapshot.referenceLabel, 'John 3:16,18');
+  expectEqual(snapshot.raw.split('\n').map((line) => line.split(' ')[0]), ['16', '18']);
+});
+
+test('passage snapshot sorts verses by chapter then verse', () => {
+  const snapshot = ref.buildPassageSnapshot([
+    { book: 'John', chapter: '4', verse: '2', text: 'b' },
+    { book: 'John', chapter: '3', verse: '36', text: 'a' },
+    { book: 'John', chapter: '4', verse: '1', text: 'c' }
+  ], 'John 3:36-4:2');
+  expectEqual(snapshot.raw.split('\n'), ['36 a', '1 c', '2 b']);
+  assert.strictEqual(snapshot.verseCount, 3);
+  assert.strictEqual(snapshot.startVerse, '36');
+  assert.strictEqual(snapshot.endVerse, '2');
+  assert.strictEqual(ref.buildPassageSnapshot([], 'John 3:16'), null);
+  assert.strictEqual(ref.buildPassageSnapshot(null), null);
+});
+
+// ---------------------------------------------------------------------------
+// Panel: what Enter puts on the wall
+// ---------------------------------------------------------------------------
+
+test('Enter projects a verse range as one passage', () => {
+  const result = enter.enter('John 3:16-18');
+  assert.strictEqual(result.prevented, true);
+  assert.strictEqual(result.projected.length, 1);
+  const snapshot = result.projected[0].opts.passageSnapshot;
+  assert.ok(snapshot, 'expected a passage snapshot');
+  assert.strictEqual(snapshot.verseCount, 3);
+  assert.strictEqual(snapshot.startVerse, '16');
+  assert.strictEqual(snapshot.endVerse, '18');
+  assert.strictEqual(snapshot.referenceLabel, 'John 3:16-18');
+  expectEqual(snapshot.raw.split('\n').map((line) => line.split(' ')[0]), ['16', '17', '18']);
+  assert.ok(snapshot.text.includes('<sup>16 '), 'expected the passage text to carry verse 16');
+  assert.strictEqual(result.selected[0].index, chapterIndexFor(kjvChapters, 'John', 3));
+  assert.strictEqual(result.lineCursor, 15);
+  expectEqual(result.anchors, ['16']);
+});
+
+test('Enter projects a chapter range as one passage', () => {
+  const result = enter.enter('Ps 23-24');
+  assert.strictEqual(result.prevented, true);
+  const snapshot = result.projected[0].opts.passageSnapshot;
+  assert.ok(snapshot, 'expected a passage snapshot');
+  assert.strictEqual(snapshot.verseCount, verseNumbersFor(kjvChapters, 'Psalms', 23).length
+    + verseNumbersFor(kjvChapters, 'Psalms', 24).length);
+  assert.strictEqual(snapshot.referenceLabel, 'Psalms 23-24');
+  assert.strictEqual(result.selected[0].index, chapterIndexFor(kjvChapters, 'Psalms', 23));
+  assert.strictEqual(result.lineCursor, 0);
+});
+
+test('Enter projects a span that crosses the chapter break', () => {
+  const result = enter.enter('John 3:16-4:2');
+  assert.strictEqual(result.prevented, true);
+  const snapshot = result.projected[0].opts.passageSnapshot;
+  assert.ok(snapshot, 'expected a passage snapshot');
+  assert.strictEqual(snapshot.verseCount, 23);
+  assert.strictEqual(snapshot.referenceLabel, 'John 3:16-4:2');
+  assert.strictEqual(result.selected[0].index, chapterIndexFor(kjvChapters, 'John', 3));
+  assert.strictEqual(result.lineCursor, 15);
+});
+
+test('Enter projects the first verse of a chapter on its own', () => {
+  const result = enter.enter('John 3');
+  assert.strictEqual(result.prevented, true);
+  assert.strictEqual(result.projected.length, 1);
+  assert.strictEqual(result.projected[0].opts.passageSnapshot, undefined);
+  assert.strictEqual(result.selected[0].index, chapterIndexFor(kjvChapters, 'John', 3));
+  assert.strictEqual(result.lineCursor, 0);
+  expectEqual(result.anchors, ['1']);
+  expectEqual(result.recent.map((entry) => [entry.verseStart, entry.verseEnd]), [['1', null]]);
+});
+
+test('Enter projects a single verse written with a dot or a comma', () => {
+  ['John 3.16', 'John 3,16', '1. Samuel 3.16'].forEach((query) => {
+    const result = enter.enter(query);
+    assert.strictEqual(result.prevented, true, `${query} should be handled`);
+    assert.strictEqual(result.projected.length, 1, `${query} should project`);
+    assert.strictEqual(result.projected[0].opts.passageSnapshot, undefined, `${query} is one verse`);
+    const book = query.startsWith('1.') ? '1 Samuel' : 'John';
+    assert.strictEqual(result.selected[0].index, chapterIndexFor(kjvChapters, book, 3), `${query} chapter`);
+    assert.strictEqual(result.lineCursor, 15, `${query} verse 16 page`);
+    expectEqual(result.anchors, ['16'], `${query} anchor`);
+  });
+});
+
+test('Enter gives a passage its comparison translation in dual mode', () => {
+  enter.sandbox.dualVersionModeEnabled = true;
+  enter.sandbox.dualVersionSecondaryId = 'KJV';
+  try {
+    const result = enter.enter('John 3:16-18');
+    const snapshot = result.projected[0].opts.passageSnapshot;
+    assert.ok(snapshot.dualSnapshot, 'expected a comparison snapshot');
+    assert.strictEqual(snapshot.dualSnapshot.version, 'KJV');
+    assert.strictEqual(snapshot.dualSnapshot.verseCount, 3);
+    assert.strictEqual(snapshot.dualSnapshot.referenceLabel, 'John 3:16-18 (KJV)');
+    expectEqual(snapshot.dualSnapshot.raw, snapshot.raw);
+    const single = enter.enter('John 3:16');
+    assert.strictEqual(single.projected[0].opts.passageSnapshot, undefined);
+  } finally {
+    enter.sandbox.dualVersionModeEnabled = false;
+    enter.sandbox.dualVersionSecondaryId = null;
+  }
 });
 
 // ---------------------------------------------------------------------------

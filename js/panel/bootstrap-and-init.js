@@ -1622,10 +1622,12 @@
         if (!bibleList || bibleList.length === 0) return false;
         const item = bibleList[livePointer.index || 0];
         if (!item) return false;
-        const pages = getPagesFromItem(item, true);
+        /* A passage on the wall is one page, so the preview shows that page. */
+        const passage = livePointer.passageSnapshot || null;
+        const pages = passage ? [passage] : getPagesFromItem(item, true);
         if (!pages || !pages.length) return false;
-        const pg = pages[Math.max(0, Math.min(liveLineCursor || 0, pages.length - 1))];
-        const ref = getBibleRefForPage(item, pg.raw, pg.verseCount);
+        const pg = passage || pages[Math.max(0, Math.min(liveLineCursor || 0, pages.length - 1))];
+        const ref = pg.referenceLabel || getBibleRefForPage(item, pg.raw, pg.verseCount);
         previewRef = ref;
         previewVer = item.version || '';
         previewBody = pg.text || item.content || '';
