@@ -231,9 +231,13 @@
   // LocalEngine
   // ---------------------------------------------------------------------------
   class LocalEngine {
-    constructor({ modelId, deviceId, onTranscript, onStatus, onModelState }) {
+    constructor({ modelId, deviceId, language, onTranscript, onStatus, onModelState }) {
       this.modelId       = modelId || DEFAULT_MODEL;
       this.deviceId      = deviceId || null;
+      /* The sermon's language, threaded to the worker. Only a multilingual
+         model uses it; the English-only ones ignore it, which is why the
+         default stays 'en' rather than 'auto'. */
+      this.language      = String(language || 'en').trim().toLowerCase() || 'en';
       this.onTranscript  = onTranscript;
       this.onStatus      = onStatus;
       this._onModelState = typeof onModelState === 'function' ? onModelState : null;
@@ -387,7 +391,7 @@
         const result = await _send('transcribe', {
           audioBuffer: buf,
           modelId:     this.modelId,
-          language:    'en',
+          language:    this.language,
           isFinal:     finalize
         });
         const text    = String((result && result.text) ? result.text : '').trim();

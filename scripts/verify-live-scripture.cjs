@@ -268,9 +268,155 @@ test('detectTranscript returns direct matches before quoted guesses and filters 
   assert.strictEqual(mixed.directMatches[0].displayRef, 'John 3:16');
   assert.strictEqual(mixed.quotedMatches.length, 0);
 
-  const hinted = detector.detectTranscript('in the book of Psalms, for god so loved the world', 'KJV', { isFinal: true });
+  /* A guess is held on its first look, so the second look is the one that
+     carries the quoted matches — and the cited-book filter still applies. */
+  const hintedDetector = makeDetector();
+  const hintedText = 'in the book of Psalms, for god so loved the world';
+  hintedDetector.detectTranscript(hintedText, 'KJV', { isFinal: true });
+  const hinted = hintedDetector.detectTranscript(hintedText, 'KJV', { isFinal: true });
   assert.strictEqual(hinted.directMatches.length, 0);
-  assert.ok(hinted.quotedMatches.every((match) => match.book === 'Psalms'));
+  assert.strictEqual(hinted.quotedMatches.length, 0, 'John 3:16 is not in the book that was named');
+
+  /* The same guess survives when it is in the book that was named. */
+  const keptDetector = makeDetector();
+  const keptText = 'in the book of Psalms, the Lord is my shepherd I shall not want';
+  keptDetector.detectTranscript(keptText, 'KJV', { isFinal: true });
+  const kept = keptDetector.detectTranscript(keptText, 'KJV', { isFinal: true });
+  assert.ok(kept.quotedMatches.length > 0);
+  assert.ok(kept.quotedMatches.every((match) => match.book === 'Psalms'));
+});
+
+// ---------------------------------------------------------------------------
+// Two-look guess confirmation (ported from Studio's verse-detection-service)
+// ---------------------------------------------------------------------------
+
+test('a guessed verse is held on the first look and released on the second', () => {
+  const detector = makeDetector();
+  const text = 'the Lord is my shepherd I shall not want';
+  const first = detector.detectTranscript(text, 'KJV', { isFinal: true });
+  assert.strictEqual(first.bestMatch, null, 'a guess must not reach the wall on one look');
+  assert.strictEqual(first.quotedMatches.length, 0);
+  assert.strictEqual(first.heldGuess, 'Psalms 23:1');
+  const second = detector.detectTranscript(text, 'KJV', { isFinal: true });
+  assert.ok(second.bestMatch, 'the second look must release the guess');
+  assert.strictEqual(second.bestMatch.displayRef, 'Psalms 23:1');
+});
+
+test('a confirmed guess keeps passing while it stays the top answer', () => {
+  const detector = makeDetector();
+  const text = 'the Lord is my shepherd I shall not want';
+  detector.detectTranscript(text, 'KJV', { isFinal: true });
+  detector.detectTranscript(text, 'KJV', { isFinal: true });
+  const third = detector.detectTranscript(text, 'KJV', { isFinal: true });
+  assert.ok(third.bestMatch);
+  assert.strictEqual(third.bestMatch.displayRef, 'Psalms 23:1');
+});
+
+test('a guess the next look does not repeat never reaches the wall', () => {
+  const detector = makeDetector();
+  const first = detector.detectTranscript('the Lord is my shepherd I shall not want', 'KJV', { isFinal: true });
+  assert.strictEqual(first.bestMatch, null);
+  const second = detector.detectTranscript('I am the way the truth and the life', 'KJV', { isFinal: true });
+  assert.strictEqual(second.bestMatch, null, 'a different guess is a new first look, not a confirmation');
+  const third = detector.detectTranscript('I am the way the truth and the life', 'KJV', { isFinal: true });
+  assert.ok(third.bestMatch);
+  assert.strictEqual(third.bestMatch.displayRef, 'John 14:6');
+});
+
+test('a spoken citation never waits and clears a held guess', () => {
+  const detector = makeDetector();
+  const held = detector.detectTranscript('the Lord is my shepherd I shall not want', 'KJV', { isFinal: true });
+  assert.strictEqual(held.bestMatch, null);
+  const cited = detector.detectTranscript('turn with me to Romans chapter eight verse twenty eight', 'KJV', { isFinal: true });
+  assert.ok(cited.bestMatch, 'a citation goes up on the first look');
+  assert.strictEqual(cited.bestMatch.displayRef, 'Romans 8:28');
+  /* The held guess was cleared, so the same words need two looks again. */
+  const after = detector.detectTranscript('the Lord is my shepherd I shall not want', 'KJV', { isFinal: true });
+  assert.strictEqual(after.bestMatch, null);
+});
+
+// ---------------------------------------------------------------------------
+// Quote threshold — Studio's four-token minimum, and the phonetic number shape
+// ---------------------------------------------------------------------------
+
+test('two-word liturgical filler does not open a verse', () => {
+  ['praise the lord', 'glory to god', 'hallelujah amen', 'thank you Jesus', 'let us pray'].forEach((text) => {
+    const detector = makeDetector();
+    detector.detectTranscript(text, 'KJV', { isFinal: true });
+    const second = detector.detectTranscript(text, 'KJV', { isFinal: true });
+    assert.strictEqual(second.bestMatch, null, `"${text}" must not project a verse`);
+  });
+});
+
+test('a phrase whose only content word is common still finds its verse', () => {
+  const detector = makeDetector();
+  const text = 'Fear thou not for I am with thee';
+  detector.detectTranscript(text, 'KJV', { isFinal: true });
+  const second = detector.detectTranscript(text, 'KJV', { isFinal: true });
+  assert.ok(second.bestMatch, 'Isaiah 41:10 opens with these words');
+  assert.strictEqual(second.bestMatch.displayRef, 'Isaiah 41:10');
+});
+
+test('counting out loud is not a reference to a guessed book', () => {
+  const detector = makeDetector();
+  const text = 'one two three four five six seven eight';
+  const first = detector.detectTranscript(text, 'KJV', { isFinal: true });
+  assert.strictEqual(first.bestMatch, null);
+  const second = detector.detectTranscript(text, 'KJV', { isFinal: true });
+  assert.strictEqual(second.bestMatch, null, 'a guessed book needs two numbers, or three with a joining word');
+});
+
+test('a guessed book still resolves a real chapter and verse', () => {
+  const detector = makeDetector();
+  const match = detector.detectDirect('romance chapter eight verse twenty eight', 'KJV', {}).bestMatch;
+  assert.ok(match, 'a phonetic book with a chapter and a verse is still a detection');
+  assert.strictEqual(match.book, 'Romans');
+  assert.strictEqual(match.chapter, 8);
+  assert.strictEqual(match.verseStart, 28);
+});
+
+// ---------------------------------------------------------------------------
+// Spoken commands — navigation and version requests (Studio's phrase lists)
+// ---------------------------------------------------------------------------
+
+test('spoken navigation commands cover Studio\'s phrasings', () => {
+  const cases = [
+    ['next verse', 'next'],
+    ['go to next verse', 'next'],
+    ['read the next verse', 'next'],
+    ['previous verse', 'previous'],
+    ['go back a verse', 'previous'],
+    ['back to previous verse', 'previous'],
+    ['first verse', 'first'],
+    ['read the first verse', 'first'],
+    ['start from verse one', 'first'],
+    ['last verse', 'last'],
+    ['read the last verse', 'last'],
+    ['read to the end', 'last']
+  ];
+  cases.forEach(([text, expected]) => {
+    assert.strictEqual(live.detectNavigationCommand(text), expected, `"${text}" should be ${expected}`);
+  });
+  assert.strictEqual(live.detectNavigationCommand('let us pray'), '');
+  assert.strictEqual(live.detectNavigationCommand('turn with me to John chapter three verse sixteen'), '');
+});
+
+test('a spoken version request names the translation, and only when asked', () => {
+  const versions = ['KJV', 'NASB', 'NKJV', 'NLT'];
+  const request = (text, list = versions) => {
+    const hit = live.detectVersionRequest(text, list);
+    return hit ? hit.versionId : null;
+  };
+  assert.strictEqual(request('read from the King James'), 'KJV');
+  assert.strictEqual(request('let us read in the New Living Translation'), 'NLT');
+  assert.strictEqual(request('switch to the new king james version'), 'NKJV');
+  /* The longest alias wins, so "new king james" is never read as "king james". */
+  assert.strictEqual(request('use the new king james'), 'NKJV');
+  /* No intent and no version word: a sermon that says "bible" switches nothing. */
+  assert.strictEqual(request('we are going to read from the word of god today'), null);
+  assert.strictEqual(request('turn with me to John chapter three verse sixteen'), null);
+  /* A version that is not loaded cannot be requested. */
+  assert.strictEqual(request('read from the King James', ['NASB']), null);
 });
 
 // ---------------------------------------------------------------------------

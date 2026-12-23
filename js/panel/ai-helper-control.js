@@ -518,6 +518,15 @@
 
   root.bspGetAiHelperState = function bspGetAiHelperState() { return helperState; };
 
+  /* The sermon's language, for the recogniser. Studio carries the same setting
+     and hands it to both engines; here the helper owns it, so this only sends
+     the intent. No control calls it yet — the popup is unchanged by design. */
+  root.bspSetAiSermonLanguage = function bspSetAiSermonLanguage(language) {
+    const value = String(language || '').trim().toLowerCase();
+    if (!value) return false;
+    return sendAction('setLanguage', value);
+  };
+
   document.addEventListener('keydown', function (event) {
     if (event && event.key === 'Escape') closePopup();
   });
