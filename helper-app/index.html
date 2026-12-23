@@ -424,8 +424,9 @@
 
     /* ---- Tape: what it heard ---------------------------------------- */
     .tape {
-      flex: 1 1 160px;
-      min-height: 140px;
+      flex: 3 1 160px;
+      min-height: 120px;
+      max-height: 280px;
       display: flex;
       overflow: hidden;
       border-top: 1px solid var(--line);
@@ -450,9 +451,13 @@
       margin-top: auto;
     }
     .log:empty::after {
-      content: "Nothing heard yet. Press Start to listen.";
+      content: "Nothing heard yet.\A The helper listens to the microphone and sends the scripture it recognises to the panel.\A Press Start to listen.";
+      margin-bottom: auto;
+      max-width: 42ch;
+      white-space: pre-line;
       font-family: var(--font-ui);
-      font-size: 11px;
+      font-size: 12px;
+      line-height: 1.85;
       color: var(--ink-3);
     }
     .log .entry {
@@ -479,7 +484,7 @@
 
     /* ---- Drawer: everything you set up ------------------------------ */
     .drawer {
-      flex: 0 1 auto;
+      flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
       display: grid;
@@ -613,6 +618,7 @@
       font-size: 10px;
       color: var(--ink-2);
       min-height: 32px;
+      text-overflow: ellipsis;
     }
     .url-row .compact { min-height: 32px; }
     .qr-wrap {
@@ -726,7 +732,7 @@
       <img class="brand-logo" src="../electron/resources/bsp-ai-helper-icon.svg" alt="">
       <h1 class="brand-title"><span class="full">Bible Song Pro AI Helper</span><span class="short">BSP Helper</span></h1>
     </div>
-    <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Disconnected</span></span>
+    <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Relay offline</span></span>
     <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
       <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="4"></circle>
@@ -742,7 +748,7 @@
   <section class="console">
     <div class="state-row">
       <h2 class="state-word" id="state-word" aria-live="polite">Idle</h2>
-      <span class="live-chip" id="live-chip">OFFLINE</span>
+      <span class="live-chip" id="live-chip">STANDBY</span>
     </div>
     <div class="state-rule" aria-hidden="true"></div>
     <div class="transport">
@@ -841,7 +847,7 @@
   </section>
 
   <footer class="statusbar">
-    <span class="engine-state" id="engine-label">idle</span>
+    <span class="engine-state" id="engine-label">Local</span>
     <div class="updates">
       <span id="helper-update-status">Updates: idle</span>
       <button id="helper-update-check" class="ghost micro" type="button">Check</button>
@@ -1328,6 +1334,12 @@
       while (els.log.children.length > 200) els.log.removeChild(els.log.firstChild);
     }
 
+    const ENGINE_LABELS = { local: 'Local', deepgram: 'Cloud', stub: 'Stub' };
+    function engineLabelFor(id) {
+      const key = String(id || '').trim();
+      return ENGINE_LABELS[key] || (key ? key : '—');
+    }
+
     function setRunningUi(value) {
       running = !!value;
       if (running) {
@@ -1337,9 +1349,8 @@
       }
       els.startBtn.disabled = running;
       els.stopBtn.disabled = !running;
-      els.engineLabel.textContent = running ? `running (${engine?.name || '?'})` : 'idle';
       if (els.liveChip) {
-        els.liveChip.textContent = running ? 'LIVE' : 'OFFLINE';
+        els.liveChip.textContent = running ? 'LIVE' : 'STANDBY';
         els.liveChip.classList.toggle('on', running);
       }
       if (els.stateWord) els.stateWord.textContent = running ? 'Listening' : 'Idle';
@@ -1445,8 +1456,8 @@
         // from an incoming snapshot; each window keeps its own copy.
         if (typeof state.running === 'boolean') {
           setRunningUi(state.running);
-          const activeEngine = String(state.engine || els.engineSelect.value || '?');
-          els.engineLabel.textContent = state.running ? `running (${activeEngine})` : `idle (${activeEngine})`;
+          const activeEngine = String(state.engine || els.engineSelect.value || '');
+          els.engineLabel.textContent = engineLabelFor(activeEngine);
         }
       } finally {
         suppressRemoteDispatch = false;
@@ -1865,6 +1876,7 @@
 
     function refreshEngineRows() {
       const kind    = els.engineSelect.value;
+      els.engineLabel.textContent = engineLabelFor(kind);
       const showMic = kind === 'deepgram' || kind === 'local';
       const showKey = kind === 'deepgram' || (REMOTE_CONTROL_MODE && !usesDesktopControlMode());
       const isLocal = kind === 'local';
@@ -2213,7 +2225,7 @@
 
     relay.onStatus((connected) => {
       els.wsDot.classList.toggle('on', connected);
-      els.wsLabel.textContent = connected ? 'Connected' : 'Disconnected';
+      els.wsLabel.textContent = connected ? 'Relay connected' : 'Relay offline';
       if (connected && usesDesktopControlMode()) {
         sendRemoteHelperControl('requestState');
       }
@@ -2224,7 +2236,7 @@
       const nextRunning = !!msg.running;
       const engineName = String(msg.engine || '?');
       setRunningUi(nextRunning);
-      els.engineLabel.textContent = nextRunning ? `running (${engineName})` : `idle (${engineName})`;
+      els.engineLabel.textContent = engineLabelFor(engineName);
       if (msg.error) logEntry(`engine error: ${msg.error}`, 'error');
       if (!usesDesktopControlMode()) publishHelperState('status');
     });
