@@ -3626,7 +3626,6 @@
       setupSongEditorViewSwitch();
       setupSongSectionNav();
       setupSidebarResizePersistence();
-      setupFocusedMainPanelEvents();
       setupCollapsibleSettings();
       setupExplicitTooltips();
       bindSearchEnter();

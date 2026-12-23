@@ -14,6 +14,9 @@
       });
       saveToStorageDebounced();
       updateButtonView();
+      /* The setlist's rows show which entry is live, so a take-down from
+         anywhere has to reach them. */
+      if (sidebarTab === 'schedule' && typeof renderSongs === 'function') renderSongs();
       setLtFontInputValue(getEffectiveLtFont());
       handleSongFullFontState();
       if (isVmixMode()) {
