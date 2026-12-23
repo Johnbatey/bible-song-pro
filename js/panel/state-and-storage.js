@@ -205,7 +205,15 @@
       if (!q) return null;
       const refApi = window.BSPBibleRef;
       if (refApi && typeof refApi.parseReference === 'function') {
-        const parsed = refApi.parseReference(raw);
+        let parsed = refApi.parseReference(raw);
+        if (!parsed && typeof refApi.parseReferenceLoose === 'function') {
+          /* The parser refuses a verse past the end of a chapter by the counts
+             the bundled translations share. An imported translation may number
+             its verses differently, so a refused reference is taken when the
+             loaded version actually has it. */
+          const loose = refApi.parseReferenceLoose(raw);
+          if (loose && loose.outOfRange && bibleReferenceHasVerses(loose)) parsed = loose;
+        }
         if (parsed) {
           const versePrefix = parsed.verseStart != null ? String(parsed.verseStart) : '';
           const hasColon = q.includes(':');
@@ -268,6 +276,15 @@
 
     function isBibleReferenceQuery(raw) {
       return !!parseBibleReferenceQuery(raw);
+    }
+
+    /* Whether the loaded translation actually carries the verses a refused
+       reference names — the check that lets an imported version with its own
+       verse numbering answer a reference the canon table refuses. */
+    function bibleReferenceHasVerses(parsed) {
+      const versionId = activeBibleVersion;
+      if (!versionId || !bibles[versionId]) return false;
+      return findBibleReferenceMatches(parsed, { versionId }).length > 0;
     }
 
     function bibleRefBookMatches(itemBook, parsed, selectedBookKey) {

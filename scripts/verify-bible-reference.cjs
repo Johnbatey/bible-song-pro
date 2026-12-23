@@ -79,6 +79,61 @@ function loadKjvChapters() {
   return chapters;
 }
 
+/* Just enough of a DOM for the two builders the panel runs on the results
+   list: a node that records its tag, its text and its children. */
+function makeFakeNode(tag, text) {
+  const node = {
+    tag,
+    text: text == null ? '' : String(text),
+    className: '',
+    title: '',
+    innerText: '',
+    dataset: {},
+    style: {},
+    attributes: {},
+    children: [],
+    parentElement: null,
+    appendChild(child) {
+      this.children.push(child);
+      if (child && typeof child === 'object') child.parentElement = this;
+      return child;
+    },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; },
+    getBoundingClientRect() { return { top: 0, left: 0, right: 120, bottom: 20, width: 120, height: 20 }; },
+    closest() { return null; },
+    classList: {
+      add() {},
+      remove() {},
+      contains() { return false; },
+      toggle() {}
+    }
+  };
+  Object.defineProperty(node, 'textContent', {
+    get() { return node.text; },
+    set(value) { node.text = value == null ? '' : String(value); }
+  });
+  Object.defineProperty(node, 'innerHTML', {
+    get() { return node.text; },
+    set(value) { node.text = value == null ? '' : String(value); node.children.length = 0; }
+  });
+  return node;
+}
+
+function findChildren(node, predicate, out = []) {
+  (node.children || []).forEach((child) => {
+    if (predicate(child)) out.push(child);
+    findChildren(child, predicate, out);
+  });
+  return out;
+}
+
+function flattenHighlight(fragment) {
+  return fragment.children
+    .map((child) => (child.tag === 'mark' ? `[${child.text}]` : child.text))
+    .join('');
+}
+
 function createPanelSandbox(refApi, kjvChapters) {
   const sandbox = {
     console,
@@ -91,7 +146,10 @@ function createPanelSandbox(refApi, kjvChapters) {
       addEventListener: () => {},
       getElementById: (id) => (id === 'song-search' ? sandbox.__searchInput : null),
       querySelectorAll: () => [],
-      body: {}
+      body: {},
+      createDocumentFragment: () => makeFakeNode('fragment'),
+      createTextNode: (text) => makeFakeNode('text', text),
+      createElement: (tag) => makeFakeNode(tag)
     },
     bibles: { KJV: kjvChapters },
     activeBibleVersion: 'KJV',
@@ -167,8 +225,36 @@ function loadEnterHarness(refApi, kjvChapters) {
   sandbox.shouldShortenBibleBooks = () => false;
   sandbox.shortenBibleBookName = (name) => name;
   sandbox.combineVersesIntoFlow = (lines) => lines.map((line) => `<sup>${line}</sup>`).join('');
+  /* The Enter handler repaints the bar when no version is active; the real
+     painter is kept aside so the bar itself can be tested. */
+  sandbox.__renderVersionBar = sandbox.renderVersionBar;
   sandbox.renderVersionBar = () => {};
   sandbox.handleSearch = () => { calls.searched = true; };
+  sandbox.saveToStorageDebounced = () => {};
+  sandbox.biblePinnedVersions = null;
+  sandbox.VERSION_COLORS = ['#0ea5e9', '#22d3ee', '#10b981', '#6366f1', '#f59e0b'];
+  sandbox.versionPinsOpen = false;
+  sandbox.bibleVersionMeta = {};
+  sandbox.footerBibleVersionPopoverOpen = false;
+  /* The bar and its editor are built from these two nodes; everything they
+     call for side effects is stubbed so the structure is what is under test. */
+  sandbox.__nodes = {
+    'version-bar': makeFakeNode('div'),
+    'version-pins-popover': makeFakeNode('div'),
+    'version-pin-edit': makeFakeNode('button')
+  };
+  sandbox.document.getElementById = (id) => {
+    if (id === 'song-search') return sandbox.__searchInput;
+    return sandbox.__nodes[id] || null;
+  };
+  sandbox.document.body.appendChild = () => {};
+  sandbox.window.innerWidth = 1280;
+  sandbox.window.innerHeight = 800;
+  sandbox.updateBibleLists = () => {};
+  sandbox.updateDualVersionSelects = () => {};
+  sandbox.updateDualVersionAvailability = () => {};
+  sandbox.renderFooterBibleVersionPopover = () => {};
+  sandbox.positionFooterBibleVersionPopover = () => {};
   sandbox.dualVersionModeEnabled = false;
   sandbox.dualVersionSecondaryId = null;
   sandbox.activeRatio = 'full';
@@ -246,7 +332,8 @@ function test(name, fn) {
 
 const ref = loadReferenceModule();
 const kjvChapters = loadKjvChapters();
-const panel = loadPanelApi(ref, kjvChapters);
+const panelSandbox = createPanelSandbox(ref, kjvChapters);
+const panel = panelSandbox.__panelApi;
 const enter = loadEnterHarness(ref, kjvChapters);
 
 // ---------------------------------------------------------------------------
@@ -510,12 +597,48 @@ parseCases.forEach(({ input, expected }) => {
 const invalidInputs = [
   '', '   ', 'hello world', 'John', 'John 0', 'John 3:0', 'John 3:18-16',
   'Ps 151', '1 Cor 17:1', 'John 3:16foo', 'John :16', '123 4', 'Zebra 3:1',
-  'John 3:16-', 'Genesis 99:1', 'Psalm zero'
+  'John 3:16-', 'Genesis 99:1', 'Psalm zero',
+  'John 3:999', 'John 3:37', 'Ps 23:7', 'John 4:55', 'Genesis 50:27'
 ];
 invalidInputs.forEach((input) => {
   test(`parseReference invalid ${JSON.stringify(input)} returns null`, () => {
     assert.strictEqual(ref.parseReference(input), null, `parseReference(${JSON.stringify(input)})`);
   });
+});
+
+// ---------------------------------------------------------------------------
+// Module: a reference past the end of the canon is refused by name
+// ---------------------------------------------------------------------------
+
+test('referenceRefusal names the chapter or verse that does not exist', () => {
+  assert.strictEqual(ref.referenceRefusal('John 3:999'), 'John 3:999 \u2014 John 3 has 36 verses');
+  assert.strictEqual(ref.referenceRefusal('Ps 23:7'), 'Psalms 23:7 \u2014 Psalms 23 has 6 verses');
+  assert.strictEqual(ref.referenceRefusal('John 99:1'), 'John 99:1 \u2014 John has 21 chapters');
+  assert.strictEqual(ref.referenceRefusal('Genesis fifty one'), 'Genesis 51 \u2014 Genesis has 50 chapters');
+  assert.strictEqual(ref.referenceRefusal('John 3:16'), null);
+  assert.strictEqual(ref.referenceRefusal('Zebra 3:1'), null);
+  assert.strictEqual(ref.referenceRefusal('faith'), null);
+});
+
+test('the verse counts accept what any bundled translation carries', () => {
+  /* KJV, NKJV, NASB and NLT disagree in five chapters, so the table is the
+     largest of the four and the parser never refuses a verse one of them has. */
+  assert.ok(ref.parseReference('3 John 1:15'), 'NASB has 3 John 1:15');
+  assert.ok(ref.parseReference('Numbers 1:54'), 'KJV has Numbers 1:54');
+  assert.ok(ref.parseReference('Revelation 12:18'), 'NLT has Revelation 12:18');
+  assert.strictEqual(ref.parseReference('3 John 1:16'), null);
+  assert.strictEqual(ref.chapterVerseCount('John', 3), 36);
+  assert.strictEqual(ref.chapterVerseCount('Psalms', 119), 176);
+  assert.strictEqual(ref.chapterVerseCount('John', 22), null);
+});
+
+test('the loose parse keeps a refused reference for a caller that can check', () => {
+  const loose = ref.parseReferenceLoose('John 3:999');
+  assert.ok(loose, 'expected the loose parse');
+  assert.strictEqual(loose.displayRef, 'John 3:999');
+  assert.strictEqual(loose.outOfRange, true);
+  assert.strictEqual(ref.parseReferenceLoose('John 3:16').outOfRange, false);
+  assert.strictEqual(ref.parseReferenceLoose('Zebra 3:1'), null);
 });
 
 // ---------------------------------------------------------------------------
@@ -856,6 +979,137 @@ test('passage snapshot sorts verses by chapter then verse', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Panel: a refused reference
+// ---------------------------------------------------------------------------
+
+test('panel refuses a verse the loaded version does not have', () => {
+  assert.strictEqual(panel.parseBibleReferenceQuery('John 3:999'), null);
+  assert.strictEqual(panel.parseBibleReferenceQuery('Ps 23:7'), null);
+  assert.ok(panel.parseBibleReferenceQuery('John 3:36'));
+});
+
+test('panel takes a refused reference when the loaded version has the verse', () => {
+  const verses = Array.from({ length: 16 }, (_, index) => `${index + 1} verse ${index + 1}`);
+  panelSandbox.bibles.WIDER = [{
+    title: '3 John 1',
+    book: '3 John',
+    chapter: '1',
+    version: 'WIDER',
+    content: `[3 John 1]\n${verses.join('\n')}`
+  }];
+  panelSandbox.activeBibleVersion = 'WIDER';
+  try {
+    const parsed = panel.parseBibleReferenceQuery('3 John 1:16');
+    assert.ok(parsed, 'expected the loaded version to answer 3 John 1:16');
+    assert.strictEqual(parsed.canonicalBook, '3 John');
+    assert.strictEqual(parsed.verseStart, 16);
+    assert.strictEqual(panel.parseBibleReferenceQuery('3 John 1:17'), null);
+  } finally {
+    delete panelSandbox.bibles.WIDER;
+    panelSandbox.activeBibleVersion = 'KJV';
+  }
+  assert.strictEqual(panel.parseBibleReferenceQuery('3 John 1:16'), null);
+});
+
+// ---------------------------------------------------------------------------
+// Panel: the version bar and the results list
+// ---------------------------------------------------------------------------
+
+test('the version bar offers five pins the operator can order', () => {
+  const box = enter.sandbox;
+  const added = ['NKJV', 'NASB', 'NLT', 'ESV'];
+  added.forEach((id) => { box.bibles[id] = kjvChapters; });
+  try {
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NKJV', 'NASB', 'NLT', 'ESV']);
+    box.unpinBibleVersion('NKJV');
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NASB', 'NLT', 'ESV']);
+    box.moveBiblePin(2, -1);
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NLT', 'NASB', 'ESV']);
+    box.moveBiblePin(0, -1);
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NLT', 'NASB', 'ESV']);
+    box.pinBibleVersion('NKJV');
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NLT', 'NASB', 'ESV', 'NKJV']);
+    box.pinBibleVersion('KJV');
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NLT', 'NASB', 'ESV', 'NKJV']);
+    box.bibles.ASV = kjvChapters;
+    box.pinBibleVersion('ASV');
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NLT', 'NASB', 'ESV', 'NKJV']);
+    delete box.bibles.NLT;
+    expectEqual(box.getPinnedBibleVersions(), ['KJV', 'NASB', 'ESV', 'NKJV']);
+  } finally {
+    added.forEach((id) => { delete box.bibles[id]; });
+    delete box.bibles.ASV;
+    box.biblePinnedVersions = null;
+  }
+  expectEqual(box.getPinnedBibleVersions(), ['KJV']);
+});
+
+test('the version bar builds five pills and the editor button', () => {
+  const box = enter.sandbox;
+  const added = ['NKJV', 'NASB', 'NLT', 'ESV', 'ASV'];
+  added.forEach((id) => { box.bibles[id] = kjvChapters; });
+  try {
+    box.__renderVersionBar();
+    const bar = box.__nodes['version-bar'];
+    assert.strictEqual(bar.children.length, 1, 'one row');
+    const row = bar.children[0];
+    const pills = row.children.filter((child) => child.className.startsWith('version-wrapper'));
+    assert.strictEqual(pills.length, 5, 'five pills');
+    expectEqual(pills.map((pill) => pill.children[0].innerText), ['KJV', 'NKJV', 'NASB', 'NLT', 'ESV']);
+    const edit = row.children[row.children.length - 1];
+    assert.strictEqual(edit.id, 'version-pin-edit');
+    assert.strictEqual(edit.getAttribute('aria-label'), 'Choose fast versions');
+
+    box.toggleVersionPinsPopover(true);
+    const pop = box.__nodes['version-pins-popover'];
+    const rows = findChildren(pop, (child) => child.dataset && child.dataset.pinRow != null);
+    assert.strictEqual(rows.length, 5, 'five slots in the editor');
+    expectEqual(rows.map((rowNode) => rowNode.dataset.pinVersion), ['KJV', 'NKJV', 'NASB', 'NLT', 'ESV']);
+    const slotButtons = findChildren(pop, (child) => child.className === 'pin-slot-btn');
+    assert.strictEqual(slotButtons.length, 15, 'up, down and remove on each slot');
+    assert.strictEqual(slotButtons[0].disabled, true, 'the first slot cannot move up');
+    assert.strictEqual(findChildren(pop, (child) => child.dataset && child.dataset.pinAdd != null).length, 0,
+      'a full bar offers no add control');
+    assert.ok(findChildren(pop, (child) => child.textContent === '5 of 5').length, 'the editor reports five of five');
+
+    box.unpinBibleVersion('NKJV');
+    box.toggleVersionPinsPopover(true);
+    const afterRows = findChildren(pop, (child) => child.dataset && child.dataset.pinRow != null);
+    assert.strictEqual(afterRows.length, 4, 'four slots after a removal');
+    assert.strictEqual(findChildren(pop, (child) => child.dataset && child.dataset.pinAdd != null).length, 1,
+      'the freed slot offers the add control');
+    box.toggleVersionPinsPopover(false);
+  } finally {
+    added.forEach((id) => { delete box.bibles[id]; });
+    box.biblePinnedVersions = null;
+  }
+});
+
+test('the results list marks each word of the query', () => {
+  const box = enter.sandbox;
+  assert.strictEqual(
+    flattenHighlight(box.buildHighlightedText('For God so loved the world', ['god', 'loved'])),
+    'For [God] so [loved] the world'
+  );
+  assert.strictEqual(
+    flattenHighlight(box.buildHighlightedText('For God so loved the world', ['God'])),
+    'For [God] so loved the world'
+  );
+  assert.strictEqual(
+    flattenHighlight(box.buildHighlightedText('For God so loved the world', [])),
+    'For God so loved the world'
+  );
+  assert.strictEqual(
+    flattenHighlight(box.buildHighlightedText('a.b*c', ['a.b*c'])),
+    '[a.b*c]'
+  );
+  assert.strictEqual(
+    flattenHighlight(box.buildHighlightedText('nothing here', ['zzz'])),
+    'nothing here'
+  );
+});
+
+// ---------------------------------------------------------------------------
 // Panel: what Enter puts on the wall
 // ---------------------------------------------------------------------------
 
@@ -921,6 +1175,12 @@ test('Enter projects a single verse written with a dot or a comma', () => {
     assert.strictEqual(result.lineCursor, 15, `${query} verse 16 page`);
     expectEqual(result.anchors, ['16'], `${query} anchor`);
   });
+});
+
+test('Enter does not project a verse that does not exist', () => {
+  const result = enter.enter('John 3:999');
+  assert.strictEqual(result.projected.length, 0);
+  assert.strictEqual(result.searched, true);
 });
 
 test('Enter gives a passage its comparison translation in dual mode', () => {

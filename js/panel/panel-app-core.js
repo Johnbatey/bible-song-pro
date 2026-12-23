@@ -352,6 +352,10 @@
     let presetPopoverOpen = false;
     let outputPopoverOpen = false;
     let footerBibleVersionPopoverOpen = false;
+    /* The five translations the version bar offers, in the operator's order.
+       Null until they choose, which means the first five installed. */
+    let biblePinnedVersions = null;
+    let versionPinsOpen = false;
     let outputLiveActive = false;
     let outputLiveWatcher = null;
     const loadedFontNames = new Set();
