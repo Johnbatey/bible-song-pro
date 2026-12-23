@@ -401,7 +401,15 @@ async function run() {
     eq(report.missing.length, 63);
     eq(report.warnings, [], 'but nothing is raised as a warning');
   });
-  check('7.5 a localized book name is placed by the language tables', () => {
+  check("7.5 a library's own spelling is not mistaken for another book", () => {
+    /* The Indonesian table spells Genesis "Kejadian", so a library that calls
+       Exodus that would look like a second Genesis if the recorded number were
+       not what places the book. */
+    const report = B.checkProtestantCanon(['Genesis', 'Kejadian'], [{ number: 2, code: 'EXO', name: 'Kejadian' }]);
+    eq(report.duplicates, []);
+    eq(report.warnings, []);
+  });
+  check('7.6 a localized book name is placed by the language tables', () => {
     eq(B.localizedBookNumberForName('Johannes'), 43);
     eq(B.localizedBookNumberForName('サムエル記上'), 9);
   });
@@ -517,6 +525,76 @@ async function run() {
     const result = B.sqliteBibleData([{ name: 'songs', columns: ['title', 'body'], rows: [] }], 'X');
     eq(result.reason, 'no-verse-table');
     ok(/no verse table/.test(result.error));
+  });
+
+  /* ── 10b. real SQLite files, read by our own reader ──────── */
+  check('10.4 an OpenLP database file imports through the SQLite reader', async () => {
+    const { readSqliteTables } = require('../js/shared/sqlite-reader.js');
+    const res = await B.importBibleBytes(fixture('openlp.sqlite'), 'openlp.sqlite', {
+      existingVersions: BUNDLED,
+      bundledIds: BUNDLED_IDS,
+      readSqlite: readSqliteTables,
+    });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'sqlite');
+    eq(res.versionId, 'OPENLP');
+    eq(res.chapters.map((c) => c.title), ['Psalms 23', 'John 3'], 'chapters are ordered by the canon, not by the file');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world, that he gave his only begotten Son.');
+    eq(res.bibleData.John['3']['17'], 'For God sent not his Son into the world to condemn the world.');
+    eq(res.bibleData.Psalms['23']['1'], 'The LORD is my shepherd; I shall not want.');
+    eq(res.localizedBookNames.slice().sort((a, b) => a.number - b.number),
+      [{ number: 19, code: 'PSA', name: 'Psalms' }, { number: 43, code: 'JHN', name: 'John' }]);
+  });
+  check('10.5 a SQLite file with no verse table is refused by name', async () => {
+    const { readSqliteTables } = require('../js/shared/sqlite-reader.js');
+    const res = await B.importBibleBytes(fixture('openlp-broken.sqlite'), 'openlp-broken.sqlite', {
+      existingVersions: BUNDLED,
+      bundledIds: BUNDLED_IDS,
+      readSqlite: readSqliteTables,
+    });
+    eq(res.ok, false);
+    eq(res.reason, 'no-verse-table');
+    ok(/no verse table/.test(res.error));
+  });
+  check('10.6 an EasyWorship .ewb plugin file imports verse by verse', async () => {
+    const { readSqliteTables } = require('../js/shared/sqlite-reader.js');
+    const res = await B.importBibleBytes(fixture('easyworship.ewb'), 'easyworship.ewb', {
+      existingVersions: BUNDLED,
+      bundledIds: BUNDLED_IDS,
+      readSqlite: readSqliteTables,
+    });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'sqlite');
+    eq(res.versionId, 'EASYWORSHIP');
+    eq(res.versionName, 'EasyWorship Test Bible', 'the plugin names its translation');
+    eq(res.abbreviation, 'EWT', 'the plugin abbreviation is used, not one guessed from the name');
+    eq(res.language, 'en');
+    eq(res.bibleData.Genesis['1']['1'], 'In the beginning God created the heaven and the earth.');
+    eq(res.bibleData.Genesis['1']['2'], 'And the earth was without form, and void.');
+    eq(res.bibleData.Genesis['2']['1'], 'Thus the heavens and the earth were finished.');
+    eq(res.localizedBookNames.find((b) => b.name === 'Kejadian'), { number: 2, code: 'EXO', name: 'Kejadian' },
+      'alt_name places a localized book in the canon');
+    eq(res.chapters.map((c) => c.title), ['Genesis 1', 'Genesis 2', 'Kejadian 1']);
+  });
+  check('10.7 a plugin whose streams will not decompress is refused by name', async () => {
+    const { readSqliteTables } = require('../js/shared/sqlite-reader.js');
+    const res = await B.importBibleBytes(fixture('easyworship-broken.ewb'), 'easyworship-broken.ewb', {
+      existingVersions: BUNDLED,
+      bundledIds: BUNDLED_IDS,
+      readSqlite: readSqliteTables,
+    });
+    eq(res.ok, false);
+    eq(res.reason, 'ewb-streams');
+    ok(/could not decompress/.test(res.error), 'the refusal says what failed');
+  });
+  check('10.8 the SQLite reader decodes a real file\'s tables and columns', () => {
+    const { readSqliteTables } = require('../js/shared/sqlite-reader.js');
+    const tables = readSqliteTables(fixture('openlp.sqlite'));
+    eq(tables.map((t) => t.name), ['book', 'verse']);
+    eq(tables[0].columns, ['book_number', 'book_name']);
+    eq(tables[1].columns, ['book_number', 'chapter', 'verse', 'text']);
+    eq(tables[1].rows.length, 3);
+    eq(tables[1].rows[0].text, 'For God so loved the world, that he gave his only begotten Son.');
   });
 
   /* ── 11. BibleShow row mapping ───────────────────────────── */
