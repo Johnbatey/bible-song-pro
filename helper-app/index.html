@@ -792,14 +792,6 @@
       <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
     </div>
 
-    <div class="row hidden" id="mic-row">
-      <label for="mic-select">Mic</label>
-      <select id="mic-select"><option value="">Default microphone</option></select>
-      <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
-      </button>
-    </div>
-
     <div class="row hidden" id="local-model-row">
       <label for="local-model-select">Model</label>
       <select id="local-model-select">
@@ -825,6 +817,14 @@
       <div id="local-model-progress" style="display:none">
         <div id="local-model-progress-fill" style="width:0"></div>
       </div>
+    </div>
+
+    <div class="row hidden" id="mic-row">
+      <label for="mic-select">Mic</label>
+      <select id="mic-select"><option value="">Default microphone</option></select>
+      <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+      </button>
     </div>
 
     <div class="remote">
@@ -1061,6 +1061,10 @@
         publishHelperState('remoteInputMode');
         publishPresence('mode-remote');
       }
+      // The model row and the download button are conditional on the mode, so
+      // they have to be re-evaluated when the mode changes, not only when the
+      // engine does.
+      refreshEngineRows();
     }
 
     function updateRemotePresenceUi() {
@@ -1829,6 +1833,10 @@
       return !!bundled && !!value && bundled === value;
     }
 
+    function syncDownloadVisibility() {
+      els.localModelDownload.style.display = isBundledModel(els.localModelSelect.value) ? 'none' : '';
+    }
+
     // The bundled model and speech library are served by the helper over its own
     // localhost: a file:// page cannot import a local module, and without this
     // the local engine would need the internet the first time it runs.
@@ -1902,7 +1910,7 @@
         // offering an action that would do nothing.
         const bundled = isBundledModel(els.localModelSelect.value);
         els.localModelDownload.disabled = false;
-        els.localModelDownload.style.display = bundled ? 'none' : '';
+        syncDownloadVisibility();
         if (bundled) els.localModelDownload.textContent = 'Bundled';
         else if (!isLocal) els.localModelDownload.textContent = 'Download Model';
       }
@@ -1953,6 +1961,7 @@
         els.localModelDownload.textContent = 'Download Model';
         els.localModelDownload.disabled    = false;
       }
+      syncDownloadVisibility();
       // Progress arrives per file chunk: publish every transition at once, and
       // percentage updates no more than four times a second so the relay stays
       // quiet instead of forwarding hundreds of messages.
