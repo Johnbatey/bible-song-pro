@@ -1254,7 +1254,17 @@
           btn.classList.add('is-bilingual');
           btn.innerHTML = buildStackedSongBilingualHtml(p.text, secondaryPage.text, getSongBilingualSettings().secondaryFontScale);
         } else {
-          btn.innerHTML = p.text;
+          /* With Strong's on, the verse is drawn word by word with its numbers.
+             A page that cannot be tagged whole is drawn plainly — never half. */
+          const annotated = (isBible && typeof buildAnnotatedPageHtml === 'function' && isBibleStrongsOn())
+            ? buildAnnotatedPageHtml(currentItem, p)
+            : null;
+          if (annotated) {
+            btn.classList.add('has-strongs');
+            btn.innerHTML = annotated;
+          } else {
+            btn.innerHTML = p.text;
+          }
         }
         btn.dataset.pageIndex = String(idx);
 

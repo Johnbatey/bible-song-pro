@@ -311,6 +311,9 @@
           <button class="btn toolbar-icon-btn" id="btn-annotate" title="Highlight text" data-i18n-title="ui_annotate">
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" style="display:block"><g fill="currentColor" transform="rotate(-40 12 12) translate(12 12) scale(1.07) translate(-12 -12)"><path d="M10.5 0.9h3a2 2 0 0 1 2 2v7.9H8.5V2.9a2 2 0 0 1 2-2Z"/><path d="M8.2 11.8h8.1l-1.6 4.9-7.1 1.05a1.25 1.25 0 0 1-1.4-1.55Z"/><path d="M6.6 19.6l3.7-.75.9 1.7a1.15 1.15 0 0 1-.95 1.7H6.4a1.15 1.15 0 0 1-.95-1.7Z"/></g></svg>
           </button>
+          <button class="btn toolbar-icon-btn" id="btn-bible-strongs" title="Strong's numbers and word study" aria-pressed="false" onclick="toggleBibleStrongs()">
+            <span class="strongs-btn-glyph" aria-hidden="true">H#</span>
+          </button>
           <div class="bible-tool-wrap">
           <button class="btn toolbar-icon-btn" id="btn-bible-tool" title="Bible versions" data-i18n-title="ui_dual_bible_versions" data-mode="single" onclick="toggleDualBibleMode()">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true">
@@ -3647,6 +3650,7 @@
   <script src="js/panel/reference-localization-theme.js"></script>
   <script src="js/panel/vmix-and-translation.js"></script>
   <script src="js/panel/songs-and-bible.js"></script>
+  <script src="js/panel/strongs-and-word-study.js"></script>
   <script src="js/panel/render-and-selection.js"></script>
   <script src="js/panel/media-and-background.js"></script>
   <script src="js/panel/output-and-streaming.js"></script>
