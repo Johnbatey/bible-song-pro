@@ -83,6 +83,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The Parakeet engine is a native addon, and npm installs only the
+      # runner's own architecture. The Mac job builds both arches from one
+      # runner, so the other arch's binary is fetched here: without it the
+      # Intel helper would carry an arm64 addon and Parakeet would report
+      # itself unavailable there instead of running. Best effort — a helper
+      # without it still works and says why Parakeet cannot run.
+      - name: Fetch both Mac architectures of the Parakeet addon
+        if: matrix.artifact == 'mac'
+        shell: bash
+        run: |
+          npm install --no-save --force sherpa-onnx-darwin-x64@2.0.3 sherpa-onnx-darwin-arm64@2.0.3 \
+            || echo "could not fetch both Mac binaries; Parakeet will report itself unavailable on the other architecture"
+
       # Helper model files come from Hugging Face and jsDelivr.
       # The cache key follows scripts/fetch-models.js, so a change to the
       # download list also refreshes the cache.

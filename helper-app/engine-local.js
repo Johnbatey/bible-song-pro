@@ -18,7 +18,9 @@
     dtype:       model.dtype,
     multilingual: !!model.multilingual,
     licence:     model.licence || '',
-    languages:   model.languages || ''
+    languages:   model.languages || '',
+    attribution: model.attribution || '',
+    note:        model.note || ''
   }));
   // Moonshine Base ships inside the installer, so the free local engine works
   // with no internet; every other model is downloaded from the model hub when
@@ -26,13 +28,43 @@
   const BUNDLED_MODEL = ((CATALOGUE.find((model) => model.bundled)) || {}).id || '';
   const DEFAULT_MODEL = BUNDLED_MODEL; // Recommended, and works offline
 
+  // Parakeet is the one model that does not run in the worker: it is a native
+  // addon in the helper's main process, reached through preload's bridge. The
+  // catalogue still lists it, so the picker offers it before it is downloaded,
+  // and the worker is never handed it.
+  const PARAKEET_FAMILY = 'parakeet';
+  const TRANSFORMER_MODELS = LOCAL_MODELS.filter((model) => model.family !== PARAKEET_FAMILY);
+
+  function _modelFor(modelId) {
+    const wanted = String(modelId || '').trim();
+    if (!wanted) return null;
+    return LOCAL_MODELS.find((model) => model.key === wanted || model.id === wanted) || null;
+  }
+
+  function _isParakeet(modelId) {
+    const model = _modelFor(modelId);
+    return !!model && model.family === PARAKEET_FAMILY;
+  }
+
+  function _parakeetBridge() {
+    const bridge = root.HelperBridge;
+    return bridge && typeof bridge.parakeetWarmup === 'function' ? bridge : null;
+  }
+
+  /* The sentence the window prints when a pick could not run. It names the
+     pick, the reason and the model that is answering instead, because a pick
+     that silently became a different model is worse than a refusal. */
+  function fallbackNotice(chosenLabel, usedLabel, reason) {
+    return `${chosenLabel} could not run (${reason}). Using ${usedLabel} instead.`;
+  }
+
   // Where the bundled library and model are served from; the helper page sets
   // this once it has read the helper's local server info.
   let _backend = {
     libraryUrl: '',
     wasmPathUrl: '',
     localModelPath: '',
-    models: LOCAL_MODELS,
+    models: TRANSFORMER_MODELS,
     biblePrompt: root.BSPLocalModelCatalog ? root.BSPLocalModelCatalog.biblePrompt : ''
   };
 
@@ -94,14 +126,20 @@
   let _msgId           = 0;
   let _pending         = new Map();
   let _loadedModelId   = '';
+  let _activeModelId   = '';   // the model that actually answers, after any fallback
+  let _fallback        = null; // { chosen, used, reason } when a pick could not run
   let _modelState      = 'idle'; // idle | downloading | loading | ready | error
+  let _lastMessage     = '';
+  let _lastLevel       = '';   // 'warning' when the model that answered is not the one picked
 
   // Set of { fn } callbacks subscribed to model-state updates.
   const _stateListeners = new Set();
 
-  function _notifyState(state, progress, message) {
+  function _notifyState(state, progress, message, level) {
     _modelState = String(state || 'idle');
-    const obj = { state: _modelState, progress: Number(progress || 0), message: String(message || '') };
+    _lastMessage = String(message || '');
+    _lastLevel = String(level || '');
+    const obj = { state: _modelState, progress: Number(progress || 0), message: _lastMessage, level: _lastLevel };
     _stateListeners.forEach((fn) => { try { fn(obj); } catch (_) {} });
   }
 
@@ -138,7 +176,12 @@
     if (type === 'model-loaded') {
       if (payload && payload.success) {
         _loadedModelId = String((payload && payload.modelId) ? payload.modelId : '');
-        _notifyState('ready', 100, 'Model ready');
+        _activeModelId = _loadedModelId;
+        /* The status names the recogniser that is open, not just "ready": an
+           operator who picked one model and got another has to be able to see
+           it without reading a log. */
+        const label = (_modelFor(_loadedModelId) || {}).label || 'Model';
+        _notifyState('ready', 100, `${label} ready`);
       }
       if (p) { _pending.delete(id); clearTimeout(p.timeoutId); p.resolve(payload); }
       return;
@@ -175,11 +218,114 @@
     });
   }
 
-  async function _ensureModel(modelId) {
+  async function _ensureTransformer(modelId) {
     const target = modelId || DEFAULT_MODEL;
-    if (_loadedModelId === target && _modelState === 'ready') return;
+    if (_loadedModelId === target && _modelState === 'ready') {
+      _activeModelId = target;
+      return;
+    }
     _notifyState('downloading', 0, 'Starting model download…');
     await _send('load-model', { modelId: target });
+    _activeModelId = target;
+  }
+
+  /* Parakeet opens in the helper's main process, so this is one bridge call and
+     the answer says which recogniser is open. */
+  async function _ensureParakeet(model) {
+    if (_loadedModelId === model.id && _modelState === 'ready') return { ok: true };
+    const bridge = _parakeetBridge();
+    if (!bridge) return { ok: false, error: 'this window has no bridge to the helper app' };
+    _notifyState('loading', 0, `Opening ${model.label}…`);
+    try {
+      const result = await bridge.parakeetWarmup();
+      if (result && result.ok) {
+        _loadedModelId = model.id;
+        _activeModelId = model.id;
+        _fallback = null;
+        _notifyState('ready', 100, `${model.label} ready`);
+        return { ok: true };
+      }
+      const status = (result && result.status) || {};
+      return { ok: false, error: (result && result.error) || status.lastError || 'it did not open' };
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || 'the helper did not answer' };
+    }
+  }
+
+  /**
+   * Loads the chosen model, or — when it is Parakeet and it cannot run — loads
+   * the bundled transformer instead and says so in the status. `allowFallback`
+   * is false for the Download button, where the operator asked for this one
+   * model and a silent substitution would be a lie.
+   */
+  async function _ensureModel(modelId, options) {
+    const allowFallback = !options || options.allowFallback !== false;
+    const target = modelId || DEFAULT_MODEL;
+    const model = _modelFor(target);
+    if (model && model.family === PARAKEET_FAMILY) {
+      const outcome = await _ensureParakeet(model);
+      if (outcome.ok) return;
+      if (!allowFallback) throw new Error(outcome.error);
+      const used = _modelFor(DEFAULT_MODEL) || { label: 'the bundled model', id: DEFAULT_MODEL };
+      _fallback = { chosen: model.label, chosenId: model.id, used: used.label, usedId: used.id, reason: outcome.error };
+      try {
+        await _ensureTransformer(DEFAULT_MODEL);
+      } catch (err) {
+        /* Both failed. Say both, rather than the second one only. */
+        const both = `${outcome.error}; ${used.label} could not load either (${err.message})`;
+        _notifyState('error', 0, fallbackNotice(model.label, used.label, both));
+        throw new Error(both);
+      }
+      /* Ready, but not with what was asked for: the level is what stops the
+         window painting this as a success. */
+      _notifyState('ready', 100, fallbackNotice(model.label, used.label, outcome.error), 'warning');
+      return;
+    }
+    await _ensureTransformer(target);
+  }
+
+  /* One window of audio to the engine that is actually open. Parakeet takes a
+     float32 buffer at its own rate; the worker takes the buffer and the model
+     id and decides the call from the family. */
+  async function _transcribeWindow(buffer, modelId, language, isFinal) {
+    if (_isParakeet(_activeModelId)) {
+      const bridge = _parakeetBridge();
+      if (!bridge) throw new Error('Parakeet runs in the helper app, and this window has no bridge to it');
+      const result = await bridge.parakeetTranscribe({ audioData: new Float32Array(buffer), sampleRate: 16000 });
+      if (!result || !result.ok) throw new Error((result && result.error) || 'Parakeet did not answer');
+      return { text: result.text, is_final: !!isFinal, modelId: result.modelId, engine: 'parakeet' };
+    }
+    return _send('transcribe', { audioBuffer: buffer, modelId, language, isFinal });
+  }
+
+  /* The 466 MB fetch, run by the main process. Progress arrives as bytes, so
+     the bar moves while it runs and the same button cancels it. */
+  async function _downloadParakeet(modelId) {
+    const model = _modelFor(modelId);
+    const bridge = _parakeetBridge();
+    if (!bridge) throw new Error('Parakeet downloads through the helper app, and this window has no bridge to it');
+    const total = Number(model && model.approxMB ? model.approxMB : 466) * 1048576;
+    const unsubscribe = typeof bridge.onParakeetProgress === 'function'
+      ? bridge.onParakeetProgress((progress) => {
+        const received = Number(progress && progress.received) || 0;
+        const bytes = Number(progress && progress.total) || total;
+        const percent = bytes ? Math.min(99, Math.round((received / bytes) * 100)) : 0;
+        if (progress && progress.phase === 'unpacking') _notifyState('loading', 100, 'Unpacking Parakeet…');
+        else if (progress && progress.phase === 'checking') _notifyState('downloading', 0, 'Checking free space…');
+        else if (progress && progress.phase === 'downloading') {
+          _notifyState('downloading', percent, `Downloading Parakeet… ${Math.round(received / 1048576)} of ${Math.round(bytes / 1048576)} MB`);
+        }
+      })
+      : () => {};
+    _notifyState('downloading', 0, 'Checking free space…');
+    try {
+      const result = await bridge.parakeetDownload();
+      if (!result || !result.ok) throw new Error((result && result.error) || 'the download did not finish');
+      _loadedModelId = '';
+      await _ensureParakeet(model);
+    } finally {
+      unsubscribe();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -261,7 +407,11 @@
       _stateListeners.add(handler);
       this._stateHandler = handler;
       try {
-        await _ensureModel(this.modelId);
+        if (_isParakeet(this.modelId)) {
+          await _downloadParakeet(this.modelId);
+          return;
+        }
+        await _ensureModel(this.modelId, { allowFallback: false });
       } catch (err) {
         throw err;
       }
@@ -388,12 +538,7 @@
       this._transcribing = true;
       try {
         const buf    = output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength);
-        const result = await _send('transcribe', {
-          audioBuffer: buf,
-          modelId:     this.modelId,
-          language:    this.language,
-          isFinal:     finalize
-        });
+        const result = await _transcribeWindow(buf, this.modelId, this.language, finalize);
         const text    = String((result && result.text) ? result.text : '').trim();
         const isFinal = !!(result && result.is_final);
         if (isFinal && _isUsefulTranscript(text)) {
@@ -410,6 +555,13 @@
   root.BSP_LOCAL_MODELS       = LOCAL_MODELS;
   root.BSP_LOCAL_DEFAULT_MODEL = DEFAULT_MODEL;
   root.BSP_LOCAL_BUNDLED_MODEL = BUNDLED_MODEL;
+  /* Read by the verifier: which family a pick belongs to, and the sentence a
+     fallback prints. Both are pure, so they can be checked without a window. */
+  root.bspLocalModelFamily = function bspLocalModelFamily(modelId) {
+    const model = _modelFor(modelId);
+    return model ? model.family : '';
+  };
+  root.bspLocalFallbackNotice = fallbackNotice;
 
   // Point the engine at the bundled library and model served by the helper over
   // loopback; called by the helper page after it reads its server info.
@@ -424,14 +576,37 @@
   root.bspHelperDownloadLocalModel = async function bspHelperDownloadLocalModel(modelId, onState) {
     if (typeof onState === 'function') _stateListeners.add(onState);
     try {
-      await _ensureModel(modelId || DEFAULT_MODEL);
+      const target = modelId || DEFAULT_MODEL;
+      /* Parakeet is fetched by the main process, not loaded by the worker, so
+         the Download button has to take that route rather than fall back. */
+      if (_isParakeet(target)) await _downloadParakeet(target);
+      else await _ensureModel(target, { allowFallback: false });
     } finally {
       if (typeof onState === 'function') _stateListeners.delete(onState);
     }
   };
 
   root.bspHelperLocalModelState = function bspHelperLocalModelState() {
-    return { state: _modelState, loadedModelId: _loadedModelId };
+    return {
+      state: _modelState,
+      message: _lastMessage,
+      level: _lastLevel,
+      loadedModelId: _loadedModelId,
+      activeModelId: _activeModelId,
+      fallback: _fallback
+    };
+  };
+
+  /* The Download button becomes Cancel while Parakeet's 466 MB is arriving. */
+  root.bspHelperCancelLocalModelDownload = function bspHelperCancelLocalModelDownload() {
+    const bridge = _parakeetBridge();
+    if (!bridge || typeof bridge.parakeetCancelDownload !== 'function') {
+      return Promise.resolve({ ok: false, error: 'Nothing to cancel.' });
+    }
+    return Promise.resolve(bridge.parakeetCancelDownload()).catch((err) => ({
+      ok: false,
+      error: err && err.message ? err.message : 'Could not cancel.'
+    }));
   };
 
 })(typeof window !== 'undefined' ? window : globalThis);

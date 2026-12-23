@@ -5,22 +5,47 @@
 // loads and calls the models. One list means a model can never be offered by
 // the picker and unknown to the worker that has to run it.
 //
-// Every id is a real Hugging Face repo carrying the ONNX files the dtype below
-// resolves to: q4 asks for *_q4.onnx, q8 asks for *_quantized.onnx. Nothing
-// here is a placeholder — scripts/verify-local-models.cjs checks each id and
-// its files against the Hub, and a wrong one fails there rather than on an
-// operator's first download.
+// Two engines, not one. `family` says which: moonshine and whisper run through
+// transformers.js in the renderer's worker, and parakeet runs through
+// sherpa-onnx in the helper's main process, because it is a NeMo transducer
+// rather than an ONNX graph laid out the way transformers.js expects. The
+// picker does not care which; engine-local.js routes by family.
 //
-// `family` decides how the model is called, because the two do not take the
-// same arguments. Whisper was trained on 30-second windows and takes the
-// long-form options (chunk length, stride, and for a multilingual checkpoint a
-// language and a task). Moonshine handles variable-length audio natively and
-// throws when handed Whisper's generation arguments, so it gets the audio and
-// nothing else. See live-scripture-offline-worker.js.
+// Every transformer id is a real Hugging Face repo carrying the ONNX files the
+// dtype below resolves to: q4 asks for *_q4.onnx, q8 asks for *_quantized.onnx.
+// Nothing here is a placeholder — scripts/verify-local-models.cjs checks each
+// id, its files and its licence against the Hub, and a wrong one fails there
+// rather than on an operator's first download.
+//
+// `family` also decides how the model is called, because the families do not
+// take the same arguments. Whisper was trained on 30-second windows and takes
+// the long-form options (chunk length, stride, and for a multilingual
+// checkpoint a language and a task). Moonshine handles variable-length audio
+// natively and throws when handed Whisper's generation arguments, so it gets
+// the audio and nothing else. Parakeet takes a float32 buffer and a sample rate
+// and nothing else at all. See live-scripture-offline-worker.js and
+// parakeet-service.cjs.
 //
 // `size` is the string the picker prints. `approxMB` is what the dtype's files
 // actually measure, for the verification script and the notes — the two are
 // separate so the picker wording can stay stable while the number stays honest.
+// The notes quote measured figures only: they come from the same evaluation set
+// Bible Song Pro Studio records in its docs/asr-engines.md (37 clips, clean
+// synthetic speech, one machine), and a note that claims accuracy or speed says
+// which number it is claiming.
+//
+// What is NOT here, and why — the same two the Studio catalogue refuses:
+//
+//   * Moonshine Streaming Small and Medium are real models (MIT,
+//     moonshine-ai/moonshine-streaming), but this runtime cannot load them:
+//     transformers.js 3.8.1 has no `moonshine_streaming` implementation, there
+//     is no onnx-community export (the Hub answers 401), and the official
+//     export is a five-graph .ort pipeline needing a second inference stack.
+//   * MLX Whisper never transcribed anything: it echoed the text it was handed
+//     back as a transcript with a fixed confidence. It is removed, not
+//     credited.
+//
+// scripts/verify-local-models.cjs fails if either comes back.
 (function (root) {
   'use strict';
 
@@ -36,20 +61,6 @@
 
   const MODELS = [
     {
-      key: 'moonshine-tiny',
-      id: 'onnx-community/moonshine-tiny-ONNX',
-      label: 'Moonshine Tiny',
-      size: '50MB download',
-      approxMB: 57,
-      bundled: false,
-      family: 'moonshine',
-      dtype: 'q4',
-      multilingual: false,
-      licence: 'MIT',
-      languages: 'English',
-      note: 'Built for live speech — ultra fast, lightweight, and the least accurate of the five.'
-    },
-    {
       key: 'moonshine-base',
       id: 'onnx-community/moonshine-base-ONNX',
       label: 'Moonshine Base',
@@ -61,7 +72,21 @@
       multilingual: false,
       licence: 'MIT',
       languages: 'English',
-      note: 'Ships in the installer and is the recommended default: the most accurate of the two Moonshine models.'
+      note: 'Ships in the installer and is the recommended default: 5.3% word error rate on the measured set, the fastest model here at 0.12x real time, and the most accurate of the two Moonshine models.'
+    },
+    {
+      key: 'moonshine-tiny',
+      id: 'onnx-community/moonshine-tiny-ONNX',
+      label: 'Moonshine Tiny',
+      size: '50MB download',
+      approxMB: 57,
+      bundled: false,
+      family: 'moonshine',
+      dtype: 'q4',
+      multilingual: false,
+      licence: 'MIT',
+      languages: 'English',
+      note: 'The smallest download, and the least accurate: 13.9% word error rate against Base\'s 5.3%, and no faster per second of audio (0.18x real time against 0.12x).'
     },
     {
       key: 'whisper-tiny-en',
@@ -75,7 +100,7 @@
       multilingual: false,
       licence: 'Apache-2.0',
       languages: 'English',
-      note: 'English only, so it may not be told a language or a task. Well proven, but tuned for 30-second windows.'
+      note: 'English only, so it may not be told a language or a task. Well proven, but tuned for 30-second windows: 9.9% word error rate, and about five times slower per pass than Moonshine Base.'
     },
     {
       key: 'whisper-tiny-multi',
@@ -89,7 +114,7 @@
       multilingual: true,
       licence: 'Apache-2.0',
       languages: 'multilingual',
-      note: 'Understands 90+ languages. The helper asks it for English today, like every other model here.'
+      note: 'Understands 90+ languages. Not measured on the same set as the others; the helper asks it for English today, like every other model here.'
     },
     {
       key: 'whisper-base-multi',
@@ -103,7 +128,23 @@
       multilingual: true,
       licence: 'Apache-2.0',
       languages: 'multilingual',
-      note: 'The most accurate multilingual model, and the slowest: its real-time factor is about 1, so it does not keep up with a live microphone.'
+      note: 'The most accurate multilingual model, and the slowest: 7.7% word error rate, and a real-time factor of 1.06, so it does not keep up with a live microphone.'
+    },
+    {
+      key: 'parakeet-tdt-0.6b-v3',
+      id: 'nvidia/parakeet-tdt-0.6b-v3',
+      label: 'Parakeet TDT 0.6B v3',
+      size: '466MB download',
+      approxMB: 466,
+      installedMB: 640,
+      bundled: false,
+      family: 'parakeet',
+      dtype: '',
+      multilingual: true,
+      licence: 'CC-BY-4.0',
+      languages: '25 European languages',
+      attribution: 'NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0), converted to ONNX by the sherpa-onnx project.',
+      note: 'The most accurate engine here: 3.6% word error rate against Moonshine Base\'s 5.3%, with punctuation and capitalisation. 640 MB on disk, 59% slower per pass (0.19x real time), and a second engine of its own.'
     }
   ];
 

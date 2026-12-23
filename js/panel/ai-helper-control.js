@@ -20,10 +20,17 @@
   ];
 
   // Each engine has its own models: local loads a model file on this computer,
-  // cloud picks the Deepgram model that does the recognising.
+  // cloud picks the Deepgram model that does the recognising. The local list is
+  // the helper's catalogue in the same order and with the same labels, so the
+  // dock cannot offer a model the helper does not know or show a different one
+  // than the helper reports.
   const MODEL_OPTIONS = [
     { id: 'onnx-community/moonshine-base-ONNX', engine: 'local', label: 'Moonshine Base', size: 'bundled', bundled: true },
     { id: 'onnx-community/moonshine-tiny-ONNX', engine: 'local', label: 'Moonshine Tiny', size: '50MB download' },
+    { id: 'Xenova/whisper-tiny.en', engine: 'local', label: 'Whisper Tiny (English)', size: '42MB download' },
+    { id: 'Xenova/whisper-tiny', engine: 'local', label: 'Whisper Tiny (multilingual)', size: '43MB download' },
+    { id: 'Xenova/whisper-base', engine: 'local', label: 'Whisper Base (multilingual)', size: '78MB download' },
+    { id: 'nvidia/parakeet-tdt-0.6b-v3', engine: 'local', label: 'Parakeet TDT 0.6B v3', size: '466MB download' },
     { id: 'nova-2', engine: 'deepgram', label: 'Nova 2', size: 'recommended' },
     { id: 'nova-3', engine: 'deepgram', label: 'Nova 3', size: 'newer' }
   ];

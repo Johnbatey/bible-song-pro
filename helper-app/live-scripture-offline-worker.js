@@ -5,6 +5,12 @@ let models = [];
 let defaultModelId = '';
 let biblePrompt = '';
 
+// The families transformers.js can load. Parakeet is a NeMo transducer that runs
+// through sherpa-onnx in the helper's main process, so it is filtered out here
+// even if a caller sends it: this worker would download 640 MB and then fail at
+// the architecture lookup.
+const TRANSFORMER_FAMILIES = ['moonshine', 'whisper'];
+
 const CDN_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 const IDLE_DISPOSE_TIME = 5 * 60 * 1000;
 
@@ -19,7 +25,8 @@ let currentModelId = null;
 let idleDisposeTimer = 0;
 
 function configureModels(list, prompt) {
-  models = (Array.isArray(list) ? list : []).filter((model) => model && model.id);
+  models = (Array.isArray(list) ? list : []).filter((model) => model && model.id
+    && TRANSFORMER_FAMILIES.includes(model.family));
   const bundled = models.find((model) => model.bundled);
   defaultModelId = bundled ? bundled.id : (models[0] ? models[0].id : '');
   if (typeof prompt === 'string') biblePrompt = prompt;
