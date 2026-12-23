@@ -721,9 +721,13 @@
       return trimmed;
     }
 
+    /* The label the reference line carries. An imported translation brings its own
+       abbreviation, which is what an operator recognises; only a version without
+       one falls back to its id, and then to the shortener. */
     function formatBibleVersionLabel(version) {
       if (!version) return '';
-      return shouldShortenBibleVersions() ? shortenBibleVersionName(version) : version;
+      const label = (typeof bibleVersionLabel === 'function' ? bibleVersionLabel(version) : version) || version;
+      return shouldShortenBibleVersions() ? shortenBibleVersionName(label) : label;
     }
 
     function shortenBibleToken(token) {
@@ -1320,12 +1324,13 @@
         schedule.includes(currentItem);
     }
 
-    function projectLive(trigger = false) {
+    function projectLive(trigger = false, opts = {}) {
       if (trigger) isLive = true;
       if (!isLive) return;
       applyProgramDisplaySource('lyrics');
       if (!currentItem) return;
       const isBible = getIsBibleItem(currentItem);
+      const passageSnapshot = (opts && opts.passageSnapshot) || null;
       const scheduleProjectIndex = isCurrentItemFromScheduleList() ? currentIndex : -1;
       if (!isBible && activeRatio === 'custom') {
         activeRatio = 'full';
@@ -1345,7 +1350,8 @@
           kind: 'bible',
           version: currentItem.version,
           index: currentIndex,
-          source: isScheduleItem ? 'schedule' : 'bible'
+          source: isScheduleItem ? 'schedule' : 'bible',
+          passageSnapshot
         };
       } else {
         livePointer = {

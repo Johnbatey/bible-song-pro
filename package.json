@@ -10,6 +10,9 @@
     "start": "node scripts/launch.js",
     "bibles:build": "node scripts/build-bibles.js",
     "models:fetch": "node scripts/fetch-models.js",
+    "verify:bible-import": "node scripts/verify-bible-import.cjs",
+    "verify:bible-licensing": "node scripts/check-bible-licensing.cjs",
+    "fixtures:bible-import": "node scripts/make-bible-import-fixtures.cjs",
     "helper": "node scripts/launch.js helper-app/main.js",
     "feedback:server": "node server/feedback-backend.js",
     "pack:mac": "electron-builder --mac dir",
@@ -93,6 +96,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.6.2",
+    "mdb-reader": "^3.2.2",
     "ws": "^8.18.0"
   },
   "devDependencies": {

@@ -200,12 +200,35 @@
       return built.entries;
     }
 
+    /* A reference typed in the translation's own language — "Mose I 1:1" against
+       a Dangme Bible — is rewritten into the canonical name before the grammar
+       sees it. The rewriting lives in the shared importer, so it is the same code
+       the verifier exercises. */
+    function localizeReferenceInput(raw, versionId) {
+      const api = window.BSPBibleImport;
+      if (!api || typeof api.localizeReferenceInput !== 'function') return String(raw == null ? '' : raw);
+      const meta = (typeof bibleVersionMeta !== 'undefined' && versionId) ? bibleVersionMeta[versionId] : null;
+      return api.localizeReferenceInput(raw, meta && meta.localizedBookNames);
+    }
+
     function parseBibleReferenceQuery(raw) {
       const q = normalizeSearchText(raw).trim();
       if (!q) return null;
       const refApi = window.BSPBibleRef;
       if (refApi && typeof refApi.parseReference === 'function') {
-        const parsed = refApi.parseReference(raw);
+        /* The library's own spelling is rewritten into the canonical name first,
+           so both the strict and the loose parse see a reference the grammar
+           knows. */
+        const localizedRaw = localizeReferenceInput(raw, activeBibleVersion);
+        let parsed = refApi.parseReference(localizedRaw);
+        if (!parsed && typeof refApi.parseReferenceLoose === 'function') {
+          /* The parser refuses a verse past the end of a chapter by the counts
+             the bundled translations share. An imported translation may number
+             its verses differently, so a refused reference is taken when the
+             loaded version actually has it. */
+          const loose = refApi.parseReferenceLoose(localizedRaw);
+          if (loose && loose.outOfRange && bibleReferenceHasVerses(loose)) parsed = loose;
+        }
         if (parsed) {
           const versePrefix = parsed.verseStart != null ? String(parsed.verseStart) : '';
           const hasColon = q.includes(':');
@@ -270,10 +293,38 @@
       return !!parseBibleReferenceQuery(raw);
     }
 
-    function bibleRefBookMatches(itemBook, parsed, selectedBookKey) {
+    /* Whether the loaded translation actually carries the verses a refused
+       reference names — the check that lets an imported version with its own
+       verse numbering answer a reference the canon table refuses. */
+    function bibleReferenceHasVerses(parsed) {
+      const versionId = activeBibleVersion;
+      if (!versionId || !bibles[versionId]) return false;
+      return findBibleReferenceMatches(parsed, { versionId }).length > 0;
+    }
+
+    /* What this translation calls the book the reference names. An imported
+       Dangme Bible calls Genesis "Mose I", and a reference typed in English has
+       to find it — the recorded book names are what makes that possible. */
+    function bibleRefVersionBookMatches(itemBook, parsed, versionId) {
+      const api = window.BSPBibleImport;
+      if (!api || typeof api.versionBookFor !== 'function' || !versionId) return false;
+      if (typeof bibleVersionMeta === 'undefined') return false;
+      const meta = bibleVersionMeta[versionId];
+      const localized = meta && Array.isArray(meta.localizedBookNames) ? meta.localizedBookNames : [];
+      if (!localized.length) return false;
+      const canonical = api.matchCanonicalBook(parsed.canonicalBook || parsed.book || '');
+      if (!canonical) return false;
+      const books = Array.from(new Set((bibles[versionId] || []).map((chapter) => chapter.book).filter(Boolean)));
+      const wanted = api.versionBookFor(books, canonical, localized);
+      if (!wanted) return false;
+      return normalizeBookName(wanted) === normalizeBookName(itemBook);
+    }
+
+    function bibleRefBookMatches(itemBook, parsed, selectedBookKey, versionId) {
       const itemBookKey = normalizeBookName(itemBook);
       if (!itemBookKey) return false;
       if (selectedBookKey && itemBookKey !== selectedBookKey) return false;
+      if (bibleRefVersionBookMatches(itemBook, parsed, versionId)) return true;
       const refApi = window.BSPBibleRef;
       if (refApi && typeof refApi.normalizeBookName === 'function') {
         const itemCanonical = refApi.normalizeBookName(itemBook);
@@ -335,7 +386,7 @@
           const itemBook = item?.book || extracted.book || '';
           const itemChapter = String(item?.chapter || extracted.chap || '').trim();
           if (!itemChapter || itemChapter !== chapterNeedle) continue;
-          if (!bibleRefBookMatches(itemBook, parsed, selectedBookKey)) continue;
+          if (!bibleRefBookMatches(itemBook, parsed, selectedBookKey, versionId)) continue;
           matches.push({ chapterIndex: index, chapterItem: item, chapter: itemChapter });
           break;
         }
@@ -515,12 +566,34 @@
       }, 400);
     }
 
-    function buildBibleRecord(name, parsedData, { isNew = false, createdAt = null } = {}) {
+    /* What an imported translation says about itself, kept beside its chapters.
+       The panel keys a version by its id, so the label an operator reads, the
+       abbreviation the version bar shows and the names the library gives its own
+       books all live here rather than in the chapter records. */
+    function bibleRecordMeta(record) {
+      if (!record) return null;
+      const meta = {
+        displayName: record.displayName || record.name || record.id,
+        abbreviation: record.abbreviation || '',
+        language: record.language || '',
+        format: record.format || '',
+        sourceFile: record.sourceFile || '',
+        importedAt: record.importedAt || record.createdAt || 0
+      };
+      if (Array.isArray(record.localizedBookNames) && record.localizedBookNames.length) {
+        meta.localizedBookNames = record.localizedBookNames;
+      }
+      if (record.canon) meta.canon = record.canon;
+      if (record.licensing) meta.licensing = record.licensing;
+      return meta;
+    }
+
+    function buildBibleRecord(name, parsedData, { isNew = false, createdAt = null, meta = null } = {}) {
       const now = Date.now();
       const id = name;
       const searchableText = normalizeSearchText(name);
       const createdAtValue = createdAt || (isNew ? now : now);
-      return {
+      const record = {
         id,
         name,
         parsedData: Array.isArray(parsedData) ? parsedData : [],
@@ -528,6 +601,26 @@
         createdAt: createdAtValue,
         updatedAt: now
       };
+      /* Every path that rewrites a version's record — the relay applying a remote
+         state, a backup restore, a plain save — rebuilds it from the chapters in
+         memory. Falling back to the version map when the caller has no metadata is
+         what keeps an imported translation's name, abbreviation and book names
+         from being dropped by whichever path ran last. */
+      const details = meta || bibleVersionMeta[name] || null;
+      if (details) {
+        if (details.displayName) record.displayName = details.displayName;
+        if (details.abbreviation) record.abbreviation = details.abbreviation;
+        if (details.language) record.language = details.language;
+        if (details.format) record.format = details.format;
+        if (details.sourceFile) record.sourceFile = details.sourceFile;
+        if (details.importedAt) record.importedAt = details.importedAt;
+        if (Array.isArray(details.localizedBookNames) && details.localizedBookNames.length) {
+          record.localizedBookNames = details.localizedBookNames;
+        }
+        if (details.canon) record.canon = details.canon;
+        if (details.licensing) record.licensing = details.licensing;
+      }
+      return record;
     }
 
     function persistBibleVersion(name, opts = {}) {

@@ -202,7 +202,7 @@
     let songTranslationJobs = new Map();
     let songTranslationTimers = new Map();
     let searchTimer = null;
-    let songs = [], bibles = {}, schedule = [];
+    let songs = [], bibles = {}, bibleVersionMeta = {}, schedule = [];
     let buttonContextTab = 'bible';
     let currentItem = null, currentIndex = -1, lineCursor = 0;
     let isLive = false, linesPerPage = 1, activeRatio = 'full', sidebarTab = 'bible';
@@ -352,6 +352,10 @@
     let presetPopoverOpen = false;
     let outputPopoverOpen = false;
     let footerBibleVersionPopoverOpen = false;
+    /* The five translations the version bar offers, in the operator's order.
+       Null until they choose, which means the first five installed. */
+    let biblePinnedVersions = null;
+    let versionPinsOpen = false;
     let outputLiveActive = false;
     let outputLiveWatcher = null;
     const loadedFontNames = new Set();

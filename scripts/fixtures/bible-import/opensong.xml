@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bible translation="OpenSong Test" revision="1">
+  <b n="Genesis">
+    <c n="1">
+      <v n="1">In the beginning God created the heaven and the earth.</v>
+      <v n="2">And the earth was without form, and void.</v>
+    </c>
+    <c n="2">
+      <v n="1">Thus the heavens and the earth were finished.</v>
+    </c>
+  </b>
+  <b n="John">
+    <c n="3">
+      <v n="16">For God so loved the world.</v>
+    </c>
+  </b>
+</bible>

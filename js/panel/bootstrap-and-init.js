@@ -106,6 +106,9 @@
         selectedBibleId: activeBibleVersion || null,
         songNav: { cursorIndex: currentIndex, lineCursor, linesPerPage },
         bibleNav: getCurrentBibleNav(),
+        /* Null until the operator chooses, so a fresh profile keeps following
+           the first five installed. */
+        biblePinnedVersions: Array.isArray(biblePinnedVersions) ? biblePinnedVersions.slice() : null,
         settings,
         live: {
           ...(appState.live || {}),
@@ -1622,10 +1625,12 @@
         if (!bibleList || bibleList.length === 0) return false;
         const item = bibleList[livePointer.index || 0];
         if (!item) return false;
-        const pages = getPagesFromItem(item, true);
+        /* A passage on the wall is one page, so the preview shows that page. */
+        const passage = livePointer.passageSnapshot || null;
+        const pages = passage ? [passage] : getPagesFromItem(item, true);
         if (!pages || !pages.length) return false;
-        const pg = pages[Math.max(0, Math.min(liveLineCursor || 0, pages.length - 1))];
-        const ref = getBibleRefForPage(item, pg.raw, pg.verseCount);
+        const pg = passage || pages[Math.max(0, Math.min(liveLineCursor || 0, pages.length - 1))];
+        const ref = pg.referenceLabel || getBibleRefForPage(item, pg.raw, pg.verseCount);
         previewRef = ref;
         previewVer = item.version || '';
         previewBody = pg.text || item.content || '';
@@ -3607,6 +3612,7 @@
       setupUrlPasteShortcuts();
       setupPresetPopoverDismiss();
       setupFooterBibleVersionPopover();
+      setupVersionPinsPopover();
       setupSceneLayerContextMenu();
       setupScrollPersistence();
       setupSidebarQuickActions();
@@ -4690,9 +4696,12 @@
 
       songs = songRecords.map(hydrateSongFromRecord);
       bibles = {};
+      bibleVersionMeta = {};
       bibleRecords.forEach(record => {
         if (!record || !record.id) return;
         bibles[record.id] = Array.isArray(record.parsedData) ? record.parsedData : [];
+        const meta = bibleRecordMeta(record);
+        if (meta) bibleVersionMeta[record.id] = meta;
       });
 
       appState = mergeAppStateWithDefaults(stateValue || {});
@@ -4750,6 +4759,9 @@
       restoreSearchQueriesFromState(appState);
 
       sidebarTab = appState.activeTab || sidebarTab || 'bible';
+      biblePinnedVersions = Array.isArray(appState.biblePinnedVersions)
+        ? appState.biblePinnedVersions.filter((id) => typeof id === 'string' && id).slice(0, 5)
+        : null;
       editorMode = (appState.ui && appState.ui.editorMode) ? appState.ui.editorMode : editorMode;
       lastLiveState = (appState.live && appState.live.lastLiveState) ? appState.live.lastLiveState : lastLiveState;
       if (appState.live) {
@@ -5105,6 +5117,8 @@
             continue;
           }
           bibles[version] = record.parsedData;
+          const meta = bibleRecordMeta(record);
+          if (meta) bibleVersionMeta[version] = meta;
           pendingBibleVersions = pendingBibleVersions.filter(v => v !== version);
           if (typeof renderVersionBar === 'function') renderVersionBar();
           if (typeof updateBibleLists === 'function') updateBibleLists();
