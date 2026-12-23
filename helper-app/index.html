@@ -1263,7 +1263,134 @@
         publishHelperState('setMicId');
         return;
       }
-      if (action === 'setLanguage') {
+      // ---- Verse embeddings -------------------------------------
+    // The panel reranks its BM25 candidates with sentence embeddings. It cannot
+    // embed anything itself (a browser page has no ONNX runtime), so the helper
+    // does both halves: it answers a query with a 384-float vector, and it
+    // builds the verse matrix the panel reranks against. The matrix is written
+    // a chunk at a time and checkpointed, so a kill costs one chunk.
+    let embedderWorker = null;
+    let embedderSeq = 0;
+    const embedderPending = new Map();
+
+    function ensureEmbedderWorker() {
+      if (embedderWorker) return embedderWorker;
+      embedderWorker = new Worker('verse-embedder.js');
+      embedderWorker.onmessage = (event) => {
+        const msg = event.data || {};
+        const entry = embedderPending.get(msg.id);
+        if (!entry) return;
+        if (msg.type === 'chunkProgress') {
+          if (entry.onProgress) { try { entry.onProgress(msg); } catch (_) {} }
+          return;
+        }
+        embedderPending.delete(msg.id);
+        if (msg.type === 'error') entry.reject(new Error(msg.message || 'embedder failed'));
+        else entry.resolve(msg);
+      };
+      embedderWorker.onerror = (error) => {
+        const message = (error && error.message) || 'embedder worker failed to start';
+        embedderPending.forEach((entry) => entry.reject(new Error(message)));
+        embedderPending.clear();
+        embedderWorker = null;
+      };
+      embedderWorker.postMessage({
+        type: 'configure',
+        backend: {
+          libraryUrl: String(window.__bspLocalBackend && window.__bspLocalBackend.libraryUrl || ''),
+          wasmPathUrl: String(window.__bspLocalBackend && window.__bspLocalBackend.wasmPathUrl || ''),
+          localModelPath: String(window.__bspLocalBackend && window.__bspLocalBackend.localModelPath || '')
+        }
+      });
+      return embedderWorker;
+    }
+
+    function embedderRequest(message, onProgress) {
+      const worker = ensureEmbedderWorker();
+      const id = ++embedderSeq;
+      return new Promise((resolve, reject) => {
+        embedderPending.set(id, { resolve, reject, onProgress });
+        worker.postMessage(Object.assign({}, message, { id }));
+      });
+    }
+
+    async function embedQueryText(text) {
+      const result = await embedderRequest({ type: 'embed', texts: [String(text || '')] });
+      return new Float32Array(result.buffer);
+    }
+
+    function publishVerseVectors(state) {
+      relay.send(Object.assign({ type: 'ai:verse-vectors', ts: Date.now() }, state));
+    }
+
+    /* One chunk of the verse matrix, driven by the panel. The panel owns the
+       Bible text and the ordering, so it sends the chunk; the helper embeds it,
+       appends it to the partial file and checkpoints the count. A kill costs
+       the chunk in flight, and the next run resumes from the count on disk. */
+    async function embedVerseChunk(versionId, start, texts, total) {
+      const bridge = window.HelperBridge;
+      if (!bridge || !bridge.verseVectorsAppend) throw new Error('the helper bridge is unavailable');
+      const list = Array.isArray(texts) ? texts.map((t) => String(t || '')) : [];
+      if (!list.length) throw new Error('no verse texts to embed');
+      const started = Date.now();
+      publishVerseVectors({ versionId, state: 'building', done: start, count: total });
+      const result = await embedderRequest({ type: 'buildChunk', texts: list }, (progress) => {
+        publishVerseVectors({
+          versionId, state: 'building', done: start + progress.done, count: total,
+          chunkDone: progress.done, chunkTotal: progress.total
+        });
+      });
+      const nextDone = start + list.length;
+      await bridge.verseVectorsAppend({ versionId, buffer: result.buffer, done: nextDone, count: total });
+      const finished = nextDone >= total;
+      if (finished) {
+        const finalized = await bridge.verseVectorsFinalize({ versionId, count: total, buildMs: Date.now() - started });
+        const status = await bridge.verseVectorsStatus(versionId);
+        publishVerseVectors({
+          versionId,
+          state: finalized && finalized.ok ? 'ready' : 'failed',
+          done: nextDone,
+          count: total,
+          error: finalized && finalized.ok ? '' : String(finalized && finalized.error || 'finalise failed'),
+          url: status ? status.url : ''
+        });
+        return { ok: !!(finalized && finalized.ok), done: nextDone, count: total };
+      }
+      publishVerseVectors({ versionId, state: 'building', done: nextDone, count: total });
+      return { ok: true, done: nextDone, count: total };
+    }
+
+    if (action === 'embedQuery') {
+      const text = String(msg && msg.text || '').trim();
+      const requestId = String(msg && msg.id || '');
+      if (!text || !requestId) return;
+      embedQueryText(text).then((vector) => {
+        relay.send({ type: 'ai:embed-vector', ts: Date.now(), id: requestId, dim: vector.length, vector: Array.from(vector) });
+      }).catch((error) => {
+        relay.send({ type: 'ai:embed-vector', ts: Date.now(), id: requestId, error: error && error.message ? error.message : String(error) });
+      });
+      return;
+    }
+    if (action === 'embedVerseChunk') {
+      const versionId = String(msg && msg.versionId || 'KJV');
+      const start = Math.max(0, Number(msg && msg.start) || 0);
+      const total = Math.max(0, Number(msg && msg.total) || 0);
+      const texts = Array.isArray(msg && msg.texts) ? msg.texts : [];
+      embedVerseChunk(versionId, start, texts, total).catch((error) => {
+        publishVerseVectors({ versionId, state: 'failed', error: error && error.message ? error.message : String(error) });
+      });
+      return;
+    }
+    if (action === 'verseVectorsStatus') {
+      const versionId = String(msg && msg.versionId || 'KJV');
+      const bridge = window.HelperBridge;
+      if (!bridge || !bridge.verseVectorsStatus) return;
+      bridge.verseVectorsStatus(versionId).then((status) => {
+        relay.send(Object.assign({ type: 'ai:verse-vectors', ts: Date.now() }, status, { state: status && status.ready ? 'ready' : 'absent' }));
+      }).catch(() => {});
+      return;
+    }
+    if (action === 'setLanguage') {
         const value = String(msg && msg.value || '').trim().toLowerCase();
         if (!value) return;
         sermonLanguage = value;
@@ -1460,6 +1587,15 @@
             wasmPathUrl: String(info.wasmPathUrl || ''),
             localModelPath: String(info.modelBaseUrl || '')
           });
+        }
+        /* The embedder worker needs the same three URLs, and it is created
+           lazily, so they are kept here rather than passed at construction. */
+        if (info) {
+          window.__bspLocalBackend = {
+            libraryUrl: String(info.libraryUrl || ''),
+            wasmPathUrl: String(info.wasmPathUrl || ''),
+            localModelPath: String(info.modelBaseUrl || '')
+          };
         }
       } catch (_) {}
     }
