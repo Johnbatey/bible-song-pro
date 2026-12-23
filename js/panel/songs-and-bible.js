@@ -721,9 +721,13 @@
       return trimmed;
     }
 
+    /* The label the reference line carries. An imported translation brings its own
+       abbreviation, which is what an operator recognises; only a version without
+       one falls back to its id, and then to the shortener. */
     function formatBibleVersionLabel(version) {
       if (!version) return '';
-      return shouldShortenBibleVersions() ? shortenBibleVersionName(version) : version;
+      const label = (typeof bibleVersionLabel === 'function' ? bibleVersionLabel(version) : version) || version;
+      return shouldShortenBibleVersions() ? shortenBibleVersionName(label) : label;
     }
 
     function shortenBibleToken(token) {

@@ -1216,12 +1216,16 @@
     setInterval(pingDisplays, 5000);
     setTimeout(renderAiRelayDebug, 0);
 
-    function showToast(msg) {
+    function showToast(msg, duration) {
       const toast = document.getElementById('toast');
       if (!toast) return;
       toast.innerText = msg;
       toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 3000);
+      if (toast._hideTimer) clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => {
+        toast.classList.remove('show');
+        toast._hideTimer = null;
+      }, typeof duration === 'number' ? duration : 3000);
     }
 
     function scheduleLiveUpdate() {
