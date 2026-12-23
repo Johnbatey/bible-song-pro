@@ -1372,7 +1372,11 @@
       if (isBible && activeRatio === '16-9') {
         delayBibleBgUntilVerse = false;
       }
-      pushLiveUpdate(); saveToStorageDebounced(); updateButtonView(); setLtFontInputValue(getEffectiveLtFont());
+      /* `quiet` is for a detection that lands while the operator is typing in
+         the search box on another tab: the wall follows, but the dock they are
+         looking at is not repainted under their hands. */
+      if (!(opts && opts.quiet)) updateButtonView();
+      pushLiveUpdate(); saveToStorageDebounced(); setLtFontInputValue(getEffectiveLtFont());
       if (isScheduleItem) {
         const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
           ? getSetlistSettingsSnapshot()

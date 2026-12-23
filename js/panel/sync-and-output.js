@@ -1049,8 +1049,17 @@
       }
 
       const suppressLiveProject = !!(payload && payload.suppressLiveProject);
-      setSidebarTab('bible');
-      buttonContextTab = 'bible';
+      /* A detection must not take the search box. While the operator is in it
+         the chapter still moves underneath — following live is the point — but
+         the tab they are on, what they typed and the results it produced stay
+         exactly as they were. */
+      const typing = isBibleSearchBoxFocused();
+      const typingTab = sidebarTab;
+      const typingValue = typing ? getBibleSearchBoxValue() : '';
+      if (!typing) {
+        setSidebarTab('bible');
+        buttonContextTab = 'bible';
+      }
       if (activeBibleVersion !== versionId) {
         activeBibleVersion = versionId;
         renderVersionBar();
@@ -1058,17 +1067,19 @@
 
       const verseStart = parsed.versePrefix || null;
       const idx = chapterMatch.chapterIndex;
-      selectItem(idx, { skipButtonView: true });
+      selectItem(idx, { skipButtonView: true, list: typing ? (bibles[versionId] || []) : undefined });
       if (verseStart) {
         setBibleGroupAnchor(verseStart, currentItem);
         const pages = getPagesFromItem(currentItem, true);
         const pageIdx = pages.findIndex(p => matchesVerseStart(p.raw, verseStart));
         if (pageIdx !== -1) lineCursor = pageIdx;
       }
-      updateButtonView();
+      if (!typing || typingTab === 'bible') updateButtonView();
       if (!suppressLiveProject) {
-        projectLive(true);
+        projectLive(true, typing && typingTab !== 'bible' ? { quiet: true } : undefined);
       }
+      if (typing) restoreBibleSearchAfterDetection(typingTab, typingValue);
+      else clearBibleSearchForDetection();
 
       if (currentItem) {
         const extracted = extractBookAndChapter(currentItem);
