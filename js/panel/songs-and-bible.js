@@ -1229,6 +1229,20 @@
 
         if (isBible) {
           applyBibleActiveButtonStyle(btn, bibleVersionIndex, idx === lineCursor);
+          /* A verse can be dragged out of the list and into the setlist, the way
+             the reference app's rows can. The row's own + still works. */
+          btn.draggable = true;
+          btn.addEventListener('dragstart', (event) => {
+            if (!beginBibleVerseDrag(event, currentItem, currentIndex, idx)) {
+              if (event && event.preventDefault) event.preventDefault();
+              return;
+            }
+            btn.classList.add('dragging');
+          });
+          btn.addEventListener('dragend', () => {
+            endBibleVerseDrag();
+            btn.classList.remove('dragging');
+          });
         }
 
         btn.onclick = () => {
@@ -1292,12 +1306,14 @@
       if (typeof updateFocusedEditorBanner === 'function') updateFocusedEditorBanner();
     }
 
-    function quickAddVerseToSetlist(pageIdx) {
-      if (!currentItem || !currentItem.version) return;
-      const pages = getPagesFromItem(currentItem, true);
-      const p = pages[pageIdx]; if (!p) return;
-      const ref = getBibleRefForPage(currentItem, p.raw, p.verseCount);
-      const ver = currentItem.version || "";
+    /* What a verse becomes on the setlist. Built from the chapter and page it
+       came from, so a drag and the row's own + produce the same entry. */
+    function buildBibleVerseScheduleEntry(item, chapterIndex, pageIdx) {
+      if (!item || !item.version) return null;
+      const pages = getPagesFromItem(item, true);
+      const p = pages[pageIdx]; if (!p) return null;
+      const ref = getBibleRefForPage(item, p.raw, p.verseCount);
+      const ver = item.version || "";
       const title = `${ref}`;
       const cleaned = (p.raw || "").split('\n').map(line => line.replace(/^\s*\d+\s+/, '')).join('\n').trim();
       const content = `[${title}]\n${cleaned}`;
@@ -1319,9 +1335,9 @@
       if (dualActive) {
         const secondaryList = bibles[dualVersionSecondaryId];
         let secondaryItem = null;
-        if (secondaryList && currentItem) {
-          const { book: sourceBook, chap: sourceChap } = extractBookAndChapter(currentItem);
-          const fallbackIdx = (typeof currentIndex === 'number' && currentIndex >= 0) ? currentIndex : 0;
+        if (secondaryList) {
+          const { book: sourceBook, chap: sourceChap } = extractBookAndChapter(item);
+          const fallbackIdx = (typeof chapterIndex === 'number' && chapterIndex >= 0) ? chapterIndex : 0;
           const secIdx = findBibleChapterIndex(dualVersionSecondaryId, sourceBook, sourceChap, fallbackIdx);
           if (secIdx >= 0 && secIdx < secondaryList.length) {
             secondaryItem = secondaryList[secIdx];
@@ -1353,7 +1369,7 @@
           }
         }
       }
-      insertIntoSchedule({
+      return {
         title,
         content,
         version: ver,
@@ -1361,13 +1377,107 @@
         pageSnapshot,
         fontSizeSnapshot,
         dualSnapshot,
-        chapterIndex: Number.isFinite(currentIndex) ? currentIndex : null,
+        chapterIndex: Number.isFinite(chapterIndex) ? chapterIndex : null,
         pageIndex: Number.isFinite(pageIdx) ? pageIdx : 0,
         anchorVerse: pageSnapshot.startVerse || null
-      }, {
+      };
+    }
+
+    function quickAddVerseToSetlist(pageIdx) {
+      const entry = buildBibleVerseScheduleEntry(currentItem, currentIndex, pageIdx);
+      if (!entry) return;
+      insertIntoSchedule(entry, {
         successMessage: 'Added to setlist',
         duplicateMessage: 'This verse is already on the setlist; moved to the top'
       });
+    }
+
+    /* ── dragging a verse onto the setlist ──────────────────────────
+       The reference app lets a verse be dragged out of the list and into the
+       queue; ours only reordered the setlist by dragging. The payload is the
+       same shape it sets, so a drop from either side lands the same entry. */
+    let draggedBibleVerse = null;
+
+    function beginBibleVerseDrag(event, item, chapterIndex, pageIdx) {
+      const entry = buildBibleVerseScheduleEntry(item, chapterIndex, pageIdx);
+      if (!entry) return false;
+      draggedBibleVerse = { version: entry.version, chapterIndex: entry.chapterIndex, pageIndex: entry.pageIndex };
+      if (event && event.dataTransfer) {
+        try {
+          event.dataTransfer.effectAllowed = 'copyMove';
+          event.dataTransfer.setData('application/bsp-queue-item', JSON.stringify({
+            reference: entry.title,
+            text: (entry.pageSnapshot && entry.pageSnapshot.raw) || '',
+            type: 'bible',
+            source: 'Manual'
+          }));
+          event.dataTransfer.setData('text/plain', `${entry.title}: ${(entry.pageSnapshot && entry.pageSnapshot.raw) || ''}`);
+        } catch (_) {}
+      }
+      return true;
+    }
+
+    function endBibleVerseDrag() {
+      draggedBibleVerse = null;
+    }
+
+    function isBibleVerseDrag(event) {
+      if (draggedBibleVerse) return true;
+      const types = event && event.dataTransfer && event.dataTransfer.types;
+      return !!types && Array.from(types).includes('application/bsp-queue-item');
+    }
+
+    /* A setlist surface that accepts a verse dragged out of the Bible list.
+       `indexOf` says where in the setlist the pointer is, so the verse lands
+       where it was dropped rather than at the end. */
+    function bindBibleVerseDropTarget(el, indexOf) {
+      if (!el || el.dataset.bibleDropBound === '1') return;
+      el.dataset.bibleDropBound = '1';
+      el.addEventListener('dragover', (event) => {
+        if (!isBibleVerseDrag(event)) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        el.classList.add('bible-drop-target');
+      });
+      el.addEventListener('dragleave', (event) => {
+        if (event && event.target !== el) return;
+        el.classList.remove('bible-drop-target');
+      });
+      el.addEventListener('drop', (event) => {
+        if (!isBibleVerseDrag(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        el.classList.remove('bible-drop-target');
+        const at = typeof indexOf === 'function' ? indexOf(event) : null;
+        queueDraggedBibleVerseAt(at);
+        endBibleVerseDrag();
+      });
+    }
+
+    /* Where in the setlist a drop landed: on a row, that row's index; on the
+       space below them, the end. */
+    function scheduleDropIndexFrom(event, rowSelector) {
+      const row = event && event.target && event.target.closest ? event.target.closest(rowSelector) : null;
+      if (!row) return schedule.length;
+      const raw = row.dataset.focusedScheduleIndex != null ? row.dataset.focusedScheduleIndex : row.dataset.index;
+      const index = Number(raw);
+      return Number.isFinite(index) ? index : schedule.length;
+    }
+
+    /* Drop the verse that was dragged in, at the position it was dropped on. */
+    function queueDraggedBibleVerseAt(atIndex) {
+      if (!draggedBibleVerse) return false;
+      const list = bibles[draggedBibleVerse.version] || [];
+      const item = list[draggedBibleVerse.chapterIndex];
+      if (!item) return false;
+      const entry = buildBibleVerseScheduleEntry(item, draggedBibleVerse.chapterIndex, draggedBibleVerse.pageIndex);
+      if (!entry) return false;
+      insertIntoSchedule(entry, {
+        successMessage: 'Added to setlist',
+        duplicateMessage: 'This verse is already on the setlist; moved to where it was dropped',
+        at: Number.isFinite(atIndex) ? atIndex : null
+      });
+      return true;
     }
 
     function isCurrentItemFromScheduleList() {
