@@ -3107,6 +3107,83 @@
       el.dataset.keepMountedHidden = '1';
     }
 
+    /* Which translation's row is open for renaming, if any. Cleared when the
+       popover closes, so a half-finished rename never comes back on the next
+       open. */
+    let editingBibleVersionId = null;
+
+    /* The row while it is being renamed: what the operator calls it, and what
+       the bar shows for it. Empty fields mean "go back to what the file calls
+       it", so Reset is the same verb as clearing them. */
+    function buildBibleVersionRenameRow(ver) {
+      const row = document.createElement('div');
+      row.className = 'footer-bv-rename-row';
+      row.dataset.versionRenameRow = ver;
+      const fields = document.createElement('div');
+      fields.className = 'footer-bv-rename-fields';
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'footer-bv-rename-input';
+      nameInput.dataset.versionNameInput = ver;
+      nameInput.placeholder = 'Display name';
+      nameInput.maxLength = 80;
+      nameInput.value = bibleVersionTitle(ver);
+      const abbrevInput = document.createElement('input');
+      abbrevInput.type = 'text';
+      abbrevInput.className = 'footer-bv-rename-input footer-bv-rename-abbrev';
+      abbrevInput.dataset.versionAbbrevInput = ver;
+      abbrevInput.placeholder = 'Abbrev.';
+      abbrevInput.maxLength = 24;
+      abbrevInput.value = bibleVersionLabel(ver);
+      fields.appendChild(nameInput);
+      fields.appendChild(abbrevInput);
+      const hint = document.createElement('div');
+      hint.className = 'footer-bv-rename-hint';
+      hint.textContent = `Saved scenes keep resolving through ${ver}; only the name on screen changes.`;
+      const actions = document.createElement('div');
+      actions.className = 'footer-bv-rename-actions';
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'footer-bv-rename-btn primary';
+      save.dataset.versionSave = ver;
+      save.textContent = 'Save';
+      save.onclick = (e) => {
+        e.stopPropagation();
+        setBibleVersionLabel(ver, { name: nameInput.value, abbreviation: abbrevInput.value });
+        editingBibleVersionId = null;
+        renderFooterBibleVersionPopover();
+      };
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'footer-bv-rename-btn';
+      reset.dataset.versionReset = ver;
+      reset.textContent = 'Reset';
+      reset.title = 'Go back to the name this translation\'s own file gives it';
+      reset.onclick = (e) => {
+        e.stopPropagation();
+        setBibleVersionLabel(ver, { name: '', abbreviation: '' });
+        editingBibleVersionId = null;
+        renderFooterBibleVersionPopover();
+      };
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'footer-bv-rename-btn';
+      cancel.dataset.versionCancel = ver;
+      cancel.textContent = 'Cancel';
+      cancel.onclick = (e) => {
+        e.stopPropagation();
+        editingBibleVersionId = null;
+        renderFooterBibleVersionPopover();
+      };
+      actions.appendChild(save);
+      actions.appendChild(reset);
+      actions.appendChild(cancel);
+      row.appendChild(fields);
+      row.appendChild(hint);
+      row.appendChild(actions);
+      return row;
+    }
+
     function renderFooterBibleVersionPopover() {
       const pop = document.getElementById('footer-bible-version-popover');
       if (!pop) return;
@@ -3137,7 +3214,14 @@
         const markerClass = (isPrimaryActive || isSecondaryActive) ? ' marked' : '';
         const wrapper = document.createElement('div');
         wrapper.className = `footer-bv-item ${isPrimaryActive ? 'active' : ''}${markerClass}`;
-        wrapper.dataset.searchLabel = normalizeSearchText(ver);
+        wrapper.dataset.searchLabel = normalizeSearchText(`${ver} ${bibleVersionTitle(ver)} ${bibleVersionLabel(ver)}`);
+        wrapper.dataset.versionRow = ver;
+        if (editingBibleVersionId === ver) {
+          wrapper.appendChild(buildBibleVersionRenameRow(ver));
+          itemRows.push(wrapper);
+          list.appendChild(wrapper);
+          return;
+        }
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'footer-bv-btn';
@@ -3150,50 +3234,64 @@
         if (isSecondaryActive) {
           flags.push('<span class="footer-bv-flag secondary" title="Secondary">2</span>');
         }
+        const renamed = getBibleVersionLabelEntry(ver);
         btn.innerHTML = `
           <svg class="footer-bv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
           </svg>
-          <span class="footer-bv-name">${esc((bibleVersionMeta[ver] && bibleVersionMeta[ver].displayName) || ver)}</span>
+          <span class="footer-bv-name">${esc(bibleVersionTitle(ver))}</span>
+          ${renamed ? '<span class="footer-bv-renamed" title="Renamed by the operator. Saved scenes still resolve through this translation\'s own id.">Renamed</span>' : ''}
           <span class="footer-bv-flags">${flags.join('')}</span>
         `;
         btn.onclick = () => {
           changeActiveBibleVersion(ver);
           toggleFooterBibleVersionPopover(false);
         };
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'footer-bv-del';
-        del.title = `Delete ${ver}`;
-        del.setAttribute('aria-label', `Delete ${ver}`);
-        del.textContent = '×';
-        del.onclick = (e) => {
+        const rename = document.createElement('button');
+        rename.type = 'button';
+        rename.className = 'footer-bv-rename';
+        rename.dataset.renameVersion = ver;
+        rename.title = `Rename what ${ver} is called on screen`;
+        rename.setAttribute('aria-label', rename.title);
+        rename.textContent = 'Aa';
+        rename.onclick = (e) => {
           e.stopPropagation();
-          showConfirm(
-            'Delete Bible Version',
-            `Remove "${ver}" from imported Bible versions?`,
-            () => {
-              delete bibles[ver];
-              delete bibleVersionMeta[ver];
-              clearBibleSearchCache(ver);
-              if (activeBibleVersion === ver) {
-                const remaining = Object.keys(bibles).filter(name => name !== ver);
-                activeBibleVersion = remaining.length ? remaining[0] : null;
-              }
-              idbDelete(STORE_BIBLES, ver).catch(() => {});
-              saveState();
-              saveToStorageDebounced();
-              renderVersionBar();
-              renderSongs();
-              updateBibleLists();
-              if (isLive) scheduleLiveUpdate();
-              renderFooterBibleVersionPopover();
-            }
-          );
+          editingBibleVersionId = ver;
+          renderFooterBibleVersionPopover();
         };
         wrapper.appendChild(btn);
-        wrapper.appendChild(del);
+        wrapper.appendChild(rename);
+        /* A bundled translation is not the operator's to delete: there is no
+           file behind it to remove and no way to fetch it back. It says so
+           instead of offering a ✕ that would refuse. */
+        if (isBundledBibleVersion(ver)) {
+          const builtIn = document.createElement('span');
+          builtIn.className = 'footer-bv-builtin';
+          builtIn.textContent = 'Built-in';
+          builtIn.title = `${bibleVersionTitle(ver)} ships with the panel and cannot be deleted`;
+          wrapper.appendChild(builtIn);
+        } else {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'footer-bv-del';
+          del.dataset.deleteVersion = ver;
+          del.title = `Delete ${ver}`;
+          del.setAttribute('aria-label', `Delete ${ver}`);
+          del.textContent = '×';
+          del.onclick = (e) => {
+            e.stopPropagation();
+            showConfirm(
+              'Delete Bible Version',
+              `Remove "${bibleVersionTitle(ver)}" from imported Bible versions?`,
+              () => {
+                const result = deleteBibleVersion(ver);
+                if (!result.ok) showToast(result.error);
+              }
+            );
+          };
+          wrapper.appendChild(del);
+        }
         itemRows.push(wrapper);
         list.appendChild(wrapper);
       });
@@ -3261,7 +3359,11 @@
       footerBibleVersionPopoverOpen = nextOpen;
       pop.classList.toggle('open', nextOpen);
       pop.setAttribute('aria-hidden', nextOpen ? 'false' : 'true');
-      if (!nextOpen) return;
+      if (!nextOpen) {
+        /* A half-finished rename must not come back on the next open. */
+        editingBibleVersionId = null;
+        return;
+      }
       renderFooterBibleVersionPopover();
       requestAnimationFrame(positionFooterBibleVersionPopover);
     }

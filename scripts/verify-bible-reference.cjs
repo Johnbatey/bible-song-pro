@@ -232,6 +232,15 @@ function loadEnterHarness(refApi, kjvChapters) {
   sandbox.handleSearch = () => { calls.searched = true; };
   sandbox.saveToStorageDebounced = () => {};
   sandbox.biblePinnedVersions = null;
+  sandbox.bibleVersionLabels = {};
+  sandbox.window.BSP_BUNDLED_BIBLES = ['KJV', 'NASB', 'NKJV', 'NLT'];
+  /* Deleting and renaming a translation reach the store and the live pointer;
+     both are recorded rather than driven. */
+  sandbox.idbDelete = () => Promise.resolve();
+  sandbox.STORE_BIBLES = 'bibles';
+  sandbox.saveState = () => {};
+  sandbox.isLive = false;
+  sandbox.scheduleLiveUpdate = () => {};
   sandbox.VERSION_COLORS = ['#0ea5e9', '#22d3ee', '#10b981', '#6366f1', '#f59e0b'];
   sandbox.versionPinsOpen = false;
   sandbox.bibleVersionMeta = {};
@@ -1491,6 +1500,66 @@ test('no notice without a comparison translation', () => {
   dual.dualVersionSecondaryId = 'KJV';
   dual.updateDualVerseNotice({ title: 'Amazing Grace', content: 'one\ntwo', id: 'song-1' }, 0);
   assert.strictEqual(dual.__notice.hidden, true, 'a song has no comparison column');
+});
+
+// ---------------------------------------------------------------------------
+// Deleting and renaming a translation (rows 4.3 and 4.2)
+// ---------------------------------------------------------------------------
+
+test('a bundled translation is refused by name, and stays', () => {
+  const sandbox = enter.sandbox;
+  const before = sandbox.bibles.KJV;
+  const result = sandbox.deleteBibleVersion('KJV');
+  assert.strictEqual(result.ok, false, 'the delete is refused');
+  assert.ok(/bundled/i.test(result.error), `the refusal says why, got ${JSON.stringify(result.error)}`);
+  assert.ok(result.error.includes('KJV'), `the refusal names the translation, got ${JSON.stringify(result.error)}`);
+  assert.strictEqual(sandbox.bibles.KJV, before, 'and the text is still there');
+});
+
+test('an imported translation is deleted', () => {
+  const sandbox = enter.sandbox;
+  sandbox.bibles.MYBIBLE = [{ title: 'Genesis 1', book: 'Genesis', chapter: '1', version: 'MYBIBLE', content: '1 In the beginning' }];
+  sandbox.bibleVersionMeta.MYBIBLE = { displayName: 'My Bible', abbreviation: 'MYB' };
+  const result = sandbox.deleteBibleVersion('MYBIBLE');
+  assert.strictEqual(result.ok, true, 'an imported translation is the operator\'s to remove');
+  assert.strictEqual(sandbox.bibles.MYBIBLE, undefined, 'and it is gone');
+  assert.strictEqual(sandbox.bibleVersionMeta.MYBIBLE, undefined, 'with its meta');
+});
+
+test('a rename changes the label and leaves the id alone', () => {
+  const sandbox = enter.sandbox;
+  sandbox.bibleVersionMeta.KJV = { displayName: 'King James Version (1769)', abbreviation: 'KJV' };
+  const text = sandbox.bibles.KJV;
+  const result = sandbox.setBibleVersionLabel('KJV', { name: 'Pulpit KJV', abbreviation: 'PKJ' });
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(sandbox.bibleVersionLabel('KJV'), 'PKJ', 'the bar shows the operator\'s abbreviation');
+  assert.strictEqual(sandbox.bibleVersionTitle('KJV'), 'Pulpit KJV', 'and the operator\'s name');
+  assert.strictEqual(sandbox.bibles.KJV, text, 'the text is filed under the same id');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.bibleVersionLabels.KJV)), { name: 'Pulpit KJV', abbreviation: 'PKJ' });
+});
+
+test('Reset restores the name the file gave it', () => {
+  const sandbox = enter.sandbox;
+  sandbox.bibleVersionMeta.KJV = { displayName: 'King James Version (1769)', abbreviation: 'KJV' };
+  sandbox.setBibleVersionLabel('KJV', { name: 'Pulpit KJV', abbreviation: 'PKJ' });
+  const result = sandbox.setBibleVersionLabel('KJV', { name: '', abbreviation: '' });
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(sandbox.bibleVersionLabels.KJV, undefined, 'the stored label is gone, not blanked');
+  assert.strictEqual(sandbox.bibleVersionLabel('KJV'), 'KJV', 'the file\'s own abbreviation is back');
+  assert.strictEqual(sandbox.bibleVersionTitle('KJV'), 'King James Version (1769)', 'and the file\'s own name');
+});
+
+test('a rename is trimmed and capped, and an unknown id is refused', () => {
+  const sandbox = enter.sandbox;
+  sandbox.setBibleVersionLabel('KJV', { name: '   Pulpit   KJV   ', abbreviation: '  pkj  ' });
+  assert.strictEqual(sandbox.bibleVersionTitle('KJV'), 'Pulpit KJV', 'runs of spaces fold');
+  assert.strictEqual(sandbox.bibleVersionLabels.KJV.abbreviation, 'pkj');
+  const long = 'x'.repeat(200);
+  sandbox.setBibleVersionLabel('KJV', { name: long, abbreviation: long });
+  assert.strictEqual(sandbox.bibleVersionLabels.KJV.name.length, 80, 'the name is capped at 80');
+  assert.strictEqual(sandbox.bibleVersionLabels.KJV.abbreviation.length, 24, 'the abbreviation at 24');
+  const missing = sandbox.setBibleVersionLabel('NOPE', { name: 'x' });
+  assert.strictEqual(missing.ok, false, 'an id that is not installed is refused');
 });
 
 // ---------------------------------------------------------------------------

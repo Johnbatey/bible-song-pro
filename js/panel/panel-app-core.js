@@ -355,6 +355,11 @@
     /* The five translations the version bar offers, in the operator's order.
        Null until they choose, which means the first five installed. */
     let biblePinnedVersions = null;
+    /* What the operator calls a translation, by id. Only the label is stored:
+       every saved scene and projected reference resolves through the id, so a
+       rename can never orphan a verse. An id with no entry keeps the name its
+       own file gave it, which is what Reset restores. */
+    let bibleVersionLabels = {};
     let versionPinsOpen = false;
     let outputLiveActive = false;
     let outputLiveWatcher = null;
