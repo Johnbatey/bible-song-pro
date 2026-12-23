@@ -1,37 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1e3a6e"/>
-      <stop offset="0.4" stop-color="#152952"/>
-      <stop offset="1" stop-color="#0d1b38"/>
-    </linearGradient>
-    <radialGradient id="shine" cx="200.32" cy="153.92" r="232" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e0edff"/>
-      <stop offset="1" stop-color="#93b4e4"/>
-    </linearGradient>
-    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4aa4ff"/>
-      <stop offset="1" stop-color="#2272d8"/>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17130F"/>
+      <stop offset="1" stop-color="#0C0B0B"/>
     </linearGradient>
   </defs>
 
-  <rect x="24" y="24" width="464" height="464" rx="140" fill="url(#bg)"/>
-  <rect x="24" y="24" width="464" height="464" rx="140" fill="url(#shine)"/>
+  <rect x="24" y="24" width="464" height="464" rx="140" fill="url(#ground)"/>
+  <rect x="26" y="26" width="460" height="460" rx="138" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="2"/>
 
-  <!-- Existing BSP-style glyph -->
-  <rect x="238" y="149" width="32" height="141" rx="8" fill="url(#mark)"/>
-  <rect x="194" y="187" width="120" height="33" rx="8" fill="url(#mark)"/>
-  <path d="M183.5 301.3c0 0 32.6-16.3 70.7-16.3 38 0 70.6 16.3 70.6 16.3v16.3s-32.6-10.9-70.6-10.9c-38.1 0-70.7 10.9-70.7 10.9z" fill="url(#mark)" opacity="0.7"/>
+  <!-- The panel's verse mark, taken from #app-topbar-logo so the two cannot drift. -->
+  <g transform="translate(14 29.5) scale(11.5)">
+    <rect x="4" y="11" width="2.5" height="10" fill="#F4F1EE"/>
+    <rect x="8.5" y="5" width="2.5" height="22" fill="#F4F1EE"/>
+    <rect x="13" y="9.5" width="2.5" height="13" fill="#F4F1EE"/>
+    <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="#F4F1EE"/>
+    <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="#FF5500"/>
+    <rect x="17.5" y="21" width="6.5" height="2.5" fill="#F4F1EE"/>
+  </g>
 
-  <!-- AI differentiator badge -->
-  <g>
-    <rect x="168" y="54" width="176" height="62" rx="22" fill="url(#badge)"/>
-    <rect x="168" y="54" width="176" height="62" rx="22" fill="none" stroke="rgba(255,255,255,0.35)"/>
-    <text x="256" y="96" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="#ffffff" letter-spacing="4">AI</text>
+  <!-- The AI badge, tucked into the mark's lower right. -->
+  <g transform="translate(292 321)">
+    <rect x="0" y="0" width="168" height="104" rx="52" fill="#FF5500"/>
+    <g transform="translate(35 17)" fill="#1A0D00">
+      <path fill-rule="evenodd" d="M32 0 L64 66 L46 66 L41 54 L23 54 L18 66 L0 66 Z M32 18 L24 40 L40 40 Z"/>
+      <rect x="76" y="0" width="18" height="66"/>
+    </g>
   </g>
 </svg>
