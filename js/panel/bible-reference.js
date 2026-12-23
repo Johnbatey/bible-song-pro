@@ -376,8 +376,22 @@
   // ---------------------------------------------------------------------------
 
   function prepareInput(raw) {
-    return foldText(raw)
+    const folded = foldText(raw)
       .replace(/[\u2013\u2014\u2212]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
+    /* A dot or comma between two numbers is the chapter and verse an operator
+       copies from a printed Bible ('John 3.16', 'John 3,16'). A book keeps its
+       own dot — '1. Samuel' — so only a digit on both sides counts. A reference
+       that already names its verse with a colon keeps its commas, because
+       'John 3:16,17' is a list of verses and not chapter 3 verse 16:17. */
+    let withVerseSeparator = folded;
+    if (!folded.includes(':')) {
+      withVerseSeparator = folded
+        .replace(/(\d)\s*[.,]\s*(\d)/, '$1:$2')
+        .replace(/(\d)-(\d+)\s*[.,]\s*(\d)/g, '$1-$2:$3');
+    }
+    return withVerseSeparator
       .replace(/[.,;!?]+$/g, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -743,6 +757,37 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Passage projection
+  // ---------------------------------------------------------------------------
+
+  /* One page for a whole passage: every verse a range covers, in order, under
+     the reference the box showed for them. The panel projects this as a single
+     scene, which is what Studio does with a range. */
+  function buildPassageSnapshot(verses, label) {
+    const list = (Array.isArray(verses) ? verses : [])
+      .filter((verse) => verse && verse.verse != null && String(verse.verse).trim() !== '')
+      .map((verse) => ({
+        book: String(verse.book == null ? '' : verse.book),
+        chapter: String(verse.chapter == null ? '' : verse.chapter),
+        verse: String(verse.verse).trim(),
+        text: String(verse.text == null ? '' : verse.text)
+      }))
+      .sort((a, b) => (Number(a.chapter) - Number(b.chapter)) || (Number(a.verse) - Number(b.verse)));
+    if (!list.length) return null;
+    const first = list[0];
+    const last = list[list.length - 1];
+    const referenceLabel = String(label == null ? '' : label).trim()
+      || `${first.book} ${first.chapter}:${first.verse}`;
+    return {
+      raw: list.map((verse) => `${verse.verse} ${verse.text}`).join('\n'),
+      verseCount: list.length,
+      startVerse: first.verse,
+      endVerse: last.verse,
+      referenceLabel
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Reference extraction from free text
   // ---------------------------------------------------------------------------
 
@@ -1040,6 +1085,7 @@
     BOOK_CHAPTERS,
     normalizeBookName,
     parseReference,
+    buildPassageSnapshot,
     extractReferences,
     extractContextualHints,
     findVerbatimQuotes,

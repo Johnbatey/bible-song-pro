@@ -1320,12 +1320,13 @@
         schedule.includes(currentItem);
     }
 
-    function projectLive(trigger = false) {
+    function projectLive(trigger = false, opts = {}) {
       if (trigger) isLive = true;
       if (!isLive) return;
       applyProgramDisplaySource('lyrics');
       if (!currentItem) return;
       const isBible = getIsBibleItem(currentItem);
+      const passageSnapshot = (opts && opts.passageSnapshot) || null;
       const scheduleProjectIndex = isCurrentItemFromScheduleList() ? currentIndex : -1;
       if (!isBible && activeRatio === 'custom') {
         activeRatio = 'full';
@@ -1345,7 +1346,8 @@
           kind: 'bible',
           version: currentItem.version,
           index: currentIndex,
-          source: isScheduleItem ? 'schedule' : 'bible'
+          source: isScheduleItem ? 'schedule' : 'bible',
+          passageSnapshot
         };
       } else {
         livePointer = {

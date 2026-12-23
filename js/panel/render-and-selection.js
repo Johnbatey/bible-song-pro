@@ -1945,10 +1945,15 @@
         parsed = parseBibleReferenceQuery(q);
         if (!parsed || !parsed.versePrefix) { handleSearch(); return; }
       } else {
-        if (!parsed.versePrefix) return;
         e.preventDefault();
       }
-      const verseStart = parsed.versePrefix;
+      if (parsed.isRange) {
+        projectBiblePassage(parsed);
+        return;
+      }
+      /* A chapter on its own is a place, not a keyword: Enter puts its first
+         verse on the wall, which is what Studio does with 'John 3'. */
+      const verseStart = parsed.versePrefix || '1';
       const sameChapter = parsed.chapterEnd == null || String(parsed.chapterEnd) === String(parsed.chapterStart);
       const verseEnd = sameChapter && parsed.verseEnd != null ? String(parsed.verseEnd) : null;
       if (!activeBibleVersion && Object.keys(bibles).length > 0) {
@@ -1971,6 +1976,82 @@
       const picked = bibles[activeBibleVersion][idx];
       const extracted = extractBookAndChapter(picked);
       addBibleRecentReference(buildBibleRefEntry(extracted.book, extracted.chap, verseStart, verseEnd, activeBibleVersion));
+    }
+
+    function biblePassageLabel(parsed) {
+      const displayRef = String(parsed.displayRef || '');
+      if (!displayRef) return '';
+      const book = String(parsed.canonicalBook || '');
+      if (!book || !shouldShortenBibleBooks()) return displayRef;
+      const shortBook = shortenBibleBookName(book);
+      return (shortBook && displayRef.startsWith(book))
+        ? shortBook + displayRef.slice(book.length)
+        : displayRef;
+    }
+
+    /* The comparison translation of the same passage, when dual mode is on:
+       the wall shows both, so both have to cover the same verses. */
+    function buildPassageDualSnapshot(parsed) {
+      if (!dualVersionModeEnabled || !dualVersionSecondaryId || activeRatio === 'custom') return null;
+      if (!bibles[dualVersionSecondaryId]) return null;
+      const refApi = window.BSPBibleRef;
+      if (!refApi || typeof refApi.buildPassageSnapshot !== 'function') return null;
+      const matches = findBibleReferenceMatches(parsed, { versionId: dualVersionSecondaryId });
+      if (!matches.length) return null;
+      const secondary = refApi.buildPassageSnapshot(matches, biblePassageLabel(parsed));
+      if (!secondary) return null;
+      const versionLabel = formatBibleVersionLabel(dualVersionSecondaryId);
+      return {
+        version: dualVersionSecondaryId,
+        text: combineVersesIntoFlow(secondary.raw.split('\n')),
+        raw: secondary.raw,
+        tag: 'Scripture',
+        verseCount: secondary.verseCount,
+        startVerse: secondary.startVerse,
+        referenceLabel: versionLabel ? `${secondary.referenceLabel} (${versionLabel})` : secondary.referenceLabel
+      };
+    }
+
+    /* A range is one scene: every verse it covers goes to the wall together,
+       which is what Studio does with 'John 3:16-18' and 'Ps 23-24'. */
+    function projectBiblePassage(parsed) {
+      if (!activeBibleVersion && Object.keys(bibles).length > 0) {
+        activeBibleVersion = Object.keys(bibles)[0];
+        renderVersionBar();
+      }
+      if (!activeBibleVersion || !bibles[activeBibleVersion]) return;
+      const matches = findBibleReferenceMatches(parsed, { versionId: activeBibleVersion });
+      if (!matches.length) return;
+      const refApi = window.BSPBibleRef;
+      const snapshot = (refApi && typeof refApi.buildPassageSnapshot === 'function')
+        ? refApi.buildPassageSnapshot(matches, biblePassageLabel(parsed))
+        : null;
+      if (!snapshot) return;
+      const chapterMatch = findBibleReferenceChapter(activeBibleVersion, parsed);
+      if (!chapterMatch) return;
+      selectItem(chapterMatch.chapterIndex, { skipButtonView: true });
+      setBibleGroupAnchor(snapshot.startVerse, currentItem);
+      const pages = getPagesFromItem(currentItem, true);
+      const pageIdx = pages.findIndex(p => matchesVerseStart(p.raw, snapshot.startVerse));
+      if (pageIdx !== -1) lineCursor = pageIdx;
+      projectLive(true, {
+        passageSnapshot: {
+          ...snapshot,
+          text: combineVersesIntoFlow(snapshot.raw.split('\n')),
+          tag: 'Scripture',
+          dualSnapshot: buildPassageDualSnapshot(parsed)
+        }
+      });
+      const picked = bibles[activeBibleVersion][chapterMatch.chapterIndex];
+      const extracted = extractBookAndChapter(picked);
+      const sameChapter = String(parsed.chapterEnd) === String(parsed.chapterStart);
+      addBibleRecentReference(buildBibleRefEntry(
+        extracted.book,
+        extracted.chap,
+        snapshot.startVerse,
+        sameChapter ? snapshot.endVerse : null,
+        activeBibleVersion
+      ));
     }
 
     function getIsBibleItem(item) { return !!(item && item.version) }
