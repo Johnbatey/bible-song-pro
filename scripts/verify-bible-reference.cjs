@@ -1515,6 +1515,28 @@ test('the comparison column is found by verse number, not by page position', () 
   assert.ok(/nasb 14/.test(resolved.page.raw), `the row is the NASB's own verse 14, got ${resolved.page.raw}`);
 });
 
+test('the comparison column is the same chapter, not the chapter in that position', () => {
+  /* An imported library orders its books its own way: this one puts the Psalms
+     first, so the KJV's Genesis sits where its 3 John does. */
+  const kjv = [
+    { version: 'KJV', book: 'Genesis', chapter: '1', title: 'Genesis 1', content: '1 In the beginning' },
+    { version: 'KJV', book: 'Genesis', chapter: '2', title: 'Genesis 2', content: '1 Thus the heavens' },
+    { version: 'KJV', book: '3 John', chapter: '1', title: '3 John 1', content: '1 The elder unto the wellbeloved Gaius' }
+  ];
+  const pulpit = [
+    { version: 'PULPIT', book: 'Psalms', chapter: '23', title: 'Psalms 23', content: '1 The LORD is my shepherd' },
+    { version: 'PULPIT', book: '3 John', chapter: '1', title: '3 John 1', content: '1 The elder unto the wellbeloved Gaius' }
+  ];
+  dual.bibles = { KJV: kjv, PULPIT: pulpit };
+  const index = dual.findDualSecondaryChapterIndex('KJV', pulpit[1], { index: 1 });
+  assert.strictEqual(index, 2, 'the KJV\'s 3 John 1, not the KJV chapter at position 1');
+  assert.strictEqual(kjv[index].title, '3 John 1');
+  /* A chapter the other translation does not have falls back to the position,
+     which is what the caller then reports as missing. */
+  const absent = { version: 'PULPIT', book: 'Obadiah', chapter: '1', title: 'Obadiah 1', content: '1 The vision' };
+  assert.strictEqual(dual.findDualSecondaryChapterIndex('KJV', absent, { index: 1 }), 1, 'the fallback is the position');
+});
+
 test('a verse the other translation does not have is said so, not filled in', () => {
   const kjv = { version: 'KJV', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 14 }, (_, i) => `${i + 1} kjv ${i + 1}`).join('\n') };
   const nasb = { version: 'NASB', book: '3 John', chapter: '1', title: '3 John 1', content: Array.from({ length: 15 }, (_, i) => `${i + 1} nasb ${i + 1}`).join('\n') };
