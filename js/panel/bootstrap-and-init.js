@@ -4692,9 +4692,12 @@
 
       songs = songRecords.map(hydrateSongFromRecord);
       bibles = {};
+      bibleVersionMeta = {};
       bibleRecords.forEach(record => {
         if (!record || !record.id) return;
         bibles[record.id] = Array.isArray(record.parsedData) ? record.parsedData : [];
+        const meta = bibleRecordMeta(record);
+        if (meta) bibleVersionMeta[record.id] = meta;
       });
 
       appState = mergeAppStateWithDefaults(stateValue || {});
@@ -5107,6 +5110,8 @@
             continue;
           }
           bibles[version] = record.parsedData;
+          const meta = bibleRecordMeta(record);
+          if (meta) bibleVersionMeta[version] = meta;
           pendingBibleVersions = pendingBibleVersions.filter(v => v !== version);
           if (typeof renderVersionBar === 'function') renderVersionBar();
           if (typeof updateBibleLists === 'function') updateBibleLists();

@@ -202,7 +202,7 @@
     let songTranslationJobs = new Map();
     let songTranslationTimers = new Map();
     let searchTimer = null;
-    let songs = [], bibles = {}, schedule = [];
+    let songs = [], bibles = {}, bibleVersionMeta = {}, schedule = [];
     let buttonContextTab = 'bible';
     let currentItem = null, currentIndex = -1, lineCursor = 0;
     let isLive = false, linesPerPage = 1, activeRatio = 'full', sidebarTab = 'bible';
