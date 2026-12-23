@@ -13,10 +13,12 @@
   ];
   const DEFAULT_CLOUD_MODEL = 'nova-2';
 
-  function buildListenUrl(modelId) {
+  function buildListenUrl(modelId, language) {
     const model = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
+    const lang = String(language || '').trim().toLowerCase();
     return 'wss://api.deepgram.com/v1/listen'
       + '?model=' + encodeURIComponent(model)
+      + (lang && lang !== 'auto' ? '&language=' + encodeURIComponent(lang) : '')
       + '&punctuate=true&interim_results=true&endpointing=400';
   }
 
@@ -52,10 +54,13 @@
   }
 
   class DeepgramEngine {
-    constructor({ apiKey, deviceId, modelId, onTranscript, onStatus }) {
+    constructor({ apiKey, deviceId, modelId, language, onTranscript, onStatus }) {
       this.apiKey = apiKey;
       this.deviceId = deviceId || null;
       this.modelId = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
+      /* What the recogniser is told the sermon is in. Empty or 'auto' leaves
+         the parameter off, which is Deepgram's own detection. */
+      this.language = String(language || '').trim().toLowerCase();
       this.onTranscript = onTranscript;
       this.onStatus = onStatus;
       this.socket = null;
@@ -85,7 +90,7 @@
       }
 
       this.onStatus({ running: false, engine: 'deepgram', message: `Connecting to Deepgram (${this.modelId})…` });
-      this.socket = new WebSocket(buildListenUrl(this.modelId), ['token', this.apiKey]);
+      this.socket = new WebSocket(buildListenUrl(this.modelId, this.language), ['token', this.apiKey]);
 
       await new Promise((resolve, reject) => {
         let settled = false;
