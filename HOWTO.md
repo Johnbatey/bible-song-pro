@@ -25,9 +25,11 @@ Use `BSP_display.html` as the matching display/browser source in your OBS scene.
 
 ### Bible
 
-Bible Song Pro ships with four versions — KJV, NKJV, NLT and NASB. They install
-themselves the first time you open the panel (in the OBS dock as well as the desktop
-app), so the `Bible` tab is ready to use straight away.
+Bible Song Pro ships with the King James Version, which is public domain. It installs
+itself the first time you open the panel (in the OBS dock as well as the desktop app),
+so the `Bible` tab is ready to use straight away. Any other translation you have a
+licence for can be imported from Settings; the panel keeps it on your own machine and
+does not redistribute it.
 
 1. Open the `Bible` tab.
 2. Choose a Bible version.

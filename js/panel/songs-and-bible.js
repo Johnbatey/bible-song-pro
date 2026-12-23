@@ -1117,9 +1117,49 @@
       }
     }
 
+    /* "NKJV and NLT" rather than "NKJV, NLT", so the notice and the toast read
+       as a sentence. */
+    function formatRetiredBibleNames(list) {
+      const names = (list || []).filter(Boolean);
+      if (names.length <= 1) return names.join('');
+      if (names.length === 2) return `${names[0]} and ${names[1]}`;
+      return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    }
+
+    /* A saved selection can name a translation the panel no longer bundles. The
+       panel falls back to one that is loaded, and this line says which one went
+       and what is on screen instead, so the swap is never silent. It sits beside
+       the buttons rather than inside them, so re-rendering the buttons leaves it
+       alone. */
+    function renderRetiredBibleNotice() {
+      const container = document.getElementById('lyric-buttons');
+      if (!container || !container.parentNode) return false;
+      const retired = typeof getRetiredBibleVersions === 'function' ? getRetiredBibleVersions() : [];
+      let box = document.getElementById('retired-bible-notice');
+      if (!retired.length) {
+        if (box) box.remove();
+        return false;
+      }
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'retired-bible-notice';
+        box.className = 'lyric-empty-state retired-bible-notice';
+        container.parentNode.insertBefore(box, container);
+      }
+      const names = formatRetiredBibleNames(retired);
+      const shown = activeBibleVersion && typeof bibleVersionLabel === 'function'
+        ? ` Showing ${bibleVersionLabel(activeBibleVersion)} instead.`
+        : '';
+      box.textContent = retired.length === 1
+        ? `${names} is no longer bundled with Bible Song Pro.${shown}`
+        : `${names} are no longer bundled with Bible Song Pro.${shown}`;
+      return true;
+    }
+
     function renderBibleLibraryNotice() {
       const container = document.getElementById('lyric-buttons');
       if (!container) return false;
+      renderRetiredBibleNotice();
       if (Object.keys(bibles || {}).length) return false;
       const looked = window.BSP_BUNDLED_BIBLES_LOCATION || 'bibles/manifest.js';
       const missing = window.BSP_BUNDLED_BIBLES_STATE === 'missing';
@@ -1169,6 +1209,10 @@
     function updateButtonView(opts = {}) {
       const container = document.getElementById('lyric-buttons');
       if (!container) return;
+      /* The notice is a sibling of the buttons, so it survives the repaint below
+         and has to be refreshed on every render, not only when nothing is
+         selected. */
+      renderRetiredBibleNotice();
       const preserveScroll = !!opts.preserveScroll;
       const skipAutoScroll = (opts.skipAutoScroll !== undefined) ? !!opts.skipAutoScroll : preserveScroll;
       const requestedScrollTop = Number.isFinite(opts.scrollTop) ? Math.max(0, opts.scrollTop) : null;

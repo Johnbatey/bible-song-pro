@@ -11,7 +11,7 @@
     "bibles:build": "node scripts/build-bibles.js",
     "models:fetch": "node scripts/fetch-models.js",
     "verify:bible-import": "node scripts/verify-bible-import.cjs",
-    "verify:bible-licensing": "node scripts/check-bible-licensing.cjs",
+    "verify:bible-licensing": "node scripts/check-bible-licensing.cjs --strict",
     "fixtures:bible-import": "node scripts/make-bible-import-fixtures.cjs",
     "helper": "node scripts/launch.js helper-app/main.js",
     "feedback:server": "node server/feedback-backend.js",

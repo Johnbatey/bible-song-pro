@@ -972,6 +972,7 @@
     }
 
     function setDualVersionSecondaryId(id, opts = {}) {
+      if (id && !(bibles && bibles[id])) noteRetiredBibleVersion(id);
       const normalized = (id && bibles && bibles[id]) ? id : null;
       dualVersionSecondaryId = normalized;
       if (normalized) dualVersionLastSecondaryId = normalized;
