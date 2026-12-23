@@ -173,6 +173,7 @@ function getContentType(filePath) {
   if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
   if (ext === '.json') return 'application/json; charset=utf-8';
   if (ext === '.wasm') return 'application/wasm';
+  if (ext === '.woff2') return 'font/woff2';
   if (ext === '.txt') return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
 }
@@ -443,7 +444,7 @@ function createWindow() {
     minWidth: 490,
     minHeight: 820,
     title: 'Bible Song Pro Ai Helper',
-    backgroundColor: '#0b0d12',
+    backgroundColor: '#0c0b0b',
     autoHideMenuBar: true,
     show: !startHidden,
     skipTaskbar: startHidden,
