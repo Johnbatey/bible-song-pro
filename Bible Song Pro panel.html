@@ -151,15 +151,16 @@
     async function bspSendAiRelayMessage(type, extra) {
       const payload = { type, ts: Date.now(), sender: 'panel' };
       if (extra && typeof extra === 'object') Object.assign(payload, extra);
+      /* The panel's own socket reaches the helper whoever bound the relay port:
+         the main process when it got there first, the helper when it did. The
+         desktop broadcast only reaches the helper in the first case, and it
+         reports success even with no clients attached, so it is the fallback. */
+      if (typeof relaySend === 'function' && relaySend(payload)) return true;
       if (bspIsDesktopMode()) {
         try {
           await window.BSPDesktop?.sendVmixOutputMessage?.(payload);
           return true;
         } catch (_) {}
-      }
-      if (typeof relaySend === 'function') {
-        const sent = relaySend(payload);
-        if (sent) return true;
       }
       if (typeof connectRelay === 'function') {
         try { connectRelay({ force: true }); } catch (_) {}
