@@ -151,10 +151,9 @@
       margin-right: auto;
     }
     .brand-logo {
-      width: 20px;
-      height: 20px;
-      border-radius: 5px;
-      object-fit: cover;
+      width: 22px;
+      height: 22px;
+      color: var(--ink);
       flex: 0 0 auto;
     }
     .brand-title {
@@ -729,7 +728,14 @@
 <body data-theme="dark">
   <header class="titlebar">
     <div class="brand">
-      <img class="brand-logo" src="../electron/resources/bsp-ai-helper-icon.svg" alt="">
+      <svg class="brand-logo" viewBox="0 0 32 32" width="22" height="22" role="img" aria-label="Bible Song Pro AI Helper">
+        <rect x="4" y="11" width="2.5" height="10" fill="currentColor"/>
+        <rect x="8.5" y="5" width="2.5" height="22" fill="currentColor"/>
+        <rect x="13" y="9.5" width="2.5" height="13" fill="currentColor"/>
+        <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="currentColor"/>
+        <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="var(--signal)"/>
+        <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
+      </svg>
       <h1 class="brand-title"><span class="full">Bible Song Pro AI Helper</span><span class="short">BSP Helper</span></h1>
     </div>
     <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Relay offline</span></span>
