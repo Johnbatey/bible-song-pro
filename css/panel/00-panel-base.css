@@ -6526,6 +6526,12 @@
       border-radius: 8px;
     }
 
+    /* The setlist shows where a verse will land with the dock's accent bar in
+       the gap, so the list itself does not also draw a dashed outline. */
+    [data-theme] #song-list.bible-drop-target {
+      outline: none;
+    }
+
     /* Make verse numbers obvious inside the main panel */
     .jo-verse-sup {
       font-size: 0.75em;
@@ -6986,20 +6992,20 @@
       justify-content: space-between;
       gap: 12px;
       padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      background: color-mix(in srgb, var(--bg-panel) 84%, #000 16%);
+      border-bottom: 1px solid var(--bsp-border);
+      background: var(--bsp-surface);
     }
 
     .focused-main-title {
       font-size: 13px;
       font-weight: 700;
-      color: var(--text);
+      color: var(--bsp-text);
       letter-spacing: 0.01em;
     }
 
     .focused-main-subtitle {
       font-size: 11px;
-      color: var(--text-secondary);
+      color: var(--bsp-text-muted);
       white-space: nowrap;
     }
 
@@ -7010,85 +7016,7 @@
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-    }
-
-    .focused-main-item {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: color-mix(in srgb, var(--bg-panel) 82%, #000 18%);
-      padding: 12px 14px;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      cursor: pointer;
-      transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
-    }
-
-    .focused-main-item:hover {
-      border-color: color-mix(in srgb, var(--accent) 45%, var(--border) 55%);
-      background: color-mix(in srgb, var(--bg-panel) 72%, #000 28%);
-    }
-
-    .focused-main-item.active {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent 65%);
-      background: color-mix(in srgb, var(--bg-panel) 62%, var(--accent) 10%, #000 28%);
-    }
-
-    .focused-main-item-copy {
-      display: flex;
-      flex-direction: column;
       gap: 6px;
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-
-    .focused-main-item-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .focused-main-item-preview {
-      font-size: 11px;
-      line-height: 1.45;
-      color: var(--text-secondary);
-      display: -webkit-box;
-      line-clamp: 2;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .focused-main-item-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .focused-main-mini-btn {
-      min-height: 30px;
-      padding: 0 10px;
-      font-size: 11px;
-      white-space: nowrap;
-    }
-
-    .focused-main-empty {
-      margin: auto;
-      max-width: 340px;
-      text-align: center;
-      color: var(--text-secondary);
-      font-size: 12px;
-      line-height: 1.6;
-      padding: 24px;
     }
 
     #focused-editor-banner {
@@ -19620,6 +19548,249 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 [data-theme] .lyric-btn.active {
   background: color-mix(in srgb, var(--bsp-accent) 16%, var(--bsp-surface)) !important;
   color: var(--bsp-text) !important;
+}
+
+/* ── Setlist rows: the Queue dock's anatomy ───────────────────────────
+   A queued song and a queued verse are the same row — a drag handle, the
+   entry's type mark, its reference, then the row's actions — and every
+   colour is a theme token, so the row reads as part of the list it sits in
+   rather than as a second design. The selected row takes the same accent
+   wash as a selected song or verse. */
+[data-theme] #song-list[data-setlist="1"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+[data-theme] .setlist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  min-width: 0;
+  padding: 6px 10px;
+  margin: 0;
+  background: var(--bsp-surface);
+  border: 1px solid var(--bsp-border);
+  border-left: 1px solid var(--bsp-border);
+  border-radius: var(--bsp-r-max) !important;
+  color: var(--bsp-text);
+  font-size: 13px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s var(--ease-spring),
+              background-color 0.15s ease,
+              border-color 0.15s ease,
+              opacity 0.15s ease;
+}
+
+[data-theme] .setlist-row:hover:not(.active) {
+  background: var(--bsp-hover);
+  border-color: var(--bsp-border-strong);
+}
+
+[data-theme] .setlist-row.active {
+  background: color-mix(in srgb, var(--bsp-accent) 16%, var(--bsp-surface));
+  border-color: var(--bsp-accent);
+  border-left-color: var(--bsp-accent);
+  color: var(--bsp-text);
+}
+
+[data-theme] .setlist-row:focus-visible {
+  outline: 2px solid var(--bsp-focus-ring);
+  outline-offset: 1px;
+}
+
+[data-theme] .setlist-row-dragging {
+  z-index: 50;
+  opacity: 0.95;
+  border-color: var(--bsp-accent);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  transition: box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+[data-theme-mode="light"] .setlist-row-dragging {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+[data-theme] .setlist-row-handle {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--bsp-text-muted);
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+
+[data-theme] .setlist-row:hover .setlist-row-handle,
+[data-theme] .setlist-row:focus-visible .setlist-row-handle {
+  opacity: 0.85;
+}
+
+[data-theme] .setlist-row-mark {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--bsp-text-secondary);
+}
+
+[data-theme] .setlist-row.active .setlist-row-mark {
+  color: var(--bsp-accent);
+}
+
+[data-theme] .setlist-row-ref {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bsp-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme] .setlist-row-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  color: var(--danger);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-theme] .setlist-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+[data-theme] .setlist-row-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bsp-text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease,
+              transform 160ms var(--ease-out);
+}
+
+[data-theme] .setlist-row:hover .setlist-row-btn,
+[data-theme] .setlist-row:focus-within .setlist-row-btn,
+[data-theme] .setlist-row:focus-visible .setlist-row-btn {
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+[data-theme] .setlist-row-btn-live {
+  padding: 4px;
+  opacity: 1;
+  pointer-events: auto;
+  color: var(--bsp-text);
+}
+
+[data-theme] .setlist-row.is-live .setlist-row-btn-live {
+  color: var(--bsp-accent);
+}
+
+[data-theme] .setlist-row-btn:hover:not(:disabled) {
+  background: var(--bsp-hover);
+  color: var(--bsp-text);
+}
+
+/* A step that cannot be taken stays out of the way until the row is under the
+   pointer, then shows faintly — the dock's own treatment. */
+[data-theme] .setlist-row:hover .setlist-row-btn:disabled,
+[data-theme] .setlist-row:focus-within .setlist-row-btn:disabled {
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+[data-theme] .setlist-row-btn-remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+/* A press answers immediately, the way every other button in the panel does. */
+[data-theme] .setlist-row-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* The row's own movement is what a drag is for; with motion turned down the
+   rows still change colour and the drop still lands, they just do not slide.
+   The drag itself reads the same preference and stops painting transforms. */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme] .setlist-row {
+    transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+  [data-theme] .setlist-drop-bar {
+    transition: none;
+  }
+}
+
+/* Where a verse dragged out of the Bible list will land. */
+[data-theme] .setlist-drop-bar {
+  height: 3px;
+  margin: 2px 0;
+  border-radius: 2px;
+  background: var(--bsp-accent);
+  box-shadow: 0 0 10px var(--bsp-accent);
+  pointer-events: none;
+  transition: all 0.15s ease;
+}
+
+/* The empty setlist, and the same box while a verse is over it. */
+[data-theme] .setlist-empty {
+  margin: auto;
+  max-width: 420px;
+  padding: 28px 16px;
+  border: 2px dashed transparent;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bsp-text-muted);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+[data-theme] .setlist-empty.is-drop {
+  border-color: var(--bsp-accent);
+  background: color-mix(in srgb, var(--bsp-accent) 8%, transparent);
+}
+
+[data-theme] .setlist-empty-plus {
+  color: var(--bsp-accent);
+  font-weight: 700;
+}
+
+[data-theme] .setlist-empty-drop {
+  display: none;
+  color: var(--bsp-accent);
+  font-weight: 600;
+}
+
+[data-theme] .setlist-empty.is-drop .setlist-empty-text {
+  display: none;
+}
+
+[data-theme] .setlist-empty.is-drop .setlist-empty-drop {
+  display: inline;
 }
 
 /* ── Surfaces: pop-ups, menus, dialogs and toasts are one object ────── */
