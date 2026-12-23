@@ -1217,6 +1217,19 @@
       if (typeof window._refreshNavMirrorResults === 'function') {
         window._refreshNavMirrorResults();
       }
+      /* The sidebar's setlist takes a verse dragged out of the Bible list too. */
+      if (sidebarTab === 'schedule' && typeof bindBibleVerseDropTarget === 'function') {
+        bindBibleVerseDropTarget(list, (event) => (
+          typeof scheduleDropIndexFrom === 'function'
+            ? scheduleDropIndexFrom(event, '.song-item')
+            : null
+        ));
+      }
+      /* The setlist is a tab, not a panel beside the verses, so the one place a
+         verse can always be dragged to is the tab that holds it. */
+      if (typeof bindBibleVerseDropTarget === 'function') {
+        bindBibleVerseDropTarget(document.querySelector('#page-nav-bar [data-side-tab="schedule"]'), () => null);
+      }
       renderFocusedMainPanel();
     }
 

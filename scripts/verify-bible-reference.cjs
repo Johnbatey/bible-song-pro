@@ -419,7 +419,21 @@ function loadDualVerseHarness() {
   sandbox.currentIndex = 0;
   const notice = { hidden: true, textContent: '' };
   sandbox.__notice = notice;
-  sandbox.document.getElementById = (id) => (id === 'dual-verse-notice' ? notice : null);
+  const nodes = {
+    'font-size-val': { value: '48' },
+    'show-verse-nos': { checked: true },
+    'show-version': { checked: false }
+  };
+  sandbox.__nodes = nodes;
+  sandbox.document.getElementById = (id) => (id === 'dual-verse-notice' ? notice : (nodes[id] || null));
+  sandbox.formatBibleVersionLabel = (id) => id;
+  sandbox.schedule = [];
+  sandbox.showToast = () => {};
+  sandbox.saveState = () => {};
+  sandbox.saveToStorageDebounced = () => {};
+  sandbox.renderSongs = () => {};
+  sandbox.__inserted = [];
+  sandbox.insertIntoSchedule = (entry, opts) => { sandbox.__inserted.push({ entry, opts: opts || {} }); return { inserted: true }; };
   return sandbox;
 }
 
@@ -1560,6 +1574,76 @@ test('a rename is trimmed and capped, and an unknown id is refused', () => {
   assert.strictEqual(sandbox.bibleVersionLabels.KJV.abbreviation.length, 24, 'the abbreviation at 24');
   const missing = sandbox.setBibleVersionLabel('NOPE', { name: 'x' });
   assert.strictEqual(missing.ok, false, 'an id that is not installed is refused');
+});
+
+// ---------------------------------------------------------------------------
+// Dragging a verse onto the setlist (row 4.5)
+// ---------------------------------------------------------------------------
+
+test('a dragged verse carries the queue payload the reference app sets', () => {
+  const kjv = { version: 'KJV', book: 'Psalms', chapter: '23', title: 'Psalms 23', content: '1 The LORD is my shepherd\n2 He maketh me to lie down' };
+  dual.bibles = { KJV: [kjv] };
+  dual.dualVersionModeEnabled = false;
+  dual.dualVersionSecondaryId = null;
+  const store = {};
+  const dataTransfer = {
+    effectAllowed: 'none',
+    setData(type, value) { store[type] = value; },
+    getData(type) { return store[type] || ''; },
+    types: []
+  };
+  const started = dual.beginBibleVerseDrag({ dataTransfer }, kjv, 0, 1);
+  assert.strictEqual(started, true, 'the drag starts');
+  assert.strictEqual(dataTransfer.effectAllowed, 'copyMove');
+  const payload = JSON.parse(store['application/bsp-queue-item']);
+  assert.strictEqual(payload.reference, 'Psalms 23:2');
+  assert.strictEqual(payload.type, 'bible');
+  assert.strictEqual(payload.source, 'Manual');
+  assert.ok(/He maketh me to lie down/.test(payload.text), `the verse text travels, got ${payload.text}`);
+  assert.ok(/^Psalms 23:2: /.test(store['text/plain']), 'and a plain-text fallback');
+  /* The drag is held in the module, not on the event, so what proves it is the
+     drop that follows: the verse it names is the one that was dragged. */
+  assert.strictEqual(dual.isBibleVerseDrag({ dataTransfer: { types: [] } }), true, 'a drag in progress is recognised');
+  dual.__inserted.length = 0;
+  assert.strictEqual(dual.queueDraggedBibleVerseAt(0), true, 'and it can be dropped');
+  assert.strictEqual(dual.__inserted[0].entry.title, 'Psalms 23:2', 'the verse that was dragged is the one queued');
+  dual.endBibleVerseDrag();
+  assert.strictEqual(dual.queueDraggedBibleVerseAt(0), false, 'the drag is forgotten when it ends');
+});
+
+test('a dropped verse lands where it was dropped', () => {
+  const kjv = { version: 'KJV', book: 'Psalms', chapter: '23', title: 'Psalms 23', content: '1 The LORD is my shepherd\n2 He maketh me to lie down' };
+  dual.bibles = { KJV: [kjv] };
+  dual.__inserted.length = 0;
+  dual.beginBibleVerseDrag({ dataTransfer: null }, kjv, 0, 1);
+  const queued = dual.queueDraggedBibleVerseAt(2);
+  assert.strictEqual(queued, true, 'the drop is taken');
+  assert.strictEqual(dual.__inserted.length, 1, 'one entry is queued');
+  const { entry, opts } = dual.__inserted[0];
+  assert.strictEqual(entry.title, 'Psalms 23:2');
+  assert.strictEqual(entry._metaKind, 'bible_verse');
+  assert.strictEqual(opts.at, 2, 'at the position it was dropped on');
+  assert.ok(/^\[Psalms 23:2\]/.test(entry.content), `the entry is the verse, got ${entry.content}`);
+  dual.endBibleVerseDrag();
+  assert.strictEqual(dual.queueDraggedBibleVerseAt(0), false, 'nothing is queued without a drag');
+});
+
+test('a drop is only taken from a verse drag', () => {
+  dual.endBibleVerseDrag();
+  assert.strictEqual(dual.isBibleVerseDrag({ dataTransfer: { types: ['text/plain'] } }), false, 'a plain text drag is not ours');
+  assert.strictEqual(dual.isBibleVerseDrag({ dataTransfer: { types: ['application/bsp-queue-item'] } }), true, 'the queue payload is');
+  dual.beginBibleVerseDrag({ dataTransfer: null }, { version: 'KJV', title: 'Psalms 23', content: '1 a' }, 0, 0);
+  assert.strictEqual(dual.isBibleVerseDrag({ dataTransfer: { types: [] } }), true, 'a drag in progress counts even before the payload is read');
+  dual.endBibleVerseDrag();
+});
+
+test('the drop position is the row under the pointer, or the end', () => {
+  dual.schedule = [{}, {}, {}];
+  const row = { dataset: { focusedScheduleIndex: '1' } };
+  assert.strictEqual(dual.scheduleDropIndexFrom({ target: { closest: () => row } }, '.focused-main-item'), 1);
+  const sidebarRow = { dataset: { index: '2' } };
+  assert.strictEqual(dual.scheduleDropIndexFrom({ target: { closest: () => sidebarRow } }, '.song-item'), 2);
+  assert.strictEqual(dual.scheduleDropIndexFrom({ target: { closest: () => null } }, '.song-item'), 3, 'below the rows is the end');
 });
 
 // ---------------------------------------------------------------------------
