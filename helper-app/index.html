@@ -5,178 +5,112 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bible Song Pro Ai Helper</title>
   <style>
+    /* The helper borrows the panel's own faces so the two windows read as one
+       instrument: Inter for the interface, Source Serif 4 for the one voice
+       moment, Geist Mono for anything a machine produced. All three ship in
+       assets/fonts, so the window never reaches the network for type. */
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url('../assets/fonts/Inter-latin-var.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Source Serif 4';
+      font-style: normal;
+      font-weight: 200 900;
+      font-display: swap;
+      src: url('../assets/fonts/SourceSerif4-latin-var.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Geist Mono';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('../assets/fonts/GeistMono-latin-400.woff2') format('woff2');
+    }
+
     :root {
-      --bg: #070b14;
-      --panel: #101724;
-      --panel-2: #151f30;
-      --text: #e8eef8;
-      --muted: #9fb0cb;
-      --border: #26354d;
-      --accent: #3a7bdb;
-      --accent-hover: #4a8bf0;
-      --danger: #d33f52;
-      --danger-hover: #e04a5d;
+      --ground: #0c0b0b;
+      --surface: #151312;
+      --raised: #1e1b19;
+      --track: #0f0e0d;
+      --thumb: #2b2724;
+      --line: #2b2724;
+      --line-strong: #3a3531;
+      --ink: #f4f1ee;
+      --ink-2: #b3aba4;
+      --ink-3: #8a847e;
+      --signal: #ff5500;
+      --signal-ink: #1a0d00;
+      --signal-wash: rgba(255, 85, 0, 0.12);
+      --fault: #e5483b;
+      --fault-fill: #c9342a;
+      --fault-ink: #ffffff;
+      --ok: #35c46b;
+      --focus: #ff7a33;
+
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --font-voice: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+      --font-signal: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --s1: 4px;
+      --s2: 8px;
+      --s3: 12px;
+      --s4: 16px;
+      --s5: 24px;
+      --r: 6px;
+      --r-pill: 999px;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+      /* Names the engine code paints with, kept pointing at the tokens above. */
+      --muted: var(--ink-2);
+      --danger: var(--fault);
+      --success: var(--ok);
     }
+
     body[data-theme="light"] {
-      --bg: #f2f6fd;
-      --panel: #ffffff;
-      --panel-2: #eef3fb;
-      --text: #26344c;
-      --muted: #5f728f;
-      --border: #c7d4e9;
-      --accent: #2f63b8;
-      --accent-hover: #3a72cc;
-      --danger: #c83a4d;
-      --danger-hover: #d64558;
+      --ground: #f1f0ee;
+      --surface: #ffffff;
+      --raised: #f6f5f3;
+      --track: #eceae7;
+      --thumb: #ffffff;
+      --line: #dfdcd8;
+      --line-strong: #c9c5c0;
+      --ink: #1a1917;
+      --ink-2: #57534d;
+      --ink-3: #6f6a64;
+      --signal: #c2410c;
+      --signal-ink: #ffffff;
+      --signal-wash: rgba(194, 65, 12, 0.09);
+      --fault: #c02626;
+      --fault-fill: #c02626;
+      --fault-ink: #ffffff;
+      --ok: #146c34;
+      --focus: #c2410c;
     }
-    * { box-sizing: border-box; }
+
+    *, *::before, *::after { box-sizing: border-box; }
     html, body { height: 100%; }
+
     body {
       margin: 0;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      background: var(--ground);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel);
-    }
-    @media (max-width: 760px) {
-      header {
-        gap: 8px;
-        padding: 8px 10px;
-      }
-      .brand {
-        margin-right: 6px;
-      }
-      .brand-title .full {
-        display: none;
-      }
-      .brand-title .short {
-        display: inline;
-      }
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      margin-right: auto;
-    }
-    .brand-logo {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      object-fit: cover;
-    }
-    .brand-title {
-      margin: 0;
-      font-size: 13px;
-      font-weight: 800;
-      letter-spacing: 0.01em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .brand-title .full { display: inline; }
-    .brand-title .short { display: none; }
-    .connection-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 8px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      font-size: 11px;
-      color: var(--muted);
-      background: rgba(255,255,255,0.02);
-    }
-    .connection-status .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: #d33f52;
-      box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
-    }
-    .connection-status .dot.on {
-      background: #22c55e;
-      box-shadow: 0 0 0 1px rgba(0,0,0,0.2), 0 0 8px rgba(34,197,94,0.5);
-    }
-    .live-chip {
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 8px;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      background: rgba(255,255,255,0.03);
-      text-transform: uppercase;
-    }
-    .live-chip.on {
-      color: #0f2a1a;
-      background: rgba(52, 211, 153, 0.95);
-      border-color: rgba(52, 211, 153, 0.95);
-    }
-    .status-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 8px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      color: var(--muted);
-      background: rgba(255,255,255,0.03);
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-    .status-chip.active {
-      color: #0f2a1a;
-      background: rgba(52, 211, 153, 0.95);
-      border-color: rgba(52, 211, 153, 0.95);
-    }
-    .theme-toggle {
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255,255,255,0.04);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .theme-toggle:hover {
-      color: var(--text);
-      background: rgba(255,255,255,0.05);
-    }
-    .theme-toggle svg {
-      width: 18px;
-      height: 18px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .theme-toggle .icon-sun,
-    .theme-toggle .icon-moon {
-      display: none;
-    }
-    body[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
-    body[data-theme="light"] .theme-toggle .icon-moon { display: block; }
+
+    h1, h2, h3, p { margin: 0; }
+
     .sr-only {
       position: absolute;
       width: 1px;
@@ -188,322 +122,612 @@
       white-space: nowrap;
       border: 0;
     }
-    .content-wrap {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px;
-      display: grid;
-      gap: 12px;
-      align-content: start;
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
     }
-    .row {
+    button:focus:not(:focus-visible),
+    select:focus:not(:focus-visible),
+    input:focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    /* ---- Title bar -------------------------------------------------- */
+    .titlebar {
+      flex: 0 0 auto;
       display: flex;
-      gap: 8px;
       align-items: center;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: var(--panel);
+      gap: var(--s2);
+      height: 44px;
+      padding: 0 var(--s3) 0 14px;
+      border-bottom: 1px solid var(--line);
     }
-    .row label {
-      color: var(--muted);
-      font-size: 11px;
-      min-width: 56px;
-      flex-shrink: 0;
-    }
-    .row.hidden { display: none; }
-    .mode-switch {
-      display: inline-grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      flex: 1;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
       min-width: 0;
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: color-mix(in srgb, var(--panel) 88%, #000 12%);
+      margin-right: auto;
     }
-    body[data-theme="light"] .mode-switch {
-      background: #eef3fb;
-      border-color: #c9d5ea;
+    .brand-logo {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      object-fit: cover;
+      flex: 0 0 auto;
     }
-    .mode-switch button {
-      min-height: 30px;
-      font-size: 11px;
-      font-weight: 700;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      box-shadow: none;
-      padding: 6px 8px;
-    }
-    .mode-switch button.active {
-      background: linear-gradient(165deg, #2f61b5, #254e92);
-      color: #eef5ff;
-      border-color: #4e74b0;
-    }
-    .mode-note {
-      color: var(--muted);
-      font-size: 10px;
-      margin-left: 8px;
-      white-space: nowrap;
-    }
-    select, input, button {
-      background: #1b212c;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 11px;
-      font-family: inherit;
-    }
-    body[data-theme="light"] select,
-    body[data-theme="light"] input,
-    body[data-theme="light"] button.ghost,
-    body[data-theme="light"] .theme-toggle {
-      background: #ffffff;
-      color: var(--text);
-      border-color: #c9d5ea;
-    }
-    select, input { flex: 1; min-width: 0; }
-    button {
-      background: var(--accent);
-      border-color: var(--accent);
-      cursor: pointer;
-      font-weight: 700;
-      padding: 7px 10px;
-    }
-    button:hover { background: var(--accent-hover); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.stop { background: var(--danger); border-color: var(--danger); }
-    button.stop:hover { background: var(--danger-hover); }
-    button.ghost { background: transparent; color: var(--muted); border-color: var(--border); }
-    button.ghost:hover { background: rgba(255,255,255,0.05); color: var(--text); }
-    body[data-theme="light"] button.ghost:hover,
-    body[data-theme="light"] .theme-toggle:hover {
-      background: #edf2fb;
-      color: var(--text);
-    }
-    .controls {
-      padding: 14px;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: var(--panel);
-      justify-content: center;
-    }
-    .controls button {
-      min-height: 40px;
-      border-radius: 10px;
+    .brand-title {
       font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.12);
-    }
-    .mobile-connect {
-      border: 1px solid color-mix(in srgb, var(--border) 72%, var(--accent) 28%);
-      border-radius: 16px;
-      padding: 12px;
-      display: grid;
-      gap: 10px;
-      background:
-        radial-gradient(140px 80px at 0% 0%, rgba(89, 145, 255, 0.18), transparent 70%),
-        linear-gradient(160deg, #111a2a, #0c1220);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-    }
-    body[data-theme="light"] .mobile-connect {
-      background:
-        radial-gradient(170px 90px at 0% 0%, rgba(46, 99, 214, 0.14), transparent 72%),
-        linear-gradient(170deg, #f7faff, #edf2fb);
-      border-color: #c8d7ef;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
-    }
-    .mobile-connect .title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .mobile-connect .chip-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-left: auto;
-    }
-    .mobile-connect .title {
-      color: var(--text);
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .mobile-connect .title::before {
-      content: "";
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: #60a5fa;
-      box-shadow: 0 0 10px rgba(96,165,250,0.75);
-      flex-shrink: 0;
-    }
-    .mobile-connect .meta {
-      color: var(--muted);
-      font-size: 11px;
-      word-break: break-all;
-      padding: 2px 2px 0;
-    }
-    .mobile-connect .url-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-      align-items: center;
-    }
-    .mobile-connect .url-row input {
-      width: 100%;
-      font-size: 11px;
-      line-height: 1.35;
-      border-radius: 10px;
-      background: color-mix(in srgb, #0b1220 88%, var(--accent) 12%);
-      border-color: color-mix(in srgb, var(--border) 72%, var(--accent) 28%);
-    }
-    body[data-theme="light"] .mobile-connect .url-row input {
-      background: #ffffff;
-      border-color: #bfd0eb;
-    }
-    .mobile-connect .url-row .ghost {
-      border-radius: 10px;
-      min-width: 62px;
-      font-size: 11px;
-    }
-    .mobile-connect .targets {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-      padding: 4px;
-      border-radius: 12px;
-      border: 1px solid color-mix(in srgb, var(--border) 72%, var(--accent) 28%);
-      background: color-mix(in srgb, #0c1526 86%, var(--accent) 14%);
-    }
-    body[data-theme="light"] .mobile-connect .targets {
-      background: #f2f6fe;
-      border-color: #cad8ef;
-    }
-    .mobile-connect .targets button {
-      border-radius: 9px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      padding: 7px 8px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
+      font-weight: 600;
+      letter-spacing: -0.005em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .mobile-connect .targets button:hover {
-      color: var(--text);
-      background: rgba(255,255,255,0.06);
+    .brand-title .full { display: inline; }
+    .brand-title .short { display: none; }
+    @media (max-width: 760px) {
+      .brand-title .full { display: none; }
+      .brand-title .short { display: inline; }
     }
-    body[data-theme="light"] .mobile-connect .targets button:hover {
-      background: rgba(47,79,130,0.1);
-    }
-    .mobile-connect .targets button.active {
-      background: linear-gradient(165deg, #2f61b5, #254e92);
-      color: #eef5ff;
-      border-color: #4e74b0;
-      box-shadow: 0 4px 12px rgba(20,50,100,0.35);
-    }
-    .mobile-connect .qr-wrap {
-      display: flex;
-      justify-content: center;
+
+    .connection-status {
+      display: inline-flex;
       align-items: center;
-      min-height: 150px;
-      border: 1px solid color-mix(in srgb, var(--border) 72%, var(--accent) 28%);
-      border-radius: 14px;
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)),
-        repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0 6px, rgba(255,255,255,0.01) 6px 12px);
-      overflow: hidden;
-      padding: 12px;
+      gap: 6px;
+      padding: 3px 8px 3px 7px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-pill);
+      font-family: var(--font-signal);
+      font-size: 10px;
+      color: var(--ink-2);
+      white-space: nowrap;
+      flex: 0 0 auto;
     }
-    body[data-theme="light"] .mobile-connect .qr-wrap {
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.95), rgba(245,249,255,0.95)),
-        repeating-linear-gradient(45deg, rgba(46,99,214,0.03) 0 6px, rgba(46,99,214,0.01) 6px 12px);
-      border-color: #cad8ef;
+    .connection-status .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--r-pill);
+      background: var(--fault);
+      transition: background-color 200ms ease, box-shadow 200ms ease;
     }
-    .mobile-connect .qr-wrap img {
-      width: 136px;
-      height: 136px;
-      object-fit: contain;
-      display: block;
-      border-radius: 8px;
-      background: #fff;
-      padding: 6px;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+    .connection-status .dot.on {
+      background: var(--ok);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 16%, transparent);
     }
-    .mobile-connect .hint {
-      color: var(--muted);
+
+    .icon-btn {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      color: var(--ink-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+    }
+    .icon-btn:hover { background: var(--raised); color: var(--ink); }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .icon-btn.tall { width: 32px; height: 32px; }
+    .icon-btn.tall svg { width: 16px; height: 16px; }
+
+    .theme-toggle .icon-sun,
+    .theme-toggle .icon-moon { display: none; }
+    body[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+    body[data-theme="light"] .theme-toggle .icon-moon { display: block; }
+
+    /* ---- Console: the state, the tally, the transport ---------------- */
+    .console {
+      flex: 0 0 auto;
+      display: grid;
+      gap: 12px;
+      padding: 16px var(--s4) 14px;
+    }
+    .state-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--s3);
+    }
+    .state-word {
+      font-family: var(--font-voice);
+      font-size: 34px;
+      font-weight: 400;
+      line-height: 1.05;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+    .live-chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-pill);
+      font-family: var(--font-signal);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+      background: transparent;
+      transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+    }
+    .live-chip.on {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .state-rule {
+      height: 2px;
+      border-radius: 1px;
+      background: var(--line);
+      transition: background-color 240ms ease;
+    }
+    body.is-live .state-rule {
+      background: var(--signal);
+      animation: breathe 2.6s var(--ease-in-out) infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .transport {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: var(--s2);
+    }
+
+    /* ---- Buttons and fields ----------------------------------------- */
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--raised);
+      border: 1px solid transparent;
+      border-radius: var(--r);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.danger:disabled,
+    button.primary:disabled {
+      background: var(--raised);
+      color: var(--ink-3);
+      opacity: 1;
+    }
+
+    .transport button { min-height: 38px; }
+    button.primary {
+      background: var(--signal);
+      color: var(--signal-ink);
+    }
+    button.primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--signal) 88%, #ffffff 12%);
+    }
+    button.danger {
+      background: var(--fault-fill);
+      color: var(--fault-ink);
+    }
+    button.danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--fault-fill) 88%, #ffffff 12%);
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--ink-2);
+      border-color: var(--line);
+    }
+    button.ghost:hover:not(:disabled) {
+      background: var(--raised);
+      color: var(--ink);
+    }
+    .transport button.ghost { padding: 0 14px; }
+
+    .compact {
+      flex: 0 0 auto;
+      min-height: 32px;
+      padding: 0 10px;
       font-size: 11px;
-      line-height: 1.45;
-      padding: 2px 2px 0;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .micro {
+      min-height: 20px;
+      padding: 0 7px;
+      font-size: 10px;
+      font-weight: 500;
+      border-radius: 4px;
+    }
+
+    select,
+    input {
+      flex: 1;
+      min-width: 0;
+      min-height: 32px;
+      padding: 0 10px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      color: var(--ink);
+      background-color: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    select:hover,
+    input:hover { border-color: var(--line-strong); }
+    select:focus,
+    input:focus { border-color: var(--signal); }
+    select {
+      appearance: none;
+      padding-right: 28px;
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a69e97' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+    }
+    body[data-theme="light"] select {
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236a6660' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    input::placeholder { color: var(--ink-3); }
+
+    .segmented {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 2px;
+      padding: 2px;
+      background: var(--track);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+    }
+    .segmented button {
+      min-height: 28px;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-2);
+      background: transparent;
+      border: 0;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .segmented button:hover:not(.active) { color: var(--ink); }
+    .segmented button.active {
+      background: var(--thumb);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    }
+    body[data-theme="light"] .segmented button.active {
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    /* ---- Tape: what it heard ---------------------------------------- */
+    .tape {
+      flex: 1 1 160px;
+      min-height: 140px;
+      display: flex;
+      overflow: hidden;
+      border-top: 1px solid var(--line);
     }
     .log {
       flex: 1;
-      min-height: 120px;
+      display: flex;
+      flex-direction: column;
       overflow-y: auto;
-      padding: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: var(--s3) var(--s4);
+      font-family: var(--font-signal);
+      font-size: 11px;
+      line-height: 1.55;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+    /* A zero-height spacer with an auto margin keeps the newest line against
+       the drawer while the tape is short, and collapses to nothing once the
+       transcript overflows, so nothing is ever clipped out of reach. */
+    .log::before {
+      content: "";
+      margin-top: auto;
+    }
+    .log:empty::after {
+      content: "Nothing heard yet. Press Start to listen.";
+      font-family: var(--font-ui);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    .log .entry {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: var(--s2);
+      padding: 1px 0;
+    }
+    .log .entry .ts {
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .log .entry .text {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .log .entry.scripture .text {
+      color: var(--signal);
+      font-weight: 500;
+    }
+    .log .entry.error .text { color: var(--fault); }
+    .log .entry.info .text { color: var(--ink-3); }
+
+    /* ---- Drawer: everything you set up ------------------------------ */
+    .drawer {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      padding: 10px var(--s4) 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+    .log::-webkit-scrollbar,
+    .drawer::-webkit-scrollbar { width: 10px; }
+    .log::-webkit-scrollbar-thumb,
+    .drawer::-webkit-scrollbar-thumb {
+      background: var(--line-strong);
+      background-clip: content-box;
+      border: 3px solid transparent;
+      border-radius: var(--r-pill);
+    }
+    .log::-webkit-scrollbar-track,
+    .drawer::-webkit-scrollbar-track { background: transparent; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      min-height: 32px;
+    }
+    .row > label {
+      flex: 0 0 64px;
+      font-size: 11px;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .row.hidden { display: none; }
+
+    .mode-note {
+      flex: 0 0 auto;
+      font-size: 10px;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+
+    #local-status-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--s2);
+      padding-left: 72px;
+    }
+    #local-model-status {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--ink-2);
+    }
+    #local-model-progress {
+      height: 3px;
+      border-radius: var(--r-pill);
+      background: var(--line);
+      overflow: hidden;
+    }
+    #local-model-progress-fill {
+      height: 100%;
+      background: var(--signal);
+      border-radius: var(--r-pill);
+      transition: width 200ms linear;
+    }
+
+    /* ---- Remote connect --------------------------------------------- */
+    .remote {
+      display: grid;
+      gap: var(--s2);
+      margin-top: 2px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .remote-body {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--s3);
+      align-items: start;
+    }
+    .remote-detail {
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+    }
+    .remote-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .remote-title {
+      margin-right: auto;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 7px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-pill);
+      font-family: var(--font-signal);
+      font-size: 10px;
+      line-height: 1.2;
+      color: var(--ink-2);
+      white-space: nowrap;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+    .chip.active {
+      color: var(--signal);
+      background: var(--signal-wash);
+      border-color: color-mix(in srgb, var(--signal) 40%, transparent);
+    }
+    .remote-host {
+      font-family: var(--font-signal);
+      font-size: 10px;
+      color: var(--ink-3);
+      overflow-wrap: anywhere;
+    }
+    .url-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--s2);
+      align-items: center;
+    }
+    .url-row input {
+      font-family: var(--font-signal);
+      font-size: 10px;
+      color: var(--ink-2);
+      min-height: 32px;
+    }
+    .url-row .compact { min-height: 32px; }
+    .qr-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px;
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+    }
+    .qr-wrap img {
+      display: block;
+      width: 108px;
+      height: 108px;
+      padding: 5px;
+      border-radius: 4px;
+      background: #ffffff;
+      object-fit: contain;
+    }
+    .hint {
       font-size: 11px;
       line-height: 1.5;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: var(--panel);
+      color: var(--ink-3);
     }
-    .log .entry { margin-bottom: 4px; }
-    .log .entry .ts { color: var(--muted); margin-right: 6px; }
-    .log .entry .text { color: var(--text); }
-    .log .entry.scripture .text { color: var(--accent); font-weight: 600; }
-    .log .entry.error .text { color: var(--danger); }
-    .log .entry.info .text { color: var(--muted); font-style: italic; }
-    .footer {
-      padding: 10px 14px;
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 10px;
-      display: flex;
-      gap: 10px;
+
+    /* ---- Status bar -------------------------------------------------- */
+    .statusbar {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 1fr auto;
       align-items: center;
-      flex-wrap: wrap;
-      position: sticky;
-      bottom: 0;
-      z-index: 10;
+      gap: 2px var(--s3);
+      padding: 6px var(--s4) 8px;
+      border-top: 1px solid var(--line);
+      font-size: 10px;
+      color: var(--ink-3);
     }
-    .footer a {
-      color: var(--accent);
+    .engine-state {
+      font-family: var(--font-signal);
+      font-size: 10px;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .updates {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-self: end;
+    }
+    #helper-update-status {
+      font-size: 10px;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+    #helper-update-notes {
+      grid-column: 1 / -1;
+      max-height: 54px;
+      overflow: auto;
+      padding: 6px 8px;
+      margin-top: 4px;
+      background: var(--raised);
+      border-radius: 4px;
+      font-size: 10px;
+      line-height: 1.4;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .author { white-space: nowrap; }
+    .author a {
+      color: var(--ink-2);
       text-decoration: none;
-      font-weight: 600;
+      border-bottom: 1px solid var(--line-strong);
     }
-    .footer a:hover { text-decoration: underline; }
+    .author a:hover { color: var(--ink); }
+    .relay {
+      justify-self: end;
+      font-family: var(--font-signal);
+      font-size: 9px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 190px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body.is-live .state-rule { animation: none; }
+      button,
+      .icon-btn,
+      .live-chip,
+      .chip,
+      .connection-status .dot,
+      select,
+      input,
+      .state-rule,
+      #local-model-progress-fill {
+        transition-duration: 1ms;
+      }
+      button:active:not(:disabled),
+      .icon-btn:active { transform: none; }
+    }
   </style>
 </head>
-<body>
-  <header>
+<body data-theme="dark">
+  <header class="titlebar">
     <div class="brand">
-      <img class="brand-logo" src="../electron/resources/bsp-ai-helper-icon.svg" alt="BSP AI Helper logo">
-      <h1 class="brand-title"><span class="full">Bible Song Pro Ai Helper</span><span class="short">BSP Helper</span></h1>
+      <img class="brand-logo" src="../electron/resources/bsp-ai-helper-icon.svg" alt="">
+      <h1 class="brand-title"><span class="full">Bible Song Pro AI Helper</span><span class="short">BSP Helper</span></h1>
     </div>
-    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
+    <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Disconnected</span></span>
+    <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
       <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="4"></circle>
         <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"></path>
@@ -513,112 +737,123 @@
       </svg>
       <span class="sr-only">Toggle theme</span>
     </button>
-    <span class="live-chip" id="live-chip">OFFLINE</span>
-    <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Disconnected</span></span>
   </header>
 
-  <div class="content-wrap">
-  <div class="row">
-    <label>Engine</label>
-    <select id="engine-select">
-      <option value="local">Local · on this computer</option>
-      <option value="deepgram">Cloud · Deepgram</option>
-      <option value="stub">Stub (demo)</option>
-    </select>
-  </div>
-
-  <div class="row" id="input-mode-row">
-    <label>Input</label>
-    <div class="mode-switch">
-      <button id="input-mode-remote" type="button" class="active">This Device</button>
-      <button id="input-mode-desktop" type="button">Desktop App</button>
+  <section class="console">
+    <div class="state-row">
+      <h2 class="state-word" id="state-word" aria-live="polite">Idle</h2>
+      <span class="live-chip" id="live-chip">OFFLINE</span>
     </div>
-    <span class="mode-note" id="input-mode-note">Local mic</span>
-  </div>
-
-  <div class="row hidden" id="apikey-row">
-    <label>API Key</label>
-    <input type="password" id="api-key" placeholder="Paste Deepgram API key" autocomplete="off">
-  </div>
-
-  <div class="row hidden" id="mic-row">
-    <label>Mic</label>
-    <select id="mic-select"><option value="">Default microphone</option></select>
-    <button class="ghost" id="refresh-mics" type="button" title="Refresh device list">↻</button>
-  </div>
-
-  <div class="row hidden" id="local-model-row">
-    <label>Model</label>
-    <select id="local-model-select">
-      <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
-      <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
-      <option value="Xenova/whisper-tiny.en">Whisper Tiny (English) · 42MB download</option>
-      <option value="Xenova/whisper-tiny">Whisper Tiny (multilingual) · 43MB download</option>
-      <option value="Xenova/whisper-base">Whisper Base (multilingual) · 78MB download</option>
-    </select>
-    <button id="local-model-download" type="button" class="ghost" style="white-space:nowrap;flex-shrink:0">Download</button>
-  </div>
-
-  <div class="row hidden" id="cloud-model-row">
-    <label>Model</label>
-    <select id="cloud-model-select">
-      <option value="nova-2" selected>Nova 2 · recommended</option>
-      <option value="nova-3">Nova 3</option>
-    </select>
-  </div>
-
-  <div class="row hidden" id="local-status-row" style="display:none;flex-direction:column;align-items:stretch;gap:6px">
-    <div id="local-model-status" style="color:var(--muted);font-size:11px;line-height:1.4">No local model loaded yet.</div>
-    <div id="local-model-progress" style="display:none;height:6px;border-radius:999px;background:rgba(128,128,128,0.15);overflow:hidden">
-      <div id="local-model-progress-fill" style="width:0;height:100%;background:var(--accent);transition:width .2s ease"></div>
+    <div class="state-rule" aria-hidden="true"></div>
+    <div class="transport">
+      <button id="start-btn" class="primary" type="button">Start</button>
+      <button id="stop-btn" class="danger" type="button" disabled>Stop</button>
+      <button id="clear-btn" class="ghost" type="button">Clear</button>
     </div>
-  </div>
+  </section>
 
-  <div class="controls">
-    <button id="start-btn">Start</button>
-    <button id="stop-btn" class="stop" disabled>Stop</button>
-    <button id="clear-btn" class="ghost">Clear</button>
-  </div>
+  <section class="tape" aria-label="Transcript">
+    <div class="log" id="log"></div>
+  </section>
 
-  <div class="mobile-connect">
-    <div class="title-row">
-      <div class="title">Remote Connect</div>
-      <div class="chip-group">
-        <span class="status-chip" id="remote-devices-chip">Devices: 0</span>
-        <span class="status-chip" id="remote-mic-chip">Remote Mic: Off</span>
+  <section class="drawer">
+    <div class="row">
+      <label for="engine-select">Engine</label>
+      <select id="engine-select">
+        <option value="local">Local (this computer)</option>
+        <option value="deepgram">Cloud (Deepgram)</option>
+        <option value="stub">Stub (demo)</option>
+      </select>
+    </div>
+
+    <div class="row" id="input-mode-row">
+      <label>Input</label>
+      <div class="segmented">
+        <button id="input-mode-remote" type="button" class="active">This Device</button>
+        <button id="input-mode-desktop" type="button">Desktop App</button>
+      </div>
+      <span class="mode-note" id="input-mode-note">Local mic</span>
+    </div>
+
+    <div class="row hidden" id="apikey-row">
+      <label for="api-key">API key</label>
+      <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
+    </div>
+
+    <div class="row hidden" id="mic-row">
+      <label for="mic-select">Mic</label>
+      <select id="mic-select"><option value="">Default microphone</option></select>
+      <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+      </button>
+    </div>
+
+    <div class="row hidden" id="local-model-row">
+      <label for="local-model-select">Model</label>
+      <select id="local-model-select">
+        <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny (50 MB download)</option>
+        <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base (bundled)</option>
+        <option value="Xenova/whisper-tiny.en">Whisper Tiny English (42 MB download)</option>
+        <option value="Xenova/whisper-tiny">Whisper Tiny Multilingual (43 MB download)</option>
+        <option value="Xenova/whisper-base">Whisper Base Multilingual (78 MB download)</option>
+      </select>
+      <button id="local-model-download" type="button" class="ghost compact">Download</button>
+    </div>
+
+    <div class="row hidden" id="cloud-model-row">
+      <label for="cloud-model-select">Model</label>
+      <select id="cloud-model-select">
+        <option value="nova-2" selected>Nova 2 (recommended)</option>
+        <option value="nova-3">Nova 3</option>
+      </select>
+    </div>
+
+    <div class="row" id="local-status-row" style="display:none">
+      <div id="local-model-status">No local model loaded yet.</div>
+      <div id="local-model-progress" style="display:none">
+        <div id="local-model-progress-fill" style="width:0"></div>
       </div>
     </div>
-    <div class="meta" id="mobile-host">LAN host: detecting...</div>
-    <div class="url-row">
-      <input id="mobile-url" readonly value="">
-      <button type="button" class="ghost" id="mobile-copy">Copy</button>
-    </div>
-    <div class="targets">
-      <button type="button" id="mobile-target-control" class="active">Control</button>
-      <button type="button" id="mobile-target-display">Display</button>
-      <button type="button" id="mobile-target-remote">Helper Remote</button>
-    </div>
-    <div class="qr-wrap"><img id="mobile-qr" alt="Mobile connect QR"></div>
-    <div class="hint">Connect Mobile/Tablet/PC on the same Wi-Fi network. Scan this QR for mobile/tablet or copy URL for PC.</div>
-  </div>
 
-  <div class="log" id="log"></div>
-  </div>
-
-  <div class="footer">
-    <span id="engine-label">idle</span>
-    <span style="flex:1;text-align:center">Author: <a href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a></span>
-    <div style="display:flex;gap:6px;align-items:center">
-      <span id="helper-update-status" style="font-size:10px;color:var(--muted)">Updates: idle</span>
-      <button id="helper-update-check" class="ghost" type="button" style="padding:3px 7px">Check</button>
-      <button id="helper-update-download" class="ghost" type="button" style="padding:3px 7px;display:none">Download</button>
-      <button id="helper-update-install" class="ghost" type="button" style="padding:3px 7px;display:none">Install</button>
+    <div class="remote">
+      <div class="remote-head">
+        <h3 class="remote-title">Remote Connect</h3>
+        <span class="chip" id="remote-devices-chip">Devices: 0</span>
+        <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
+      </div>
+      <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
+      <div class="remote-body">
+        <div class="qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
+        <div class="remote-detail">
+          <div class="segmented">
+            <button type="button" id="mobile-target-control" class="active">Control</button>
+            <button type="button" id="mobile-target-display">Display</button>
+            <button type="button" id="mobile-target-remote">Helper Remote</button>
+          </div>
+          <div class="url-row">
+            <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
+            <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
+          </div>
+          <p class="hint">Scan with a phone or tablet on the same Wi-Fi, or copy the URL to a computer.</p>
+        </div>
+      </div>
     </div>
-    <span id="helper-update-notes" style="font-size:9px;color:var(--muted);padding:6px;background:rgba(255,255,255,0.05);border-radius:3px;max-width:200px;max-height:60px;overflow:auto;white-space:pre-wrap;word-break:break-word;display:none;line-height:1.3"></span>
-    <span id="relay-url">ws://127.0.0.1:5511</span>
-  </div>
+  </section>
 
-  <script src="../js/panel/bible-reference.js"></script>
+  <footer class="statusbar">
+    <span class="engine-state" id="engine-label">idle</span>
+    <div class="updates">
+      <span id="helper-update-status">Updates: idle</span>
+      <button id="helper-update-check" class="ghost micro" type="button">Check</button>
+      <button id="helper-update-download" class="ghost micro" type="button" style="display:none">Download</button>
+      <button id="helper-update-install" class="ghost micro" type="button" style="display:none">Install</button>
+    </div>
+    <span id="helper-update-notes" style="display:none"></span>
+    <span class="author">Author: <a href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a></span>
+    <span class="relay" id="relay-url">ws://127.0.0.1:5511</span>
+  </footer>
+
+<script src="../js/panel/bible-reference.js"></script>
   <script src="../js/panel/live-scripture-detection.js"></script>
   <script src="./relay.js"></script>
   <script src="./local-models.js"></script>
@@ -657,6 +892,7 @@
       wsLabel: document.getElementById('ws-label'),
       themeToggle: document.getElementById('theme-toggle'),
       liveChip: document.getElementById('live-chip'),
+      stateWord: document.getElementById('state-word'),
       engineSelect: document.getElementById('engine-select'),
       apikeyRow: document.getElementById('apikey-row'),
       apiKey: document.getElementById('api-key'),
@@ -1106,6 +1342,8 @@
         els.liveChip.textContent = running ? 'LIVE' : 'OFFLINE';
         els.liveChip.classList.toggle('on', running);
       }
+      if (els.stateWord) els.stateWord.textContent = running ? 'Listening' : 'Idle';
+      document.body.classList.toggle('is-live', running);
       if (settingsReady) publishHelperState(running ? 'running' : 'stopped');
     }
 
