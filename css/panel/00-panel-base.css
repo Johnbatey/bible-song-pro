@@ -5599,6 +5599,24 @@
       display: none !important;
     }
 
+    /* What the comparison column could not show: the other translation has no
+       verse here. It sits beside the picker, in the dock's own type, so it is
+       read before the verse goes to the wall rather than spotted on it. */
+    #dual-verse-notice {
+      display: inline-flex;
+      align-items: center;
+      max-width: 220px;
+      padding: 0 8px;
+      font-size: 11px;
+      line-height: 1.25;
+      color: var(--bsp-text-muted, var(--text-secondary, #8b98ae));
+      white-space: normal;
+    }
+
+    #dual-verse-notice[hidden] {
+      display: none !important;
+    }
+
     #btn-bible-layout[hidden] {
       display: none !important;
     }

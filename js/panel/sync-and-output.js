@@ -1801,8 +1801,14 @@
             ? secondaryList[chapterIndexForSecondary]
             : (secondaryList ? secondaryList[livePointer.index] : null);
           if (secondaryItem) {
-            const secondaryPages = getPagesFromItem(secondaryItem, true, effectiveLiveLinesPerPage);
-            const secondaryPage = secondaryPages[Math.min(liveLineCursor, Math.max(0, secondaryPages.length - 1))] || secondaryPages[0];
+            /* The comparison column is the verse with this number in the other
+               translation, not the page in this position: a chapter the two
+               number differently would otherwise pair two different verses
+               under one number. A verse the other translation does not have
+               leaves the column empty, and the dock says so. */
+            const primaryStartVerse = p.startVerse || getFirstVerseNumber(p.raw);
+            const resolved = resolveDualSecondaryPage(secondaryItem, primaryStartVerse, liveLineCursor, effectiveLiveLinesPerPage);
+            const secondaryPage = resolved.page;
             if (secondaryPage) {
               dualSecondaryRaw = secondaryPage.raw || '';
               let secondText = secondaryPage.text;

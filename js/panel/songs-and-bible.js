@@ -275,6 +275,61 @@
       }) || null;
     }
 
+    /* ── the comparison column's verse ──────────────────────────────
+       The second column is a verse of the *other* translation, so it is found
+       by its number and not by its position in the chapter. Position was the
+       old rule, and it put a different verse under the same number whenever the
+       two translations numbered a chapter differently — 3 John 1 has fourteen
+       verses in the KJV and fifteen in the NASB, so the KJV's last verse was
+       paired with the NASB's second-to-last. A verse the other translation does
+       not have is now said so rather than filled with the nearest one. */
+    const DUAL_SECONDARY_MISSING_NOTICE = 'This translation has no verse here.';
+
+    function resolveDualSecondaryPage(secondaryItem, primaryStartVerse, pageIdx, linesPerPage) {
+      const pages = getPagesFromItem(secondaryItem, true, linesPerPage);
+      if (!pages.length) return { page: null, missing: true };
+      const primary = parseInt(String(primaryStartVerse || '').replace(/[^\d]/g, ''), 10);
+      if (!Number.isFinite(primary)) {
+        const fallback = pages[Math.min(Math.max(0, pageIdx || 0), pages.length - 1)] || pages[0];
+        return { page: fallback || null, missing: !fallback };
+      }
+      const byVerse = findBiblePageByVerse(pages, primary);
+      if (byVerse) return { page: byVerse, missing: false };
+      return { page: null, missing: true };
+    }
+
+    /* The line the operator reads when the comparison column has nothing to
+       show, or '' when it has the verse. */
+    function dualVerseNoticeFor(item, cursor) {
+      if (!dualVersionModeEnabled || !dualVersionSecondaryId || !item || !getIsBibleItem(item)) return '';
+      const secondaryList = bibles[dualVersionSecondaryId];
+      if (!Array.isArray(secondaryList) || !secondaryList.length) return '';
+      const { book, chap } = extractBookAndChapter(item);
+      const fallbackIdx = (typeof currentIndex === 'number' && currentIndex >= 0) ? currentIndex : 0;
+      const secIdx = findBibleChapterIndex(dualVersionSecondaryId, book, chap, fallbackIdx);
+      const secondaryItem = (secIdx >= 0 && secIdx < secondaryList.length) ? secondaryList[secIdx] : null;
+      if (!secondaryItem) return DUAL_SECONDARY_MISSING_NOTICE;
+      const pages = getPagesFromItem(item, true);
+      const page = pages[Math.max(0, Math.min(cursor || 0, pages.length - 1))];
+      if (!page) return '';
+      const primaryStart = page.startVerse || getFirstVerseNumber(page.raw);
+      const resolved = resolveDualSecondaryPage(secondaryItem, primaryStart, cursor || 0);
+      return resolved.missing ? DUAL_SECONDARY_MISSING_NOTICE : '';
+    }
+
+    function updateDualVerseNotice(item, cursor) {
+      const el = document.getElementById('dual-verse-notice');
+      if (!el) return;
+      const notice = dualVerseNoticeFor(item, cursor);
+      if (notice) {
+        el.textContent = notice;
+        el.hidden = false;
+      } else {
+        el.textContent = '';
+        el.hidden = true;
+      }
+    }
+
     const ITEM_PAGES_CACHE = new Map();
     const ITEM_PAGES_CACHE_LIMIT = 400;
     const WRAPPED_LINE_ESTIMATE_CACHE = new Map();
@@ -1092,6 +1147,7 @@
         activeBtn.scrollIntoView({ block: 'nearest', behavior: 'auto' });
       }
       refreshProjectLiveButtonState();
+      updateDualVerseNotice(currentItem, lineCursor);
     }
 
     // The button panel mirrors the projection: the same predicate decides whether
@@ -1228,6 +1284,7 @@
         activeBtn.scrollIntoView({ block: 'nearest', behavior: 'auto' });
       }
       refreshProjectLiveButtonState();
+      updateDualVerseNotice(currentItem, lineCursor);
       updateCustomModeAvailability();
       updateTextEditorModeAvailability();
       // A and 4 only exist where sections do; a setlist entry follows its own kind.
@@ -1271,12 +1328,9 @@
           }
         }
         if (secondaryItem) {
-          const secondaryPages = getPagesFromItem(secondaryItem, true);
           const primaryStartVerse = pageSnapshot.startVerse || getFirstVerseNumber(pageSnapshot.raw);
-          let secondaryPage = findBiblePageByVerse(secondaryPages, primaryStartVerse);
-          if (!secondaryPage && Array.isArray(secondaryPages)) {
-            secondaryPage = secondaryPages[Math.min(pageIdx, Math.max(0, secondaryPages.length - 1))] || secondaryPages[0];
-          }
+          const resolved = resolveDualSecondaryPage(secondaryItem, primaryStartVerse, pageIdx);
+          const secondaryPage = resolved.page;
           if (secondaryPage) {
             let secondText = secondaryPage.text;
             if (!showVerseNos) {
