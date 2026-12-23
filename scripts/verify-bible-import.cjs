@@ -355,6 +355,22 @@ async function run() {
       'a book named the other way is still that book');
   });
 
+  check("5.7 a reference typed in the library's own language is rewritten for the grammar", () => {
+    const dangme = [{ number: 1, code: 'GEN', name: 'Mose I' }, { number: 43, code: 'JHN', name: 'Yohane' }];
+    eq(B.localizeReferenceInput('Mose I 1:1', dangme), 'Genesis 1:1', 'the library\'s own spelling finds its book');
+    eq(B.localizeReferenceInput('Yohane 3:16', dangme), 'John 3:16');
+    eq(B.localizeReferenceInput('Genesis 1:1', dangme), 'Genesis 1:1', 'an English reference is left alone');
+    eq(B.localizeReferenceInput('Mose I 1:1', []), 'Mose I 1:1', 'a version with no recorded names changes nothing');
+    eq(B.localizeReferenceInput('1 Mose 1', [{ number: 1, code: 'GEN', name: '1 Mose' }]), 'Genesis 1');
+  });
+  check('5.8 the resolver and the rewriting agree in both directions', () => {
+    const dangme = [{ number: 1, code: 'GEN', name: 'Mose I' }, { number: 43, code: 'JHN', name: 'Yohane' }];
+    const books = ['Mose I', 'Mose II', 'Yohane'];
+    eq(B.versionBookFor(books, B.matchCanonicalBook('Genesis'), dangme), 'Mose I');
+    eq(B.versionBookFor(books, B.matchCanonicalBook('John'), dangme), 'Yohane');
+    eq(B.localizeReferenceInput('Mose I 1:1', dangme), 'Genesis 1:1');
+  });
+
   /* ── 6. the panel's chapter records ──────────────────────── */
   check('6.1 a library becomes one record per chapter, in canonical order', async () => {
     const res = await importFixture('zefania.xml', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });

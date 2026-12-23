@@ -1578,6 +1578,39 @@
     return positional && !matchCanonicalBook(positional) ? positional : null;
   }
 
+  /* The names a translation gives its own books, as [name, folded, canonical]
+     triples, longest first so a name that opens another one is not the one that
+     matches. A name that is already the canonical one is left out: it needs no
+     rewriting. */
+  function bookAliasesForVersion(localizedBookNames) {
+    return (localizedBookNames || [])
+      .map((entry) => {
+        const canonical = entry && entry.number ? CANONICAL_BOOKS[entry.number - 1] : null;
+        if (!canonical || !entry.name) return null;
+        const folded = fold(entry.name);
+        if (!folded || folded === fold(canonical.name)) return null;
+        return { name: String(entry.name), folded, canonical: canonical.name };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.folded.length - a.folded.length);
+  }
+
+  /* A reference typed in the translation's own language — "Mose I 1:1" against a
+     Dangme Bible — is rewritten into the canonical name before the grammar sees
+     it, so the parser stays the English one it is and the library's own spelling
+     still finds its book. */
+  function localizeReferenceInput(raw, localizedBookNames) {
+    const text = String(raw == null ? '' : raw);
+    const aliases = bookAliasesForVersion(localizedBookNames);
+    if (!aliases.length) return text;
+    const folded = fold(text);
+    if (!folded) return text;
+    const hit = aliases.find((entry) => folded === entry.folded || folded.startsWith(`${entry.folded} `));
+    if (!hit) return text;
+    const rest = text.trim().slice(hit.name.length);
+    return `${hit.canonical}${rest}`;
+  }
+
   return {
     CANONICAL_BOOKS,
     FORMAT_LABELS,
@@ -1615,5 +1648,7 @@
     bibleShowData,
     bibleShowVerseText,
     versionBookFor,
+    bookAliasesForVersion,
+    localizeReferenceInput,
   };
 });
