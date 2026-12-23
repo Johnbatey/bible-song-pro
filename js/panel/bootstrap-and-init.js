@@ -106,6 +106,9 @@
         selectedBibleId: activeBibleVersion || null,
         songNav: { cursorIndex: currentIndex, lineCursor, linesPerPage },
         bibleNav: getCurrentBibleNav(),
+        /* Null until the operator chooses, so a fresh profile keeps following
+           the first five installed. */
+        biblePinnedVersions: Array.isArray(biblePinnedVersions) ? biblePinnedVersions.slice() : null,
         settings,
         live: {
           ...(appState.live || {}),
@@ -3609,6 +3612,7 @@
       setupUrlPasteShortcuts();
       setupPresetPopoverDismiss();
       setupFooterBibleVersionPopover();
+      setupVersionPinsPopover();
       setupSceneLayerContextMenu();
       setupScrollPersistence();
       setupSidebarQuickActions();
@@ -4755,6 +4759,9 @@
       restoreSearchQueriesFromState(appState);
 
       sidebarTab = appState.activeTab || sidebarTab || 'bible';
+      biblePinnedVersions = Array.isArray(appState.biblePinnedVersions)
+        ? appState.biblePinnedVersions.filter((id) => typeof id === 'string' && id).slice(0, 5)
+        : null;
       editorMode = (appState.ui && appState.ui.editorMode) ? appState.ui.editorMode : editorMode;
       lastLiveState = (appState.live && appState.live.lastLiveState) ? appState.live.lastLiveState : lastLiveState;
       if (appState.live) {

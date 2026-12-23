@@ -50,6 +50,43 @@
     }
 
 
+    const BIBLE_PIN_SLOTS = 5;
+
+    /* The bar offers five translations, the number it has always had. Until the
+       operator chooses, it shows the first five installed, so a fresh profile
+       looks exactly as it did before. A translation deleted since it was pinned
+       drops out instead of leaving a dead pill behind. */
+    function getPinnedBibleVersions() {
+      const installed = Object.keys(bibles);
+      const stored = Array.isArray(biblePinnedVersions) ? biblePinnedVersions : null;
+      const ids = stored || installed.slice(0, BIBLE_PIN_SLOTS);
+      return ids.filter((id) => installed.includes(id)).slice(0, BIBLE_PIN_SLOTS);
+    }
+
+    function savePinnedBibleVersions(ids) {
+      biblePinnedVersions = ids.slice(0, BIBLE_PIN_SLOTS);
+      saveToStorageDebounced();
+      renderVersionBar();
+    }
+
+    function pinBibleVersion(id) {
+      const pinned = getPinnedBibleVersions();
+      if (!bibles[id] || pinned.length >= BIBLE_PIN_SLOTS || pinned.includes(id)) return;
+      savePinnedBibleVersions([...pinned, id]);
+    }
+
+    function unpinBibleVersion(id) {
+      savePinnedBibleVersions(getPinnedBibleVersions().filter((entry) => entry !== id));
+    }
+
+    function moveBiblePin(index, delta) {
+      const ids = getPinnedBibleVersions();
+      const target = index + delta;
+      if (target < 0 || target >= ids.length) return;
+      [ids[index], ids[target]] = [ids[target], ids[index]];
+      savePinnedBibleVersions(ids);
+    }
+
     /* The label an operator reads for a version. A bundled translation is known by
        its id; an imported one carries the abbreviation its own file gave it, which
        is what the reference app shows and what fits in the bar. */
@@ -79,49 +116,42 @@
       if (!bar) return;
       bar.innerHTML = '';
       const verKeys = Object.keys(bibles);
-      const mid = Math.ceil(verKeys.length / 2);
-      const rows = [verKeys.slice(0, mid), verKeys.slice(mid)];
-      rows.forEach(rowVers => {
-        if (!rowVers.length) return;
-        const row = document.createElement('div');
-        row.className = 'version-row';
-        rowVers.forEach(ver => {
-          const i = verKeys.indexOf(ver);
-          const wrapper = document.createElement('div');
-          wrapper.className = `version-wrapper ${activeBibleVersion === ver ? 'active' : ''}`;
-          const color = VERSION_COLORS[i % VERSION_COLORS.length];
-          if (activeBibleVersion !== ver) {
-            wrapper.style.borderLeftColor = color;
-            wrapper.style.borderLeftWidth = '2px';
-          }
-          const btn = document.createElement('button');
-          btn.className = 'version-btn';
-          btn.innerText = bibleVersionLabel(ver);
-          btn.title = bibleVersionTitle(ver);
-          btn.onclick = () => changeActiveBibleVersion(ver);
-          const del = document.createElement('button');
-          del.className = 'version-del';
-          del.innerText = '\u2715';
-          del.onclick = (e) => {
-            e.stopPropagation();
-            delete bibles[ver];
-            delete bibleVersionMeta[ver];
-            clearBibleSearchCache(ver);
-            if (activeBibleVersion === ver) activeBibleVersion = null;
-            idbDelete(STORE_BIBLES, ver).catch(() => {});
-            saveState();
-            saveToStorageDebounced();
-            renderVersionBar();
-            renderSongs();
-            updateBibleLists();
-            if (isLive) scheduleLiveUpdate();
-          };
-          wrapper.appendChild(btn);
-          wrapper.appendChild(del);
-          row.appendChild(wrapper);
-        });
-        bar.appendChild(row);
+      const pinned = getPinnedBibleVersions();
+      const row = document.createElement('div');
+      row.className = 'version-row';
+      pinned.forEach((ver) => {
+        const i = verKeys.indexOf(ver);
+        const wrapper = document.createElement('div');
+        wrapper.className = `version-wrapper ${activeBibleVersion === ver ? 'active' : ''}`;
+        const color = VERSION_COLORS[i % VERSION_COLORS.length];
+        if (activeBibleVersion !== ver) {
+          wrapper.style.borderLeftColor = color;
+          wrapper.style.borderLeftWidth = '2px';
+        }
+        const btn = document.createElement('button');
+        btn.className = 'version-btn';
+        btn.innerText = bibleVersionLabel(ver);
+        btn.title = bibleVersionTitle(ver);
+        btn.onclick = () => changeActiveBibleVersion(ver);
+        wrapper.appendChild(btn);
+        row.appendChild(wrapper);
       });
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.id = 'version-pin-edit';
+      edit.className = 'version-pin-edit';
+      edit.title = 'Choose and order the translations shown here';
+      edit.setAttribute('aria-label', 'Choose fast versions');
+      edit.setAttribute('aria-haspopup', 'dialog');
+      edit.setAttribute('aria-expanded', versionPinsOpen ? 'true' : 'false');
+      edit.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+      edit.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleVersionPinsPopover();
+      };
+      row.appendChild(edit);
+      bar.appendChild(row);
       updateBibleLists();
       updateDualVersionSelects();
       updateDualVersionAvailability();
@@ -129,6 +159,158 @@
       if (footerBibleVersionPopoverOpen) {
         requestAnimationFrame(positionFooterBibleVersionPopover);
       }
+      renderVersionPinsPopover();
+    }
+
+    function toggleVersionPinsPopover(forceOpen) {
+      const nextOpen = (typeof forceOpen === 'boolean') ? forceOpen : !versionPinsOpen;
+      versionPinsOpen = nextOpen;
+      const edit = document.getElementById('version-pin-edit');
+      if (edit) edit.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      renderVersionPinsPopover();
+    }
+
+    function positionVersionPinsPopover() {
+      const btn = document.getElementById('version-pin-edit');
+      const pop = document.getElementById('version-pins-popover');
+      if (!btn || !pop || !versionPinsOpen) return;
+      const btnRect = btn.getBoundingClientRect();
+      const margin = 8;
+      pop.style.left = `${margin}px`;
+      pop.style.top = `${margin}px`;
+      const popRect = pop.getBoundingClientRect();
+      const left = Math.max(margin, Math.min(btnRect.left, window.innerWidth - popRect.width - margin));
+      const below = btnRect.bottom + 6;
+      const top = (below + popRect.height + margin <= window.innerHeight)
+        ? below
+        : Math.max(margin, btnRect.top - popRect.height - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+
+    function renderVersionPinsPopover() {
+      const pop = document.getElementById('version-pins-popover');
+      if (!pop) return;
+      pop.innerHTML = '';
+      pop.classList.toggle('open', versionPinsOpen);
+      pop.setAttribute('aria-hidden', versionPinsOpen ? 'false' : 'true');
+      if (!versionPinsOpen) return;
+      const pinned = getPinnedBibleVersions();
+      const header = document.createElement('div');
+      header.className = 'pin-head';
+      const title = document.createElement('span');
+      title.className = 'pin-title';
+      title.textContent = 'Fast versions';
+      const count = document.createElement('span');
+      count.className = 'pin-count';
+      count.textContent = `${pinned.length} of ${BIBLE_PIN_SLOTS}`;
+      header.appendChild(title);
+      header.appendChild(count);
+      pop.appendChild(header);
+
+      if (!pinned.length) {
+        const empty = document.createElement('span');
+        empty.className = 'pin-note';
+        empty.textContent = `The bar is empty. Add up to ${BIBLE_PIN_SLOTS} translations below.`;
+        pop.appendChild(empty);
+      }
+
+      const slotButton = (label, glyph, disabled, onClick) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pin-slot-btn';
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.disabled = !!disabled;
+        btn.textContent = glyph;
+        btn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); onClick(); };
+        return btn;
+      };
+
+      pinned.forEach((ver, index) => {
+        const row = document.createElement('div');
+        row.className = 'pin-row';
+        row.dataset.pinRow = String(index);
+        row.dataset.pinVersion = ver;
+        const number = document.createElement('span');
+        number.className = 'pin-index';
+        number.textContent = String(index + 1);
+        const label = document.createElement('div');
+        label.className = 'pin-label';
+        const short = document.createElement('div');
+        short.className = 'pin-abbrev';
+        short.textContent = formatBibleVersionLabel(ver);
+        const full = document.createElement('div');
+        full.className = 'pin-name';
+        full.textContent = ver;
+        label.appendChild(short);
+        label.appendChild(full);
+        row.appendChild(number);
+        row.appendChild(label);
+        row.appendChild(slotButton('Move up', '\u2191', index === 0, () => moveBiblePin(index, -1)));
+        row.appendChild(slotButton('Move down', '\u2193', index === pinned.length - 1, () => moveBiblePin(index, 1)));
+        row.appendChild(slotButton('Remove from the bar', '\u2715', false, () => unpinBibleVersion(ver)));
+        pop.appendChild(row);
+      });
+
+      const available = Object.keys(bibles).filter((ver) => !pinned.includes(ver));
+      if (pinned.length < BIBLE_PIN_SLOTS && available.length) {
+        const wrap = document.createElement('label');
+        wrap.className = 'pin-add';
+        const caption = document.createElement('span');
+        caption.textContent = 'Add a translation';
+        const select = document.createElement('select');
+        select.dataset.pinAdd = '1';
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Choose\u2026';
+        select.appendChild(placeholder);
+        available.forEach((ver) => {
+          const option = document.createElement('option');
+          option.value = ver;
+          option.textContent = `${formatBibleVersionLabel(ver)} \u2014 ${ver}`;
+          select.appendChild(option);
+        });
+        select.onchange = () => {
+          if (select.value) pinBibleVersion(select.value);
+        };
+        wrap.appendChild(caption);
+        wrap.appendChild(select);
+        pop.appendChild(wrap);
+      } else if (pinned.length >= BIBLE_PIN_SLOTS) {
+        const full = document.createElement('span');
+        full.className = 'pin-note';
+        full.textContent = `All ${BIBLE_PIN_SLOTS} slots are in use. Remove one to swap in another.`;
+        pop.appendChild(full);
+      }
+
+      positionVersionPinsPopover();
+    }
+
+    function setupVersionPinsPopover() {
+      const pop = document.getElementById('version-pins-popover');
+      if (!pop || pop.dataset.bound === '1') return;
+      pop.dataset.bound = '1';
+      /* Fixed positioning is measured against the viewport, so the popover
+         leaves the sidebar: a themed backdrop-filter there would otherwise
+         become its containing block. */
+      if (pop.parentElement !== document.body) document.body.appendChild(pop);
+      document.addEventListener('click', (e) => {
+        if (!versionPinsOpen) return;
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest('#version-pins-popover') || target.closest('#version-pin-edit')) return;
+        toggleVersionPinsPopover(false);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && versionPinsOpen) toggleVersionPinsPopover(false);
+      });
+      window.addEventListener('resize', () => {
+        if (versionPinsOpen) positionVersionPinsPopover();
+      });
+      window.addEventListener('scroll', () => {
+        if (versionPinsOpen) positionVersionPinsPopover();
+      }, true);
     }
 
     function extractBookAndChapter(item) {
@@ -361,6 +543,45 @@
 
     let dragIndex = null;
 
+    function renderBibleSearchRefusal(message) {
+      const list = document.getElementById('song-list');
+      if (!list) return;
+      list.innerHTML = '';
+      list._navMirrorItems = [];
+      const row = document.createElement('div');
+      row.className = 'song-item';
+      row.style.cursor = 'default';
+      row.style.opacity = '0.7';
+      row.innerText = message;
+      list.appendChild(row);
+    }
+
+    /* Marks what the search caught, word by word, so a multi-word query shows
+       why a verse ranked where it did. Built from text nodes and never from
+       innerHTML: the verse text is data. */
+    function buildHighlightedText(text, words) {
+      const fragment = document.createDocumentFragment();
+      const source = String(text == null ? '' : text);
+      if (!words.length) {
+        fragment.appendChild(document.createTextNode(source));
+        return fragment;
+      }
+      const pattern = new RegExp(`(${words.map(escapeRegex).join('|')})`, 'gi');
+      const lower = new Set(words.map((word) => word.toLowerCase()));
+      source.split(pattern).forEach((part) => {
+        if (!part) return;
+        if (lower.has(part.toLowerCase())) {
+          const mark = document.createElement('mark');
+          mark.className = 'search-mark';
+          mark.textContent = part;
+          fragment.appendChild(mark);
+        } else {
+          fragment.appendChild(document.createTextNode(part));
+        }
+      });
+      return fragment;
+    }
+
     function renderBibleSearchResults(qRaw) {
       const list = document.getElementById('song-list');
       const normalizedQuery = normalizeSearchText(qRaw || '').trim();
@@ -398,6 +619,7 @@
         return;
       }
       const bibleList = (activeBibleVersion && bibles[activeBibleVersion]) ? bibles[activeBibleVersion] : [];
+      const highlightWords = normalizeSearchText(qRaw || '').trim().split(/\s+/).filter((word) => word.length >= 2);
       list._navMirrorItems = results.map((entry, resultIndex) => {
         const sourceItem = bibleList[entry.chapterIndex] || null;
         return {
@@ -428,7 +650,7 @@
         title.textContent = `${entry.book} ${entry.chapter}:${entry.verse}`;
         const snippet = document.createElement('span');
         snippet.className = 'search-snippet';
-        snippet.textContent = entry.text;
+        snippet.appendChild(buildHighlightedText(entry.text, highlightWords));
         left.appendChild(title);
         left.appendChild(snippet);
         div.appendChild(left);
@@ -1999,6 +2221,12 @@
         renderBibleSearchResults(rawQuery);
         return;
       }
+      /* A reference past the end of the canon is refused by name rather than
+         searched for as keywords: 'John 3:999 — John 3 has 36 verses'. */
+      if (targetTab === 'bible') {
+        const refusal = bibleReferenceRefusal(rawQuery);
+        if (refusal) { renderBibleSearchRefusal(refusal); return; }
+      }
       let q = normalizeSearchText(rawQuery);
       // Normalize "Book chapter verse" to "Book chapter:verse" (space as colon)
       if (targetTab === 'bible' && !q.includes(':')) {
@@ -2117,8 +2345,13 @@
       addBibleRecentReference(buildBibleRefEntry(extracted.book, extracted.chap, verseStart, verseEnd, activeBibleVersion));
     }
 
-    function biblePassageLabel(parsed) {
-      const displayRef = String(parsed.displayRef || '');
+    function bibleReferenceRefusal(raw) {
+      const refApi = window.BSPBibleRef;
+      if (!refApi || typeof refApi.referenceRefusal !== 'function') return null;
+      return refApi.referenceRefusal(raw);
+    }
+
+    function biblePassageLabel(parsed) {      const displayRef = String(parsed.displayRef || '');
       if (!displayRef) return '';
       const book = String(parsed.canonicalBook || '');
       if (!book || !shouldShortenBibleBooks()) return displayRef;
