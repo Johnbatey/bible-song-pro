@@ -288,7 +288,7 @@
 
     .transport {
       display: grid;
-      grid-template-columns: 1fr 1fr auto;
+      grid-template-columns: 1fr auto;
       gap: var(--s2);
     }
 
@@ -758,8 +758,7 @@
     </div>
     <div class="state-rule" aria-hidden="true"></div>
     <div class="transport">
-      <button id="start-btn" class="primary" type="button">Start</button>
-      <button id="stop-btn" class="danger" type="button" disabled>Stop</button>
+      <button id="transport-btn" class="primary" type="button" aria-label="Start listening">Start</button>
       <button id="clear-btn" class="ghost" type="button">Clear</button>
     </div>
   </section>
@@ -911,8 +910,7 @@
       micRow: document.getElementById('mic-row'),
       micSelect: document.getElementById('mic-select'),
       refreshMics: document.getElementById('refresh-mics'),
-      startBtn: document.getElementById('start-btn'),
-      stopBtn: document.getElementById('stop-btn'),
+      transportBtn: document.getElementById('transport-btn'),
       clearBtn: document.getElementById('clear-btn'),
       mobileHost: document.getElementById('mobile-host'),
       mobileUrl: document.getElementById('mobile-url'),
@@ -1357,8 +1355,10 @@
       } else {
         engineStartedAt = 0;
       }
-      els.startBtn.disabled = running;
-      els.stopBtn.disabled = !running;
+      els.transportBtn.textContent = running ? 'Stop' : 'Start';
+      els.transportBtn.classList.toggle('primary', !running);
+      els.transportBtn.classList.toggle('danger', running);
+      els.transportBtn.setAttribute('aria-label', running ? 'Stop listening' : 'Start listening');
       if (els.liveChip) {
         els.liveChip.textContent = running ? 'LIVE' : 'STANDBY';
         els.liveChip.classList.toggle('on', running);
@@ -1478,6 +1478,12 @@
       if (REMOTE_CONTROL_MODE) return;
       const action = String(msg && msg.action || '').trim();
       if (!action) return;
+      if (action === 'requestStatus') {
+        // Cheap answer for a panel that just connected: it needs the running
+        // flag, not a microphone enumeration (which would prompt for permission).
+        publishHelperState('requestStatus');
+        return;
+      }
       if (action === 'requestState') {
         await refreshMics();
         publishHelperState('requestState');
@@ -2180,8 +2186,10 @@
       startEngine();
     }
 
-    els.startBtn.addEventListener('click', startEngine);
-    els.stopBtn.addEventListener('click', stopEngine);
+    els.transportBtn.addEventListener('click', () => {
+      if (running) stopEngine();
+      else startEngine();
+    });
     els.clearBtn.addEventListener('click', () => {
       els.log.innerHTML = '';
       if (REMOTE_CONTROL_MODE) sendRemoteHelperControl('clearLog');

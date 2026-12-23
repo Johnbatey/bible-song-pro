@@ -518,6 +518,13 @@
 
   root.bspGetAiHelperState = function bspGetAiHelperState() { return helperState; };
 
+  /* The panel boots assuming the helper is stopped, so a panel opened while the
+     helper is already listening would show Start until the next transition.
+     Ask once the relay is up; the helper answers with its running flag. */
+  root.bspRequestAiHelperStatus = function bspRequestAiHelperStatus() {
+    return sendAction('requestStatus');
+  };
+
   /* The sermon's language, for the recogniser. Studio carries the same setting
      and hands it to both engines; here the helper owns it, so this only sends
      the intent. No control calls it yet — the popup is unchanged by design. */
