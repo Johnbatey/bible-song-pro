@@ -73,6 +73,80 @@
   const BIBLE_MARKER_PATTERN = /\b(book|chapter|read|reading|scripture|verse|bible|in|from|unto|turn|open)\b/;
   const CHAPTER_TRAILING_WORDS = new Set(['and', 'then', 'or', 'but', 'also', 'please', 'now', 'next', 'before', 'after', 'with', 'about']);
 
+  /* ---------------------------------------------------------------------
+   * Spoken commands
+   *
+   * These are not citations: they say what to do with the verse already on
+   * the wall. Ported from Studio's LiveScripturePanel, where they sit beside
+   * the detector for the same reason — they read the same transcript.
+   * ------------------------------------------------------------------- */
+
+  const VERSION_ALIASES = {
+    KJV: ['kjv', 'king james', 'king james version', 'king james bible'],
+    NKJV: ['nkjv', 'new king james', 'new king james version'],
+    NASB: ['nasb', 'new american standard', 'new american standard bible'],
+    NLT: ['nlt', 'new living translation', 'new living'],
+    NIV: ['niv', 'new international version', 'new international'],
+    ESV: ['esv', 'english standard version', 'english standard'],
+    ASV: ['asv', 'american standard version', 'american standard'],
+    Darby: ['dby', 'darby', 'darby translation'],
+    YLT: ['ylt', 'youngs literal', 'young s literal translation'],
+    LSG: ['lsg', 'louis segond', 'segond'],
+    OST: ['ost', 'ostervald'],
+    RV1909: ['rvr', 'reina valera', 'rv1909', 'valera']
+  };
+
+  function normalizeCommandText(value) {
+    return String(value == null ? '' : value)
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function detectNavigationCommand(transcript) {
+    const normalized = normalizeCommandText(transcript);
+    if (!normalized) return '';
+    if (/\b(first verse|read the first verse|go to first verse|from the beginning|start from verse one|verse one of this chapter)\b/.test(normalized)
+      || normalized === 'first verse' || normalized === 'verse one') return 'first';
+    if (/\b(last verse|read the last verse|go to the last verse|to the end of the chapter|final verse|read to the end)\b/.test(normalized)
+      || normalized === 'last verse') return 'last';
+    if (/\b(next verse|go to next verse|move to next verse|read next verse|the next verse|next one)\b/.test(normalized)
+      || normalized === 'next verse' || normalized === 'next') return 'next';
+    if (/\b(previous verse|prev verse|go back a verse|prior verse|the previous verse|back to previous verse)\b/.test(normalized)
+      || normalized === 'previous verse' || normalized === 'prev verse') return 'previous';
+    return '';
+  }
+
+  /* "Read from the King James" is a command, not a citation: it says which
+     translation the next verse should be read from. An intent word or a
+     version word has to be there before any alias is looked for, so a sermon
+     that happens to say "bible" switches nothing, and the longest alias wins
+     so "new king james" beats "king james". */
+  function detectVersionRequest(transcript, availableVersions) {
+    const normalized = normalizeCommandText(transcript);
+    if (!normalized) return null;
+    const hasIntent = /\b(switch|change|set|use|show|give|give me|give us|let s have|lets have|can i have|can we have|read from|read in|read|turn to|open in|open to|put up|display|bring up)\b/.test(normalized);
+    const hasContext = /\b(version|translation|bible|trans)\b/.test(normalized);
+    if (!hasIntent && !hasContext) return null;
+    const available = Array.isArray(availableVersions) ? availableVersions : [];
+    if (!available.length) return null;
+    const candidates = [];
+    available.forEach((entry) => {
+      const id = String(entry && entry.id != null ? entry.id : entry || '').trim();
+      if (!id) return;
+      const aliases = new Set([id.toLowerCase()]);
+      (VERSION_ALIASES[id] || []).forEach((alias) => aliases.add(alias));
+      aliases.forEach((alias) => {
+        const clean = String(alias || '').trim();
+        if (clean) candidates.push({ id, alias: clean });
+      });
+    });
+    candidates.sort((a, b) => b.alias.length - a.alias.length);
+    const match = candidates.find(({ alias }) => new RegExp(`(^|\\s)${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`).test(normalized));
+    return match ? { versionId: match.id, label: match.id } : null;
+  }
+
   function getApi() {
     return root.BSPBibleRef || null;
   }
@@ -232,6 +306,13 @@
     const getChapters = typeof options.getChapters === 'function' ? options.getChapters : () => null;
     const verseIndexes = new Map();
     let referenceContext = null;
+    /* The two looks a guess needs before the wall may show it. `pendingGuess`
+       is a guess seen once and not yet repeated; `confirmedGuess` is the one
+       the next window agreed with, which stays up while it keeps being the top
+       answer. A spoken citation clears both: the operator said it, so it goes
+       up at once and the guessing starts again from the next words. */
+    let pendingGuess = null;
+    let confirmedGuess = null;
 
     const chapterMarkers = refApi.CHAPTER_MARKERS instanceof Set
       ? refApi.CHAPTER_MARKERS
@@ -514,6 +595,38 @@
       return bestScore >= threshold ? bestBook : '';
     }
 
+    /* The shape of the numbers a phrase says, as Studio's resolveNumberSequence
+       reads it. Two groups are a chapter and a verse; three are a range only
+       when a joining word sits between the second and the third. Anything else
+       is a chapter and nothing more, and a guessed book may not open a chapter
+       — "one two three four five six seven eight" heard "three" as Esther and
+       read the next three numbers as chapter 4 verse 5. */
+    function spokenNumberShape(text) {
+      const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
+      const groups = [];
+      let current = null;
+      words.forEach((word) => {
+        const isNumber = /^\d+$/.test(word)
+          || (typeof refApi.isSpokenNumberWord === 'function' && refApi.isSpokenNumberWord(word));
+        if (isNumber) {
+          if (!current) {
+            current = { connector: false };
+            groups.push(current);
+          }
+          return;
+        }
+        if (current && rangeConnectors.has(word)) current.connector = true;
+        current = null;
+      });
+      return groups;
+    }
+
+    function isVerseShapedNumberSequence(text) {
+      const groups = spokenNumberShape(text);
+      if (groups.length === 2) return true;
+      return groups.length === 3 && groups[1].connector;
+    }
+
     function tryPhoneticDetection(text, versionId) {
       const tokens = tokenizeWithOffsets(text);
       if (tokens.length < 3) return null;
@@ -540,6 +653,7 @@
               if (!/\s/.test(between)) continue;
             }
             const restText = text.slice(tokens[restStart].start, tokens[lastIndex].end);
+            if (!isVerseShapedNumberSequence(restText)) continue;
             const parsed = parseBookRest(book, restText);
             if (!parsed || parsed.verseStart == null) continue;
             setContext(parsed.book, parsed.chapterStart, versionId);
@@ -873,6 +987,21 @@
       const normalized = normalizeQuoteText(cleanSermonUtterance(text) || text);
       const exactIds = index.exactMap.get(normalized) || [];
       exactIds.slice(0, 10).forEach((docId) => addDoc(index.docs[docId]));
+      /* The BM25 top-60 is a performance cut, not a rule. A phrase whose only
+         content word is common — "fear" — ranks below sixty verses that repeat
+         it, so the verse it opens never reached the matcher at all and "Fear
+         thou not for I am with thee" found nothing. The prefix scan is cheap
+         and already built, so its docs join the pool and the four-word
+         contiguous rule, not the ranking, decides what is a quote. */
+      if (normalized.length >= 8) {
+        for (let i = 0; i < index.docs.length && candidates.length < 400; i += 1) {
+          const doc = index.docs[i];
+          if (!doc.normalized || !doc.normalized.startsWith(normalized)) continue;
+          const nextChar = doc.normalized.charAt(normalized.length);
+          if (nextChar && nextChar !== ' ') continue;
+          addDoc(doc);
+        }
+      }
       if (!candidates.length) return [];
       const verbatim = refApi.findVerbatimQuotes(text, null, versionId, candidates);
       return verbatim.map((hit) => ({
@@ -938,7 +1067,13 @@
         if (exactMatches.length) return exactMatches;
       }
 
-      if (allowPrefix && normalized.length >= 4 && queryWords.length >= 2) {
+      /* Studio has no separate prefix shortcut: its prefix rule lives inside
+         quoteCandidates, behind the same four-token minimum as everything
+         else. Ungated, this path scored any two-word phrase that happened to
+         open a verse at 0.92 — the auto-project threshold — so "praise the
+         lord" projected Psalm 33:2. The minimum is the whole difference. */
+      const prefixTokens = tokenize(cleaned);
+      if (allowPrefix && normalized.length >= 8 && prefixTokens.length >= (interim ? 3 : 4)) {
         const prefixMatches = [];
         for (let i = 0; i < index.docs.length && prefixMatches.length < limit; i += 1) {
           const doc = index.docs[i];
@@ -985,10 +1120,41 @@
       return results.slice(0, limit);
     }
 
+    /* A guess must be seen twice in a row before it reaches the wall.
+
+       "John 3:15" while the reader says John 3:16 is a quote match one verse
+       off, and it scores 0.88, so no floor catches it. What separates it from
+       the right answer is not its score, it is that it does not survive the
+       next two seconds. So the first look only arms it; the second projection
+       of the same verse lets it through. If the next look is a different
+       verse, neither goes up.
+
+       A spoken citation is not a guess and never waits — detectTranscript
+       clears both on a citation, which is what Studio does at the same point. */
+    function confirmGuess(matches) {
+      const top = matches[0] || null;
+      if (!top) return matches;
+      const key = `${top.book}|${top.chapter}|${top.verseStart}`;
+      if (confirmedGuess === key) return matches;
+      if (pendingGuess && pendingGuess.key === key) {
+        confirmedGuess = key;
+        pendingGuess = null;
+        return matches;
+      }
+      pendingGuess = {
+        key,
+        displayRef: top.displayRef || top.ref || `${top.book} ${top.chapter}:${top.verseStart}`,
+        confidence: top.confidence
+      };
+      return [];
+    }
+
     function detectTranscript(text, versionId, opts = {}) {
       const rawText = String(text == null ? '' : text);
       const direct = detectDirect(rawText, versionId, opts);
       if (direct.references.length) {
+        pendingGuess = null;
+        confirmedGuess = null;
         return {
           directMatches: direct.references,
           quotedMatches: [],
@@ -1007,10 +1173,12 @@
           allowPrefix: opts.allowPrefix !== false,
           citedBooks
         });
+      const admitted = confirmGuess(quotedMatches);
       return {
         directMatches: [],
-        quotedMatches,
-        bestMatch: quotedMatches[0] || null,
+        quotedMatches: admitted,
+        bestMatch: admitted[0] || null,
+        heldGuess: admitted.length ? null : (pendingGuess ? pendingGuess.displayRef : null),
         citedBooks: direct.citedBooks,
         contextualBooks: direct.contextualBooks,
         normalized: direct.normalized
@@ -1040,6 +1208,8 @@
     stem,
     lemmatize,
     phonetic,
+    detectNavigationCommand,
+    detectVersionRequest,
     createDetector
   };
 

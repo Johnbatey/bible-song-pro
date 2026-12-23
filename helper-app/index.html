@@ -648,7 +648,8 @@
       theme:        'bsp-helper-theme',
       localModelId: 'bsp-helper-local-model-id',
       cloudModelId: 'bsp-helper-cloud-model-id',
-      inputMode:    'bsp-helper-input-mode'
+      inputMode:    'bsp-helper-input-mode',
+      language:     'bsp-helper-language'
     };
 
     const els = {
@@ -752,6 +753,10 @@
     let localModelState = 'idle';
     let localModelProgress = 0;
     let savedMicId = '';
+    /* The language the sermon is in, as the recogniser is told it. Studio
+       carries the same setting and hands it to both engines; 'en' is the
+       default so an untouched install behaves exactly as it did. */
+    let sermonLanguage = 'en';
     let settingsReady = false;
     let modelStatePublishedAt = 0;
     const remoteClientId = (() => {
@@ -1258,6 +1263,16 @@
         publishHelperState('setMicId');
         return;
       }
+      if (action === 'setLanguage') {
+        const value = String(msg && msg.value || '').trim().toLowerCase();
+        if (!value) return;
+        sermonLanguage = value;
+        persistSetting({ language: value });
+        logEntry(`remote: sermon language -> ${value}`, 'info');
+        restartEngineIfRunning();
+        publishHelperState('setLanguage');
+        return;
+      }
       if (action === 'prefetchModel') {
         const requested = String(msg && msg.value || '').trim();
         if (requested && els.localModelSelect.querySelector(`option[value="${requested}"]`)) {
@@ -1335,6 +1350,8 @@
         if (cloudModel) legacy.cloudModelId = cloudModel;
         const mic = localStorage.getItem(STORAGE.micId) || '';
         if (mic) legacy.micId = mic;
+        const language = localStorage.getItem(STORAGE.language) || '';
+        if (language) legacy.language = language;
         const savedTheme = localStorage.getItem(STORAGE.theme) || '';
         if (savedTheme === 'light' || savedTheme === 'dark') legacy.theme = savedTheme;
         const mode = localStorage.getItem(STORAGE.inputMode) || '';
@@ -1364,6 +1381,7 @@
         if (typeof patch.localModelId === 'string') localStorage.setItem(STORAGE.localModelId, patch.localModelId);
         if (typeof patch.cloudModelId === 'string') localStorage.setItem(STORAGE.cloudModelId, patch.cloudModelId);
         if (typeof patch.micId === 'string') localStorage.setItem(STORAGE.micId, patch.micId);
+        if (typeof patch.language === 'string') localStorage.setItem(STORAGE.language, patch.language);
         if (typeof patch.theme === 'string') localStorage.setItem(STORAGE.theme, patch.theme);
         if (typeof patch.inputMode === 'string') localStorage.setItem(STORAGE.inputMode, patch.inputMode);
         if (typeof patch.autoStopSilenceSec === 'number') localStorage.setItem('bsp-helper-autostop-silence', String(patch.autoStopSilenceSec));
@@ -1389,6 +1407,8 @@
       autoStopSilenceSec = Math.max(0, Number(stored.autoStopSilenceSec) || 0);
       sessionCapMin = Math.max(0, Number(stored.sessionCapMin) || 0);
       savedMicId = String(stored.micId || '');
+      const storedLanguage = String(stored.language || '').trim().toLowerCase();
+      if (storedLanguage) sermonLanguage = storedLanguage;
       if (stored.theme === 'light' || stored.theme === 'dark') themeMode = stored.theme;
       if (REMOTE_CONTROL_MODE) {
         const mode = String(stored.inputMode || '');
@@ -1669,7 +1689,7 @@
         if (!apiKey) throw new Error('Enter your Deepgram API key');
         const deviceId = els.micSelect.value || null;
         const modelId = els.cloudModelSelect.value || window.BSP_DEEPGRAM_DEFAULT_MODEL;
-        return new DeepgramEngine({ apiKey, deviceId, modelId, onTranscript, onStatus });
+        return new DeepgramEngine({ apiKey, deviceId, modelId, language: sermonLanguage, onTranscript, onStatus });
       }
       if (kind === 'local') {
         const modelId  = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
@@ -1677,7 +1697,7 @@
         const onModelState = ({ state, progress, message }) => {
           if (els.engineSelect.value === 'local') updateLocalModelUi(state, progress, message);
         };
-        return new LocalEngine({ modelId, deviceId, onTranscript, onStatus, onModelState });
+        return new LocalEngine({ modelId, deviceId, language: sermonLanguage, onTranscript, onStatus, onModelState });
       }
       throw new Error(`Unknown engine: ${kind}`);
     }
