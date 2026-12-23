@@ -3155,7 +3155,7 @@
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
           </svg>
-          <span class="footer-bv-name">${esc(ver)}</span>
+          <span class="footer-bv-name">${esc((bibleVersionMeta[ver] && bibleVersionMeta[ver].displayName) || ver)}</span>
           <span class="footer-bv-flags">${flags.join('')}</span>
         `;
         btn.onclick = () => {
@@ -3175,6 +3175,7 @@
             `Remove "${ver}" from imported Bible versions?`,
             () => {
               delete bibles[ver];
+              delete bibleVersionMeta[ver];
               clearBibleSearchCache(ver);
               if (activeBibleVersion === ver) {
                 const remaining = Object.keys(bibles).filter(name => name !== ver);

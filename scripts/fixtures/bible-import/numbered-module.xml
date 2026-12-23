@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bible translation="English KJV" status="Public Domain">
+  <testament name="Old">
+    <book number="1">
+      <chapter number="1">
+        <verse number="1">In the beginning God created the heaven and the earth.</verse>
+        <verse number="2">And the earth was without form, and void.</verse>
+      </chapter>
+      <chapter number="2">
+        <verse number="1">Thus the heavens and the earth were finished.</verse>
+      </chapter>
+    </book>
+    <book number="2">
+      <chapter number="1">
+        <verse number="1">Now these are the names of the children of Israel.</verse>
+      </chapter>
+    </book>
+  </testament>
+</bible>

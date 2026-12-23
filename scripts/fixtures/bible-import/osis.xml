@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osis xmlns="http://www.bibletechnologies.net/2003/OSIS/namespace">
+  <osisText osisIDWork="OsisTest">
+    <header><work osisWork="OsisTest"><title>OSIS Test Bible</title></work></header>
+    <div type="book" osisID="Gen">
+      <title>Genesis</title>
+      <chapter osisID="Gen.1">
+        <div type="section">
+          <verse osisID="Gen.1.1">In the beginning God created the heaven and the earth.</verse>
+          <verse osisID="Gen.1.2">And the earth was without form, and void.</verse>
+        </div>
+      </chapter>
+      <chapter osisID="Gen.2">
+        <verse osisID="Gen.2.1">Thus the heavens and the earth were finished.</verse>
+      </chapter>
+    </div>
+    <div type="book" osisID="John">
+      <title>John</title>
+      <chapter osisID="John.3">
+        <div type="section">
+          <verse osisID="John.3.16">For God so loved the world.</verse>
+        </div>
+      </chapter>
+    </div>
+  </osisText>
+</osis>

@@ -1,0 +1,9 @@
+{
+  "id": "JSON_TEST",
+  "name": "JSON Test Bible",
+  "abbreviation": "JTB",
+  "books": {
+    "Genesis": { "1": { "1": "In the beginning God created the heaven and the earth.", "2": "And the earth was without form, and void." } },
+    "John": { "3": { "16": "For God so loved the world." } }
+  }
+}

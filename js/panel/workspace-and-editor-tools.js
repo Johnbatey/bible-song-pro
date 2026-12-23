@@ -2547,7 +2547,7 @@
       if (sidebarTab === 'bible') {
         titleEl.textContent = 'Bible Workspace';
         subtitleEl.textContent = currentItem && getIsBibleItem(currentItem)
-          ? `${currentItem.title || 'Bible'}${currentItem.version ? ` • ${currentItem.version}` : ''}`
+          ? `${currentItem.title || 'Bible'}${currentItem.version ? ` • ${formatBibleVersionLabel(currentItem.version)}` : ''}`
           : 'Select a Bible chapter or search a reference';
         renderSectionNav([]);
         return;
