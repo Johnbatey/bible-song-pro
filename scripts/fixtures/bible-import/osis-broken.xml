@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osis xmlns="http://www.bibletechnologies.net/2003/OSIS/namespace">
+  <osisText osisIDWork="OsisEmpty">
+    <header><work osisWork="OsisEmpty"><title>OSIS Without Verses</title></work></header>
+    <div type="book" osisID="Gen">
+      <title>Genesis</title>
+      <chapter osisID="Gen.1"></chapter>
+    </div>
+  </osisText>
+</osis>

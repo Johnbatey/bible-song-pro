@@ -234,6 +234,7 @@ function loadEnterHarness(refApi, kjvChapters) {
   sandbox.biblePinnedVersions = null;
   sandbox.VERSION_COLORS = ['#0ea5e9', '#22d3ee', '#10b981', '#6366f1', '#f59e0b'];
   sandbox.versionPinsOpen = false;
+  sandbox.bibleVersionMeta = {};
   sandbox.footerBibleVersionPopoverOpen = false;
   /* The bar and its editor are built from these two nodes; everything they
      call for side effects is stubbed so the structure is what is under test. */

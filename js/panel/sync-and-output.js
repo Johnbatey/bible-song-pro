@@ -742,25 +742,22 @@
       } catch (_) {}
     };
 
-    function normalizeRefBook(value) {
-      return String(value || '')
-        .toLowerCase()
-        .replace(/^first\s+/i, '1 ')
-        .replace(/^second\s+/i, '2 ')
-        .replace(/^third\s+/i, '3 ')
-        .replace(/[^a-z0-9 ]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    function getAiNavigationCommand(transcript) {
+      const api = window.BSPLiveScripture;
+      if (!api || typeof api.detectNavigationCommand !== 'function') return '';
+      return api.detectNavigationCommand(transcript) || '';
     }
 
-    function getAiNavigationCommand(transcript) {
-      const normalized = normalizeRefBook(transcript);
-      if (!normalized) return '';
-      if (/(^|\s)next verse(\s|$)/.test(normalized)) return 'next';
-      if (/(^|\s)(?:previous|prev) verse(\s|$)/.test(normalized)) return 'previous';
-      if (/(^|\s)last verse(\s|$)/.test(normalized)) return 'last';
-      if (/(^|\s)first verse(\s|$)/.test(normalized)) return 'first';
-      return '';
+    /* "Read from the King James" is a command, not a citation: it says which
+       translation the next verse should be read from. The matcher lives in
+       live-scripture-detection.js beside the detector, because it reads the
+       same transcript; this only supplies the versions the panel holds. */
+    function getAiVersionRequest(transcript) {
+      const api = window.BSPLiveScripture;
+      if (!api || typeof api.detectVersionRequest !== 'function') return null;
+      const available = (bibles && typeof bibles === 'object') ? Object.keys(bibles) : [];
+      if (!available.length) return null;
+      return api.detectVersionRequest(transcript, available);
     }
 
     function navigateAiScriptureCommand(command) {
@@ -1091,7 +1088,20 @@
           return;
         }
 
-        const versionId = getPreferredAiLiveScriptureVersion(d);
+        /* A spoken version request changes which translation the detection
+           below reads from, so it is resolved before the detection runs —
+           the same order Studio uses, after the navigation commands. */
+        let requestedVersionId = '';
+        if (isFinal) {
+          const versionRequest = getAiVersionRequest(d.text || '');
+          if (versionRequest) {
+            requestedVersionId = versionRequest.versionId;
+            if (activeBibleVersion !== requestedVersionId) changeActiveBibleVersion(requestedVersionId);
+            updateAiRelayDebugState({ action: `bible version requested (${versionRequest.label})` });
+          }
+        }
+
+        const versionId = requestedVersionId || getPreferredAiLiveScriptureVersion(d);
         const detected = detectAiScriptureFromTranscript(d, versionId, isFinal);
         const bestHit = detected.bestHit;
         const suggestions = detected.suggestions;
@@ -1216,12 +1226,16 @@
     setInterval(pingDisplays, 5000);
     setTimeout(renderAiRelayDebug, 0);
 
-    function showToast(msg) {
+    function showToast(msg, duration) {
       const toast = document.getElementById('toast');
       if (!toast) return;
       toast.innerText = msg;
       toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 3000);
+      if (toast._hideTimer) clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => {
+        toast.classList.remove('show');
+        toast._hideTimer = null;
+      }, typeof duration === 'number' ? duration : 3000);
     }
 
     function scheduleLiveUpdate() {

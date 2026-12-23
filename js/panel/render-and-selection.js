@@ -87,6 +87,30 @@
       savePinnedBibleVersions(ids);
     }
 
+    /* The label an operator reads for a version. A bundled translation is known by
+       its id; an imported one carries the abbreviation its own file gave it, which
+       is what the reference app shows and what fits in the bar. */
+    function bibleVersionLabel(id) {
+      const meta = bibleVersionMeta[id];
+      const abbreviation = meta && meta.abbreviation;
+      if (!abbreviation) return id;
+      /* Two versions can shorten to the same label — an import named "English
+         KJV" beside the bundled KJV both read KJV — and two identical buttons are
+         one button an operator cannot tell apart. The id disambiguates. */
+      const clash = Object.keys(bibles).some((other) => {
+        if (other === id) return false;
+        const otherMeta = bibleVersionMeta[other];
+        const otherLabel = (otherMeta && otherMeta.abbreviation) || other;
+        return otherLabel === abbreviation;
+      });
+      return clash ? id : abbreviation;
+    }
+
+    function bibleVersionTitle(id) {
+      const meta = bibleVersionMeta[id];
+      return (meta && meta.displayName) || id;
+    }
+
     function renderVersionBar() {
       const bar = document.getElementById('version-bar');
       if (!bar) return;
@@ -106,8 +130,8 @@
         }
         const btn = document.createElement('button');
         btn.className = 'version-btn';
-        btn.innerText = ver;
-        btn.title = `Switch to ${formatBibleVersionLabel(ver)}`;
+        btn.innerText = bibleVersionLabel(ver);
+        btn.title = bibleVersionTitle(ver);
         btn.onclick = () => changeActiveBibleVersion(ver);
         wrapper.appendChild(btn);
         row.appendChild(wrapper);
@@ -1037,6 +1061,105 @@
       renderFocusedMainPanel();
     }
 
+    /* ── Bible import ────────────────────────────────────────
+     * The formats, the detection and the refusals live in js/shared/bible-import.js
+     * so the panel and scripts/verify-bible-import.cjs run the same code. What is
+     * here is the panel's half: reading the file's bytes, handing the importer what
+     * it knows about the versions already installed, and storing what comes back. */
+    const BIBLE_IMPORT_FORMATS = new Set(['access', 'sqlite', 'legacy-ewb', 'xml', 'osis', 'usfm', 'json', 'csv', 'not-sqlite', 'not-ewb', 'not-access']);
+
+    function bibleImportApi() {
+      return (typeof window !== 'undefined' && window.BSPBibleImport) || null;
+    }
+
+    function bundledBibleIds() {
+      return new Set(Array.isArray(window.BSP_BUNDLED_BIBLES) ? window.BSP_BUNDLED_BIBLES : []);
+    }
+
+    function existingBibleVersions() {
+      const bundled = bundledBibleIds();
+      return Object.keys(bibles).map((id) => ({
+        id,
+        name: (bibleVersionMeta[id] && bibleVersionMeta[id].displayName) || id,
+        isUser: !bundled.has(id)
+      }));
+    }
+
+    async function readFileBytes(file) {
+      if (typeof file.arrayBuffer === 'function') return new Uint8Array(await file.arrayBuffer());
+      return new TextEncoder().encode(await file.text());
+    }
+
+    /* The two container readers the importer cannot carry itself: SQLite is read
+       in the page, and a BibleShow Access library needs the desktop app's Node
+       side. A reader that is not there leaves the importer to refuse the file by
+       name rather than fail silently. */
+    function bibleImportReaders() {
+      const readers = {};
+      if (window.BSPBibleSqlite && typeof window.BSPBibleSqlite.readSqliteTables === 'function') {
+        readers.readSqlite = (bytes) => window.BSPBibleSqlite.readSqliteTables(bytes);
+      }
+      if (window.BSPDesktop && typeof window.BSPDesktop.parseAccessBible === 'function') {
+        readers.readAccess = (bytes) => window.BSPDesktop.parseAccessBible(bytes);
+      }
+      return readers;
+    }
+
+    async function importBibleBytes(file, bytes, overwrite) {
+      const api = bibleImportApi();
+      if (!api) return { ok: false, error: 'The Bible importer is not loaded, so that file cannot be read.' };
+      const result = await api.importBibleBytes(bytes, file.name, {
+        existingVersions: existingBibleVersions(),
+        bundledIds: bundledBibleIds(),
+        overwrite: Boolean(overwrite),
+        ...bibleImportReaders()
+      });
+      if (!result.ok || result.exists) return result;
+
+      const meta = {
+        displayName: result.versionName,
+        abbreviation: result.abbreviation,
+        language: result.language,
+        format: result.format,
+        sourceFile: file.name,
+        importedAt: Date.now(),
+        localizedBookNames: result.localizedBookNames,
+        /* The notable part of the canon report, not the list of books a partial
+           library does not carry: that is 64 names on every New Testament-only
+           import and nothing an operator acts on. */
+        canon: result.canon ? {
+          books: result.canon.books,
+          apocrypha: result.canon.apocrypha,
+          unknown: result.canon.unknown,
+          duplicates: result.canon.duplicates,
+          warnings: result.canon.warnings
+        } : null,
+        licensing: result.licensing
+      };
+      bibles[result.versionId] = result.chapters;
+      bibleVersionMeta[result.versionId] = meta;
+      clearBibleSearchCache(result.versionId);
+      if (!activeBibleVersion || !bibles[activeBibleVersion]) activeBibleVersion = result.versionId;
+      try {
+        await idbPut(STORE_BIBLES, buildBibleRecord(result.versionId, result.chapters, { isNew: true, meta }));
+      } catch (error) {
+        console.error('Bible import persist failed', error);
+        result.persistFailed = true;
+      }
+      return result;
+    }
+
+    function bibleImportNotice(result) {
+      const notes = [];
+      if (result.licensing && result.licensing.warnings && result.licensing.warnings.length) {
+        notes.push(result.licensing.warnings[0]);
+      }
+      if (result.canon && result.canon.warnings && result.canon.warnings.length) {
+        notes.push(result.canon.warnings[0]);
+      }
+      return notes.join(' ');
+    }
+
     function configureImportAccept() {
       const input = document.getElementById('import-file');
       if (!input) return;
@@ -1055,6 +1178,16 @@
         }
         return;
       }
+      /* The Bible tab gets its own picker, filtered to the formats a Bible comes
+         in. The filter is a convenience only: what a file is, is decided by its
+         bytes, so a picker that ignores the filter still imports correctly. */
+      if ((typeof sidebarTab !== 'undefined' && sidebarTab === 'bible') || document.body.dataset.sidebarTab === 'bible') {
+        const bibleInput = document.getElementById('bible-import-file');
+        if (bibleInput) {
+          bibleInput.click();
+          return;
+        }
+      }
       configureImportAccept();
       document.getElementById('import-file').click();
     }
@@ -1065,27 +1198,28 @@
       let skippedUnsupported = 0;
       let hadImportError = false;
       let hadBiblePersistError = false;
+      const refusals = [];
+      const notes = [];
+      const api = bibleImportApi();
+
       for (const file of input.files) {
         try {
           const name = file.name.toLowerCase();
-          const text = await file.text();
-          if (name.endsWith('.xml')) {
-            const xml = new DOMParser().parseFromString(text, "text/xml");
-            const bibleRoot = xml.querySelector('bible');
-            const xmlBibleRoot = xml.querySelector('XMLBIBLE') || xml.querySelector('xmlbible');
-            const verName = bibleRoot?.getAttribute('translation') ||
-                           bibleRoot?.getAttribute('name') ||
-                           bibleRoot?.getAttribute('n') ||
-                           xmlBibleRoot?.getAttribute('biblename') ||
-                           xmlBibleRoot?.getAttribute('name') ||
-                           file.name.split('.')[0].toUpperCase();
-            const parsed = parseBible(xml, verName);
-            if (bibles[verName]) {
-              showConfirm('Version Exists', `Version "${verName}" already exists. Replace?`, async () => {
-                bibles[verName] = parsed;
-                clearBibleSearchCache(verName);
-                if (!activeBibleVersion || !bibles[activeBibleVersion]) {
-                  activeBibleVersion = verName;
+          const bytes = await readFileBytes(file);
+          const detected = api ? api.detectFormat(bytes, file.name) : { format: 'unknown' };
+
+          if (api && BIBLE_IMPORT_FORMATS.has(detected.format)) {
+            const result = await importBibleBytes(file, bytes, false);
+            if (!result.ok) {
+              refusals.push(result.error);
+              continue;
+            }
+            if (result.exists) {
+              showConfirm('Version Exists', `Version "${result.versionName}" already exists. Replace?`, async () => {
+                const replaced = await importBibleBytes(file, bytes, true);
+                if (!replaced.ok) {
+                  showToast(replaced.error, 7000);
+                  return;
                 }
                 saveState();
                 renderVersionBar();
@@ -1094,7 +1228,6 @@
                 ensureSelectionFallback();
                 saveToStorageDebounced();
                 try {
-                  await idbPut(STORE_BIBLES, buildBibleRecord(verName, parsed, { isNew: false }));
                   await flushAppState();
                   showToast(t('bible_version_imported'));
                 } catch (e) {
@@ -1102,24 +1235,17 @@
                   showToast(t('bible_import_persist_failed'));
                 }
               });
-              return;
+              continue;
             }
-            bibles[verName] = parsed;
-            clearBibleSearchCache(verName);
-            if (!activeBibleVersion || !bibles[activeBibleVersion]) {
-              activeBibleVersion = verName;
-            }
-            try {
-              await idbPut(STORE_BIBLES, buildBibleRecord(verName, parsed, { isNew: true }));
-            } catch (e) {
-              hadBiblePersistError = true;
-              console.error('Bible import persist failed', e);
-            }
+            if (result.persistFailed) hadBiblePersistError = true;
+            const notice = bibleImportNotice(result);
+            if (notice) notes.push(notice);
             importedAnyBible = true;
             importedCount += 1;
             renderVersionBar();
             updateBibleLists();
           } else if (name.endsWith('.txt')) {
+            const text = await file.text();
             const title = file.name.split('.')[0];
             const newSong = {
               id: createId('song', title),
@@ -1166,10 +1292,21 @@
       renderSongs();
       ensureSelectionFallback();
       input.value = "";
+      /* A refusal names what the file was and why it failed, so it is shown as it
+         is written rather than folded into one "unsupported" count. */
+      if (refusals.length) {
+        const message = refusals.length === 1
+          ? refusals[0]
+          : `${refusals[0]} (${refusals.length - 1} more file(s) refused.)`;
+        showToast(message, 8000);
+        return;
+      }
       if (importedCount > 0) {
-        showToast(importedCount === 1
-          ? t('import_file_imported')
-          : t('import_files_imported').replace('{count}', String(importedCount)));
+        showToast(notes.length
+          ? `${importedCount === 1 ? t('import_file_imported') : t('import_files_imported').replace('{count}', String(importedCount))} ${notes[0]}`
+          : (importedCount === 1
+            ? t('import_file_imported')
+            : t('import_files_imported').replace('{count}', String(importedCount))), notes.length ? 8000 : 3000);
       } else if (!skippedUnsupported) {
         showToast(t('common_no_file_selected'));
       }

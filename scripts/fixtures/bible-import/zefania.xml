@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bible translation="Zefania Test Bible" status="Public Domain">
+  <BIBLEBOOK bnumber="1" bname="Genesis">
+    <CHAPTER cnumber="1">
+      <VERS vnumber="1">In the beginning God created the heaven and the earth.</VERS>
+      <VERS vnumber="2">And the earth was without form, and void.</VERS>
+    </CHAPTER>
+    <CHAPTER cnumber="2">
+      <VERS vnumber="1">Thus the heavens and the earth were finished.</VERS>
+    </CHAPTER>
+  </BIBLEBOOK>
+  <BIBLEBOOK bnumber="43" bname="John">
+    <CHAPTER cnumber="3">
+      <VERS vnumber="16">For God so loved the world, that he gave his only begotten Son.</VERS>
+    </CHAPTER>
+  </BIBLEBOOK>
+</bible>

@@ -532,12 +532,34 @@
       }, 400);
     }
 
-    function buildBibleRecord(name, parsedData, { isNew = false, createdAt = null } = {}) {
+    /* What an imported translation says about itself, kept beside its chapters.
+       The panel keys a version by its id, so the label an operator reads, the
+       abbreviation the version bar shows and the names the library gives its own
+       books all live here rather than in the chapter records. */
+    function bibleRecordMeta(record) {
+      if (!record) return null;
+      const meta = {
+        displayName: record.displayName || record.name || record.id,
+        abbreviation: record.abbreviation || '',
+        language: record.language || '',
+        format: record.format || '',
+        sourceFile: record.sourceFile || '',
+        importedAt: record.importedAt || record.createdAt || 0
+      };
+      if (Array.isArray(record.localizedBookNames) && record.localizedBookNames.length) {
+        meta.localizedBookNames = record.localizedBookNames;
+      }
+      if (record.canon) meta.canon = record.canon;
+      if (record.licensing) meta.licensing = record.licensing;
+      return meta;
+    }
+
+    function buildBibleRecord(name, parsedData, { isNew = false, createdAt = null, meta = null } = {}) {
       const now = Date.now();
       const id = name;
       const searchableText = normalizeSearchText(name);
       const createdAtValue = createdAt || (isNew ? now : now);
-      return {
+      const record = {
         id,
         name,
         parsedData: Array.isArray(parsedData) ? parsedData : [],
@@ -545,6 +567,26 @@
         createdAt: createdAtValue,
         updatedAt: now
       };
+      /* Every path that rewrites a version's record — the relay applying a remote
+         state, a backup restore, a plain save — rebuilds it from the chapters in
+         memory. Falling back to the version map when the caller has no metadata is
+         what keeps an imported translation's name, abbreviation and book names
+         from being dropped by whichever path ran last. */
+      const details = meta || bibleVersionMeta[name] || null;
+      if (details) {
+        if (details.displayName) record.displayName = details.displayName;
+        if (details.abbreviation) record.abbreviation = details.abbreviation;
+        if (details.language) record.language = details.language;
+        if (details.format) record.format = details.format;
+        if (details.sourceFile) record.sourceFile = details.sourceFile;
+        if (details.importedAt) record.importedAt = details.importedAt;
+        if (Array.isArray(details.localizedBookNames) && details.localizedBookNames.length) {
+          record.localizedBookNames = details.localizedBookNames;
+        }
+        if (details.canon) record.canon = details.canon;
+        if (details.licensing) record.licensing = details.licensing;
+      }
+      return record;
     }
 
     function persistBibleVersion(name, opts = {}) {

@@ -1205,7 +1205,11 @@
   function findVerbatimQuotes(text, bibleData, versionId, candidates) {
     const results = [];
     if (typeof text !== 'string' || !text) return results;
-    const words = text.replace(/[^\w\s']/g, '').split(/\s+/).filter(Boolean);
+    /* The corpus is lowercased when it is built, so the query has to be too.
+       It was not, and a capitalised first word broke the contiguous run at
+       word one: "Fear thou not for I am with thee" scored a 3-word run and
+       missed Isaiah 41:10, while the same words in lower case found it. */
+    const words = text.replace(/[^\w\s']/g, '').toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length < 3) return results;
 
     const corpus = Array.isArray(candidates) ? candidates : getVerbatimCorpus(bibleData, versionId);
