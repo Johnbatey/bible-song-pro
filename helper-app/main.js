@@ -5,6 +5,8 @@ const http = require('http');
 const os = require('os');
 const { WebSocketServer } = require('ws');
 const { autoUpdater } = require('electron-updater');
+const { createParakeetService } = require('./parakeet-service.cjs');
+const parakeetDownload = require('./parakeet-download.cjs');
 
 // The helper shares package.json with the main BSP app, so without a
 // distinct name they would fight over the same single-instance lock
@@ -93,6 +95,17 @@ const relayClients = new Set();
 const LOCAL_HTTP_PORT = 5510;
 const LOCAL_RELAY_PORT = 5511;
 let pendingAutoStartEngine = process.argv.includes('--auto-start-engine');
+
+/* Parakeet is the one model that cannot run in the window: it is a native
+   addon, so it lives here and the window asks for it over the bridge. Created
+   on first use so a helper that never touches it never loads the addon. */
+let parakeetService = null;
+function getParakeet() {
+  if (!parakeetService) {
+    parakeetService = createParakeetService({ app, downloadState: () => parakeetDownload.progress() });
+  }
+  return parakeetService;
+}
 
 function sendHelperUpdateStatus(payload) {
   if (!win || win.isDestroyed()) return;
@@ -592,6 +605,23 @@ app.whenReady().then(() => {
     if (!app.isPackaged) return { ok: false, error: 'Updates are only available in packaged builds.' };
     setImmediate(() => autoUpdater.quitAndInstall(false, true));
     return { ok: true };
+  });
+
+  /* ---------------------------------------------------------------- Parakeet
+     The optional second engine. Its status is what the window prints, so it
+     says which recogniser is open, where from, and — when it cannot run — the
+     reason in words rather than a boolean. */
+  ipcMain.handle('helper:parakeet-status', () => {
+    const service = getParakeet();
+    return Object.assign(service.status(), { downloadProgress: parakeetDownload.progress() });
+  });
+  ipcMain.handle('helper:parakeet-warmup', () => getParakeet().warmup());
+  ipcMain.handle('helper:parakeet-transcribe', (_event, payload) => getParakeet().transcribe(payload || {}));
+  ipcMain.handle('helper:parakeet-download', () => parakeetDownload.downloadParakeet({ app, service: getParakeet() }));
+  ipcMain.handle('helper:parakeet-cancel', () => parakeetDownload.cancel());
+  parakeetDownload.setProgressListener((progress) => {
+    if (!win || win.isDestroyed()) return;
+    win.webContents.send('helper:parakeet-progress', progress);
   });
 
   // Read the saved choice before the window exists, so it opens already showing

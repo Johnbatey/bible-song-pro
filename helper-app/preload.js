@@ -12,6 +12,20 @@ contextBridge.exposeInMainWorld('HelperBridge', {
   checkForUpdates: () => ipcRenderer.invoke('helper:update-check'),
   downloadUpdate: () => ipcRenderer.invoke('helper:update-download'),
   installUpdateNow: () => ipcRenderer.invoke('helper:update-install'),
+  /* Parakeet runs in the main process (native addon), so the window reaches it
+     through these. The status is the same object the main process prints, so
+     "chosen" and "open" cannot be confused. */
+  parakeetStatus: () => ipcRenderer.invoke('helper:parakeet-status'),
+  parakeetWarmup: () => ipcRenderer.invoke('helper:parakeet-warmup'),
+  parakeetTranscribe: (payload) => ipcRenderer.invoke('helper:parakeet-transcribe', payload || {}),
+  parakeetDownload: () => ipcRenderer.invoke('helper:parakeet-download'),
+  parakeetCancelDownload: () => ipcRenderer.invoke('helper:parakeet-cancel'),
+  onParakeetProgress: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, payload) => callback(payload || {});
+    ipcRenderer.on('helper:parakeet-progress', handler);
+    return () => ipcRenderer.removeListener('helper:parakeet-progress', handler);
+  },
   onAutoStartEngine: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const handler = () => callback();

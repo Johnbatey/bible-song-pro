@@ -100,8 +100,11 @@ small background app, the **BSP AI Helper**.
 Two engines are available, and each has its own models:
 
 - **Local** runs on your computer and costs nothing. Its models are **Moonshine Base**
-  (bundled with the helper, so it works with no internet at all) and **Moonshine Tiny**
-  (a 50MB download if you want a smaller one).
+  (bundled with the helper, so it works with no internet at all), **Moonshine Tiny**
+  (a 50MB download if you want a smaller one), **Whisper Tiny** and **Whisper Base**
+  for other languages, and **Parakeet TDT 0.6B v3** — the most accurate of them, a
+  466MB download that takes 640MB on disk. The licence and the attribution for the
+  model you pick are shown under the Model row.
 - **Cloud** uses Deepgram. It is more accurate on hard book names, but it sends the
   audio to Deepgram and uses your credits while it runs. Its models are **Nova 2**
   (recommended) and **Nova 3**. It needs your own API key, pasted once in the helper

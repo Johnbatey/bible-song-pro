@@ -73,10 +73,13 @@ in a small background app, the **BSP AI Helper**.
 4. Press `AI` to start listening, and again to stop.
 
 The **Local** engine runs on your computer and costs nothing: Moonshine Base ships
-inside the helper, so it works with no internet, and Moonshine Tiny can be downloaded
-from the same popup. The **Cloud** engine uses Deepgram with your own API key for
-harder book names, and has a usage guard that stops it after silence or at a session
-limit. The helper remembers what you chose and never starts listening on its own.
+inside the helper, so it works with no internet, and Moonshine Tiny, the two Whisper
+Tiny models, Whisper Base and Parakeet TDT 0.6B v3 can be downloaded from the same
+popup. Parakeet is the most accurate of them and the largest — a 466 MB download,
+640 MB on disk — and it runs as a second engine of its own. The **Cloud** engine uses
+Deepgram with your own API key for harder book names, and has a usage guard that stops
+it after silence or at a session limit. The helper remembers what you chose and never
+starts listening on its own.
 
 ---
 
