@@ -40,6 +40,9 @@ const BSPDesktop = {
   async getVersion() {
     return ipcRenderer.invoke('bsp:get-version');
   },
+  async parseAccessBible(bytes) {
+    return ipcRenderer.invoke('bsp:parse-access-bible', bytes);
+  },
   async openRecordingInLocation(payload = {}) {
     return ipcRenderer.invoke('bsp:open-in-location', payload.path);
   },

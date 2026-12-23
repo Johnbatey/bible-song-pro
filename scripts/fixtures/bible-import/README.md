@@ -36,5 +36,14 @@ The binary formats have their own fixtures, generated rather than hand-written:
 - BibleShow `.bib` — a real Access library cannot be committed: they are copyrighted
   translations and there is no way to author a small one. The verifier reads a folder
   of them instead (`BIBLESHOW_BIB_DIR=...`) and skips cleanly without one, which is
-  the same arrangement Bible Song Pro Studio's own verifier uses. The broken case is
-  covered by a file that carries the `.bib` extension and is not an Access database.
+  the same arrangement Bible Song Pro Studio's own verifier uses. `bibleshow-not-access.bib`
+  covers the broken case: a file that carries the `.bib` extension and is not an
+  Access database, which must be refused by name.
+
+| file | what it is |
+|---|---|
+| `openlp.sqlite` | a real SQLite file: `book` + `verse` tables, two books, three verses |
+| `openlp-broken.sqlite` | a valid SQLite file with no verse table |
+| `easyworship.ewb` | an EasyWorship plugin: header, two books, real zlib streams, a localized book via `alt_name` |
+| `easyworship-broken.ewb` | the plugin's tables, with a stream that is not zlib |
+| `bibleshow-not-access.bib` | a `.bib` that is not a Microsoft Access database |

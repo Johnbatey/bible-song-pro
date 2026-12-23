@@ -878,7 +878,12 @@
         readers.readSqlite = (bytes) => window.BSPBibleSqlite.readSqliteTables(bytes);
       }
       if (window.BSPDesktop && typeof window.BSPDesktop.parseAccessBible === 'function') {
-        readers.readAccess = (bytes) => window.BSPDesktop.parseAccessBible(bytes);
+        readers.readAccess = async (bytes) => {
+          const result = await window.BSPDesktop.parseAccessBible(bytes);
+          if (!result) return null;
+          if (result.error) throw new Error(result.error);
+          return result;
+        };
       }
       return readers;
     }
