@@ -1423,12 +1423,17 @@
         : null;
       if (pendingSongSnapshot) livePointer.pageSnapshot = pendingSongSnapshot;
       const livePageSnapshot = livePointer.pageSnapshot || null;
-      const pages = livePageSnapshot
-        ? [livePageSnapshot]
-        : getPagesFromItem(liveItem, livePointer.kind === 'bible', effectiveLiveLinesPerPage);
+      const passageSnapshot = livePointer.passageSnapshot || null;
+      const pages = passageSnapshot
+        ? [passageSnapshot]
+        : (livePageSnapshot
+          ? [livePageSnapshot]
+          : getPagesFromItem(liveItem, livePointer.kind === 'bible', effectiveLiveLinesPerPage));
       if (!pages.length) return false;
-      liveLineCursor = Math.max(0, Math.min(liveLineCursor, pages.length - 1));
-      const p = pages[liveLineCursor]; if (!p) return false;
+      /* A passage is one page whatever the cursor says, so the cursor keeps
+         pointing at the chapter page the passage starts on. */
+      if (!passageSnapshot) liveLineCursor = Math.max(0, Math.min(liveLineCursor, pages.length - 1));
+      const p = passageSnapshot || pages[liveLineCursor]; if (!p) return false;
       const mode = effectiveLiveRatio;
       const fontFamily = ui.fontFamily;
       const fontWeight = ui.fontWeight;
@@ -1502,10 +1507,15 @@
       const primaryRawText = p.raw || '';
       let dualSecondaryRaw = '';
       const storedDualSnapshot = (liveItem && liveItem.dualSnapshot) ? liveItem.dualSnapshot : null;
+      /* A passage carries its own comparison translation, so both sides of the
+         wall cover the same verses. It only applies while dual mode is on and
+         still on the version it was built from. */
+      const passageDualSnapshot = (p.dualSnapshot && dualVersionModeEnabled &&
+        p.dualSnapshot.version === dualVersionSecondaryId) ? p.dualSnapshot : null;
       const globalDualActive = dualVersionModeEnabled && !!dualVersionSecondaryId && !useCustomStyle &&
         livePointer.kind === 'bible';
       const isStoredDualActive = !!storedDualSnapshot;
-      const dualActive = isStoredDualActive || globalDualActive;
+      const dualActive = isStoredDualActive || globalDualActive || !!passageDualSnapshot;
       const ltRefSize = ltRefFontSize || refFontSize;
       const allowLtRefBg = true;
       const ltRefAlignValue = (ltHAlignBible === 'justify')
@@ -1531,6 +1541,9 @@
       let songTextPair = null;
       if (livePointer.kind === 'bible') {
         let bibleRef = getBibleRefForPage(liveItem, p.raw, p.verseCount);
+        /* A passage names its own reference: a chapter range or a span across
+           the chapter break cannot be read off one chapter's title. */
+        if (p.referenceLabel) bibleRef = p.referenceLabel;
         bibleVer = formatBibleVersionLabel(liveItem.version || "");
         if (livePointer.source === 'schedule' && liveItem && typeof liveItem.title === 'string') {
           const suffix = liveItem.version ? ` (${formatBibleVersionLabel(liveItem.version)})` : '';
@@ -1601,10 +1614,11 @@
       let dualSectionHtml = '';
       if (dualActive) {
         let secondarySegment = '';
-        if (storedDualSnapshot) {
-          dualSecondaryRaw = storedDualSnapshot.raw || '';
-          const secondaryLabel = storedDualSnapshot.referenceLabel || '';
-          const secondaryText = storedDualSnapshot.text || '';
+        const dualSnapshot = passageDualSnapshot || storedDualSnapshot;
+        if (dualSnapshot) {
+          dualSecondaryRaw = dualSnapshot.raw || '';
+          const secondaryLabel = dualSnapshot.referenceLabel || '';
+          const secondaryText = dualSnapshot.text || '';
           secondarySegment = (mode === 'full')
             ? buildFullBibleSegment({
               referenceLabel: secondaryLabel,
@@ -1736,7 +1750,9 @@
         transitionDuration,
         animateBgTransitions,
         textColor,
-        bibleRef: livePointer.kind === 'bible' ? getBibleRefForPage(liveItem, p.raw, p.verseCount) : '',
+        bibleRef: livePointer.kind === 'bible'
+          ? (p.referenceLabel || getBibleRefForPage(liveItem, p.raw, p.verseCount))
+          : '',
         bibleVersion: (showVersion && livePointer.kind === 'bible') ? bibleVer : '',
         verseCount: p.verseCount || 0,
         lineCount: (p.raw || "").split('\n').length,
