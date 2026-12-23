@@ -1438,7 +1438,7 @@
       return null;
     }
 
-    function insertIntoSchedule(entry, { successMessage = null, duplicateMessage = null } = {}) {
+    function insertIntoSchedule(entry, { successMessage = null, duplicateMessage = null, at = null } = {}) {
       if (!entry) return { inserted: false, movedToTop: false };
       if (entry._metaKind === 'bible_verse') {
         const hintLines = getScheduleLineHint(entry);
@@ -1448,20 +1448,25 @@
           entry.linesPerPage = linesPerPage;
         }
       }
+      /* A verse dragged in lands where it was dropped; anything else joins the
+         end of the setlist. */
+      const dropAt = Number.isFinite(at) ? Math.max(0, Math.min(at, schedule.length)) : null;
       const key = getScheduleEntryKey(entry);
       if (key) {
         const existingIdx = schedule.findIndex(item => getScheduleEntryKey(item) === key);
         if (existingIdx !== -1) {
           const [existing] = schedule.splice(existingIdx, 1);
-          schedule.unshift(existing);
+          if (dropAt == null) schedule.unshift(existing);
+          else schedule.splice(Math.max(0, Math.min(dropAt, schedule.length)), 0, existing);
           if (sidebarTab === 'schedule') renderSongs();
           saveState();
           saveToStorageDebounced();
           if (duplicateMessage) showToast(duplicateMessage);
-          return { inserted: false, movedToTop: true };
+          return { inserted: false, movedToTop: dropAt == null };
         }
       }
-      schedule.push(entry);
+      if (dropAt == null) schedule.push(entry);
+      else schedule.splice(dropAt, 0, entry);
       if (sidebarTab === 'schedule') renderSongs();
       saveState();
       saveToStorageDebounced();
@@ -2255,6 +2260,14 @@
           <div class="focused-main-list">${itemsHtml}</div>
         </div>
       `;
+      /* A verse dragged out of the Bible list lands where it is dropped here. */
+      if (typeof bindBibleVerseDropTarget === 'function') {
+        bindBibleVerseDropTarget(panel.querySelector('.focused-main-list'), (event) => (
+          typeof scheduleDropIndexFrom === 'function'
+            ? scheduleDropIndexFrom(event, '.focused-main-item')
+            : null
+        ));
+      }
     }
 
     function handleFocusedSchedulePanelAction(action, idx) {
