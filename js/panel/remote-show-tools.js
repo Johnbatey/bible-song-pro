@@ -633,6 +633,7 @@
           setTimeout(() => window.bspReplayDisplaySyncState && window.bspReplayDisplaySyncState('relay open settle'), 1200);
         }
         if (typeof window.bspPublishAiMode === 'function') window.bspPublishAiMode();
+        if (typeof window.bspRequestAiHelperStatus === 'function') window.bspRequestAiHelperStatus();
       };
       relaySocket.onclose = () => {
         remoteShowLog('closed', relayUrl || 'relay');
