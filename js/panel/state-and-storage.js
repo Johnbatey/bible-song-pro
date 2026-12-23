@@ -200,18 +200,33 @@
       return built.entries;
     }
 
+    /* A reference typed in the translation's own language — "Mose I 1:1" against
+       a Dangme Bible — is rewritten into the canonical name before the grammar
+       sees it. The rewriting lives in the shared importer, so it is the same code
+       the verifier exercises. */
+    function localizeReferenceInput(raw, versionId) {
+      const api = window.BSPBibleImport;
+      if (!api || typeof api.localizeReferenceInput !== 'function') return String(raw == null ? '' : raw);
+      const meta = (typeof bibleVersionMeta !== 'undefined' && versionId) ? bibleVersionMeta[versionId] : null;
+      return api.localizeReferenceInput(raw, meta && meta.localizedBookNames);
+    }
+
     function parseBibleReferenceQuery(raw) {
       const q = normalizeSearchText(raw).trim();
       if (!q) return null;
       const refApi = window.BSPBibleRef;
       if (refApi && typeof refApi.parseReference === 'function') {
-        let parsed = refApi.parseReference(raw);
+        /* The library's own spelling is rewritten into the canonical name first,
+           so both the strict and the loose parse see a reference the grammar
+           knows. */
+        const localizedRaw = localizeReferenceInput(raw, activeBibleVersion);
+        let parsed = refApi.parseReference(localizedRaw);
         if (!parsed && typeof refApi.parseReferenceLoose === 'function') {
           /* The parser refuses a verse past the end of a chapter by the counts
              the bundled translations share. An imported translation may number
              its verses differently, so a refused reference is taken when the
              loaded version actually has it. */
-          const loose = refApi.parseReferenceLoose(raw);
+          const loose = refApi.parseReferenceLoose(localizedRaw);
           if (loose && loose.outOfRange && bibleReferenceHasVerses(loose)) parsed = loose;
         }
         if (parsed) {
@@ -287,10 +302,29 @@
       return findBibleReferenceMatches(parsed, { versionId }).length > 0;
     }
 
-    function bibleRefBookMatches(itemBook, parsed, selectedBookKey) {
+    /* What this translation calls the book the reference names. An imported
+       Dangme Bible calls Genesis "Mose I", and a reference typed in English has
+       to find it — the recorded book names are what makes that possible. */
+    function bibleRefVersionBookMatches(itemBook, parsed, versionId) {
+      const api = window.BSPBibleImport;
+      if (!api || typeof api.versionBookFor !== 'function' || !versionId) return false;
+      if (typeof bibleVersionMeta === 'undefined') return false;
+      const meta = bibleVersionMeta[versionId];
+      const localized = meta && Array.isArray(meta.localizedBookNames) ? meta.localizedBookNames : [];
+      if (!localized.length) return false;
+      const canonical = api.matchCanonicalBook(parsed.canonicalBook || parsed.book || '');
+      if (!canonical) return false;
+      const books = Array.from(new Set((bibles[versionId] || []).map((chapter) => chapter.book).filter(Boolean)));
+      const wanted = api.versionBookFor(books, canonical, localized);
+      if (!wanted) return false;
+      return normalizeBookName(wanted) === normalizeBookName(itemBook);
+    }
+
+    function bibleRefBookMatches(itemBook, parsed, selectedBookKey, versionId) {
       const itemBookKey = normalizeBookName(itemBook);
       if (!itemBookKey) return false;
       if (selectedBookKey && itemBookKey !== selectedBookKey) return false;
+      if (bibleRefVersionBookMatches(itemBook, parsed, versionId)) return true;
       const refApi = window.BSPBibleRef;
       if (refApi && typeof refApi.normalizeBookName === 'function') {
         const itemCanonical = refApi.normalizeBookName(itemBook);
@@ -352,7 +386,7 @@
           const itemBook = item?.book || extracted.book || '';
           const itemChapter = String(item?.chapter || extracted.chap || '').trim();
           if (!itemChapter || itemChapter !== chapterNeedle) continue;
-          if (!bibleRefBookMatches(itemBook, parsed, selectedBookKey)) continue;
+          if (!bibleRefBookMatches(itemBook, parsed, selectedBookKey, versionId)) continue;
           matches.push({ chapterIndex: index, chapterItem: item, chapter: itemChapter });
           break;
         }
