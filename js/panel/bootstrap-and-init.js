@@ -114,6 +114,7 @@
         bibleVersionLabels: (bibleVersionLabels && typeof bibleVersionLabels === 'object')
           ? JSON.parse(JSON.stringify(bibleVersionLabels))
           : {},
+        bibleStrongsEnabled: !!bibleStrongsEnabled,
         settings,
         live: {
           ...(appState.live || {}),
@@ -4767,9 +4768,17 @@
       biblePinnedVersions = Array.isArray(appState.biblePinnedVersions)
         ? appState.biblePinnedVersions.filter((id) => typeof id === 'string' && id).slice(0, 5)
         : null;
-      bibleVersionLabels = (appState.bibleVersionLabels && typeof appState.bibleVersionLabels === 'object' && !Array.isArray(appState.bibleVersionLabels))
-        ? appState.bibleVersionLabels
-        : {};
+      /* A state pushed from the display carries the corpus and the projection,
+         not the panel's own view preferences: a push that does not mention
+         these must leave them alone rather than turn them off. */
+      if (Object.prototype.hasOwnProperty.call(appState, 'bibleVersionLabels')) {
+        bibleVersionLabels = (appState.bibleVersionLabels && typeof appState.bibleVersionLabels === 'object' && !Array.isArray(appState.bibleVersionLabels))
+          ? appState.bibleVersionLabels
+          : {};
+      }
+      if (Object.prototype.hasOwnProperty.call(appState, 'bibleStrongsEnabled')) {
+        bibleStrongsEnabled = appState.bibleStrongsEnabled === true;
+      }
       editorMode = (appState.ui && appState.ui.editorMode) ? appState.ui.editorMode : editorMode;
       lastLiveState = (appState.live && appState.live.lastLiveState) ? appState.live.lastLiveState : lastLiveState;
       if (appState.live) {
@@ -5192,6 +5201,26 @@
       appStateUpdatedAt = stateEntry ? (stateEntry.updatedAt || 0) : 0;
       stateReady = true;
       saveState();
+      /* Strong's numbers were on when the panel closed: the sidecars are not
+         loaded at boot, so they are fetched now and the list redrawn once. */
+      if (typeof setupWordStudyCard === 'function') setupWordStudyCard();
+      if (typeof updateBibleStrongsButton === 'function') updateBibleStrongsButton();
+      if (typeof isBibleStrongsOn === 'function' && isBibleStrongsOn()) {
+        Promise.resolve()
+          .then(() => ensureStrongsTags())
+          .then(() => ensureStrongsLexicon())
+          .then(() => { updateButtonView(); })
+          .catch((error) => {
+            console.warn('[strongs] could not be restored', error);
+            /* Only a sidecar that never arrived turns the view off; a redraw
+               that failed leaves the numbers on for the next one. */
+            if (!strongsTags) {
+              bibleStrongsEnabled = false;
+              updateBibleStrongsButton();
+              updateButtonView();
+            }
+          });
+      }
       if (pendingHello) {
         pendingHello = false;
         if (typeof sendSyncState === 'function') sendSyncState();
