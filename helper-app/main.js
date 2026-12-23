@@ -167,12 +167,17 @@ function getContentType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.html') return 'text/html; charset=utf-8';
   if (ext === '.js') return 'application/javascript; charset=utf-8';
+  // The ONNX runtime's ESM entry is a .mjs, and Chromium refuses to import() a
+  // module served as octet-stream, so the local engine could not load at all.
+  if (ext === '.mjs') return 'text/javascript; charset=utf-8';
+  if (ext === '.cjs') return 'application/javascript; charset=utf-8';
   if (ext === '.css') return 'text/css; charset=utf-8';
   if (ext === '.svg') return 'image/svg+xml';
   if (ext === '.png') return 'image/png';
   if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
   if (ext === '.json') return 'application/json; charset=utf-8';
   if (ext === '.wasm') return 'application/wasm';
+  if (ext === '.onnx') return 'application/octet-stream';
   if (ext === '.woff2') return 'font/woff2';
   if (ext === '.txt') return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
