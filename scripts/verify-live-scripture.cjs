@@ -420,6 +420,100 @@ test('a spoken version request names the translation, and only when asked', () =
 });
 
 // ---------------------------------------------------------------------------
+// Embedding rerank (Studio's verse-hybrid-service, rerank half)
+// ---------------------------------------------------------------------------
+
+/* The detector asks BSPVerseEmbeddings for a cosine, so a stub is enough to
+   prove the ordering rule without a 47 MB matrix or a model. */
+function withEmbeddings(cosines, fn) {
+  const previous = sandbox.BSPVerseEmbeddings;
+  sandbox.BSPVerseEmbeddings = {
+    cosineFor: (_matrix, _vector, book, chapter, verse) => {
+      const key = `${book} ${chapter}:${verse}`;
+      return Object.prototype.hasOwnProperty.call(cosines, key) ? cosines[key] : null;
+    }
+  };
+  try { return fn(); } finally { sandbox.BSPVerseEmbeddings = previous; }
+}
+
+test('the embedding half reorders admitted candidates and leaves confidence alone', () => {
+  const text = 'the Lord is good';
+  const matrix = { dim: 384, count: 1, index: new Map(), data: new Float32Array(384) };
+  const vector = new Float32Array(384);
+  /* BM25 puts Psalms 145:9 first; the embedding prefers Lamentations 3:25.
+     Both looks are reranked, because a promoted verse is a new guess to the
+     gate and has to prove itself twice like any other. */
+  const reranked = withEmbeddings({ 'Psalms 145:9': 0.10, 'Lamentations 3:25': 0.90, 'Nahum 1:7': 0.20 }, () => {
+    const detector = makeDetector();
+    detector.detectTranscript(text, 'KJV', { isFinal: true, queryVector: vector, matrix });
+    return detector.detectTranscript(text, 'KJV', { isFinal: true, queryVector: vector, matrix });
+  });
+  assert.ok(reranked.bestMatch, 'the guess still reaches the wall on its second look');
+  assert.strictEqual(reranked.bestMatch.displayRef, 'Lamentations 3:25');
+  /* The gate and the floor read confidence, so it must not move: the same
+     verse carries the same number it had before the rerank. */
+  const plain = (() => {
+    const detector = makeDetector();
+    detector.detectTranscript(text, 'KJV', { isFinal: true });
+    return detector.detectTranscript(text, 'KJV', { isFinal: true });
+  })();
+  const sameVerse = plain.quotedMatches.find((match) => match.displayRef === 'Lamentations 3:25');
+  assert.ok(sameVerse, 'Lamentations 3:25 is among the BM25 candidates');
+  assert.strictEqual(reranked.bestMatch.confidence, sameVerse.confidence);
+});
+
+test('a promoted verse still has to prove itself twice', () => {
+  const text = 'the Lord is good';
+  const matrix = { dim: 384, count: 1, index: new Map(), data: new Float32Array(384) };
+  const vector = new Float32Array(384);
+  const first = withEmbeddings({ 'Psalms 145:9': 0.10, 'Lamentations 3:25': 0.90 }, () => {
+    const detector = makeDetector();
+    return detector.detectTranscript(text, 'KJV', { isFinal: true, queryVector: vector, matrix });
+  });
+  assert.strictEqual(first.bestMatch, null, 'a reranked guess is still a guess');
+});
+
+test('without a vector or a matrix the order is exactly BM25', () => {
+  const text = 'the Lord is good';
+  const plain = (() => {
+    const detector = makeDetector();
+    detector.detectTranscript(text, 'KJV', { isFinal: true });
+    return detector.detectTranscript(text, 'KJV', { isFinal: true });
+  })();
+  const noVector = (() => {
+    const detector = makeDetector();
+    detector.detectTranscript(text, 'KJV', { isFinal: true });
+    return detector.detectTranscript(text, 'KJV', { isFinal: true, matrix: { dim: 384, count: 0, index: new Map(), data: new Float32Array(0) } });
+  })();
+  assert.strictEqual(noVector.bestMatch.displayRef, plain.bestMatch.displayRef);
+});
+
+test('the embedding half cannot add a verse the gate refused', () => {
+  const matrix = { dim: 384, count: 1, index: new Map(), data: new Float32Array(384) };
+  const vector = new Float32Array(384);
+  const result = withEmbeddings({ 'Psalms 33:2': 0.99 }, () => {
+    const detector = makeDetector();
+    return detector.detectTranscript('praise the lord', 'KJV', { isFinal: true, queryVector: vector, matrix });
+  });
+  assert.strictEqual(result.bestMatch, null, 'a phrase BM25 refused stays refused');
+});
+
+test('a candidate the matrix does not cover keeps its place', () => {
+  const text = 'the Lord is good';
+  const matrix = { dim: 384, count: 1, index: new Map(), data: new Float32Array(384) };
+  const vector = new Float32Array(384);
+  const result = withEmbeddings({ 'Lamentations 3:25': 0.90 }, () => {
+    const detector = makeDetector();
+    detector.detectTranscript(text, 'KJV', { isFinal: true, queryVector: vector, matrix });
+    return detector.detectTranscript(text, 'KJV', { isFinal: true, queryVector: vector, matrix });
+  });
+  assert.ok(result.bestMatch);
+  assert.strictEqual(result.bestMatch.displayRef, 'Lamentations 3:25');
+  /* The two candidates with no cosine follow in their BM25 order, not dropped. */
+  assert.strictEqual(result.quotedMatches.length, 3);
+});
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

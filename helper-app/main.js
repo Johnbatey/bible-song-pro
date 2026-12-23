@@ -251,6 +251,42 @@ function getModelRoot() {
   return path.resolve(path.join(__dirname, '..', 'models'));
 }
 
+/* Where the verse-embedding matrix lives. Built once per translation by the
+   embedder worker, checkpointed chunk by chunk so a kill costs a chunk, and
+   served to the panel over the helper's own localhost. */
+const VERSE_VECTORS_DIR = path.join(app.getPath('userData'), 'verse-vectors');
+
+function verseVectorsPaths(versionId) {
+  const safe = String(versionId || 'KJV').replace(/[^A-Za-z0-9._-]/g, '_');
+  const base = path.join(VERSE_VECTORS_DIR, `${safe}-all-MiniLM-L6-v2-q8`);
+  return { base, partial: `${base}.partial.f32`, partialMeta: `${base}.partial.json`, final: `${base}.f32`, meta: `${base}.json` };
+}
+
+function readJsonFile(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
+}
+
+function verseVectorsStatus(versionId) {
+  const paths = verseVectorsPaths(versionId);
+  const meta = readJsonFile(paths.meta);
+  const partial = readJsonFile(paths.partialMeta);
+  const done = partial && Number.isFinite(Number(partial.done)) ? Number(partial.done) : 0;
+  const partialBytes = (() => { try { return fs.statSync(paths.partial).size; } catch (_) { return 0; } })();
+  return {
+    versionId: String(versionId || 'KJV'),
+    ready: !!meta && fs.existsSync(paths.final),
+    count: meta ? Number(meta.count) || 0 : 0,
+    dim: meta ? Number(meta.dim) || 0 : 0,
+    model: meta ? String(meta.model || '') : '',
+    builtAt: meta ? String(meta.builtAt || '') : '',
+    buildMs: meta ? Number(meta.buildMs) || 0 : 0,
+    resumable: done > 0,
+    done,
+    partialBytes,
+    url: `/verse-vectors/${path.basename(paths.final)}`
+  };
+}
+
 function startHttpServer() {
   if (httpServer) return;
   const appRoot = path.resolve(path.join(__dirname, '..'));
@@ -269,6 +305,9 @@ function startHttpServer() {
     } else if (relative.startsWith('vendor/')) {
       baseRoot = vendorRoot;
       relative = relative.slice('vendor/'.length);
+    } else if (relative.startsWith('verse-vectors/')) {
+      baseRoot = VERSE_VECTORS_DIR;
+      relative = relative.slice('verse-vectors/'.length);
     }
     const target = path.resolve(path.join(baseRoot, relative));
     if (!target.startsWith(baseRoot + path.sep) && target !== baseRoot) {
@@ -477,6 +516,54 @@ app.whenReady().then(() => {
   ipcMain.handle('helper:get-local-server-info', () => getLocalServerInfo());
   ipcMain.handle('helper:get-settings', () => readSettings());
   ipcMain.handle('helper:save-settings', (_event, patch) => saveSettings(patch));
+  /* The verse-embedding matrix, built a chunk at a time. Each chunk is appended
+     and the count is written beside it, so a kill or a guard trip costs the
+     chunk in flight and the next run resumes from the count. */
+  ipcMain.handle('helper:verse-vectors-status', (_event, versionId) => verseVectorsStatus(versionId));
+  ipcMain.handle('helper:verse-vectors-append', (_event, payload) => {
+    const { versionId, buffer, done, count } = payload || {};
+    const paths = verseVectorsPaths(versionId);
+    fs.mkdirSync(VERSE_VECTORS_DIR, { recursive: true });
+    const bytes = Buffer.from(buffer || new ArrayBuffer(0));
+    fs.appendFileSync(paths.partial, bytes);
+    fs.writeFileSync(paths.partialMeta, JSON.stringify({
+      model: 'Xenova/all-MiniLM-L6-v2',
+      dim: 384,
+      versionId: String(versionId || 'KJV'),
+      done: Number(done) || 0,
+      count: Number(count) || 0,
+      updatedAt: new Date().toISOString()
+    }, null, 2) + '\n');
+    return { ok: true, done: Number(done) || 0, bytes: bytes.length };
+  });
+  ipcMain.handle('helper:verse-vectors-finalize', (_event, payload) => {
+    const { versionId, count, buildMs } = payload || {};
+    const paths = verseVectorsPaths(versionId);
+    if (!fs.existsSync(paths.partial)) return { ok: false, error: 'no partial file to finalise' };
+    const expected = (Number(count) || 0) * 384 * 4;
+    const actual = fs.statSync(paths.partial).size;
+    if (expected && actual !== expected) {
+      return { ok: false, error: `partial file is ${actual} bytes, expected ${expected}` };
+    }
+    fs.renameSync(paths.partial, paths.final);
+    fs.writeFileSync(paths.meta, JSON.stringify({
+      model: 'Xenova/all-MiniLM-L6-v2',
+      dim: 384,
+      count: Number(count) || 0,
+      versionId: String(versionId || 'KJV'),
+      builtAt: new Date().toISOString(),
+      buildMs: Number(buildMs) || 0
+    }, null, 2) + '\n');
+    try { fs.unlinkSync(paths.partialMeta); } catch (_) {}
+    return { ok: true, count: Number(count) || 0, bytes: actual };
+  });
+  ipcMain.handle('helper:verse-vectors-reset', (_event, versionId) => {
+    const paths = verseVectorsPaths(versionId);
+    [paths.partial, paths.partialMeta, paths.final, paths.meta].forEach((file) => {
+      try { fs.unlinkSync(file); } catch (_) {}
+    });
+    return { ok: true };
+  });
   ipcMain.handle('helper:update-check', async () => {
     if (!app.isPackaged) return { ok: false, error: 'Updates are only available in packaged builds.' };
     try {

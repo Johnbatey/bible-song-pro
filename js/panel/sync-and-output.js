@@ -440,6 +440,116 @@
       return { book, chapter };
     }
 
+    // ---- Verse embeddings (Studio's hybrid rerank) -------------
+    // The panel cannot embed anything itself, so the helper supplies a query
+    // vector per window and the panel holds the verse matrix. Both fail soft:
+    // no vector or no matrix means the matcher is exactly the BM25 matcher it
+    // was before this existed.
+    const AI_EMBED_CHUNK = 512;
+    let aiEmbedBuildVersion = '';
+    let aiEmbedStatusAsked = false;
+
+    function aiEmbeddings() {
+      return window.BSPVerseEmbeddings || null;
+    }
+
+    /* The verses of a translation, in the order the matrix is built in: chapter
+       items in order, verses in order. The helper embeds exactly this list, so
+       the row index and the ref index stay aligned. */
+    function aiVerseRows(versionId) {
+      const items = (bibles && bibles[versionId]) || [];
+      const rows = [];
+      items.forEach((item) => {
+        const meta = extractBookAndChapter(item);
+        const book = String(meta.book || '');
+        const chapter = Number(meta.chap);
+        if (!book || !Number.isFinite(chapter)) return;
+        String(item.content || '').split('\n').forEach((line) => {
+          const match = String(line || '').trim().match(/^(\d+)\s+(.+)$/);
+          if (!match) return;
+          rows.push({ ref: `${book}|${chapter}|${Number(match[1])}`, text: String(match[2] || '').trim() });
+        });
+      });
+      return rows;
+    }
+
+    function ensureAiVerseMatrix(versionId) {
+      const api = aiEmbeddings();
+      if (!api) return null;
+      const cached = api.matrixFor(versionId);
+      if (cached) return cached;
+      const rows = aiVerseRows(versionId);
+      if (!rows.length) return null;
+      api.loadMatrix(versionId, rows.map((row) => row.ref)).catch(() => {});
+      return null;
+    }
+
+    /* The build is driven from here because the panel owns the Bible text and
+       its order. One chunk is in flight at a time; the helper's progress
+       message is what releases the next one, so a slow machine paces itself.
+       It starts on the first transcript, not at launch: an operator who never
+       opens Live Scripture never pays for a 31 000-verse build. */
+    function ensureAiVerseBuild(versionId) {
+      if (aiEmbedBuildVersion || aiEmbedStatusAsked) return;
+      if (!aiEmbeddings()) return;
+      if (aiEmbeddings().matrixFor(versionId)) return;
+      aiEmbedStatusAsked = true;
+      relaySend({ type: 'ai:helper-control', action: 'verseVectorsStatus', versionId });
+    }
+
+    function startAiVerseBuild(versionId, from) {
+      if (aiEmbedBuildVersion) return;
+      const rows = aiVerseRows(versionId);
+      if (!rows.length) return;
+      aiEmbedBuildVersion = versionId;
+      sendAiVerseChunk(versionId, Math.max(0, Number(from) || 0), rows);
+    }
+
+    function sendAiVerseChunk(versionId, start, rows) {
+      const list = rows || aiVerseRows(versionId);
+      if (start >= list.length) return;
+      const chunk = list.slice(start, start + AI_EMBED_CHUNK).map((row) => row.text);
+      relaySend({
+        type: 'ai:helper-control',
+        action: 'embedVerseChunk',
+        versionId,
+        start,
+        total: list.length,
+        texts: chunk
+      });
+    }
+
+    function advanceAiVerseBuild(message) {
+      const versionId = String(message && message.versionId || '');
+      const state = String(message && message.state || '');
+      const done = Number(message && message.done) || 0;
+      const count = Number(message && message.count) || 0;
+      /* The status reply: either the matrix is already there, or a partial
+         build is resumed from the count on disk. */
+      if (!aiEmbedBuildVersion && state !== 'building') {
+        if (state === 'ready') { ensureAiVerseMatrix(versionId); return; }
+        if (state === 'absent' || state === 'failed') { startAiVerseBuild(versionId, done); return; }
+        return;
+      }
+      if (versionId !== aiEmbedBuildVersion) return;
+      if (state === 'ready' || state === 'failed') {
+        aiEmbedBuildVersion = '';
+        if (state === 'ready') ensureAiVerseMatrix(versionId);
+        return;
+      }
+      if (state === 'building' && count > 0 && done < count) sendAiVerseChunk(versionId, done);
+    }
+
+    function aiQueryVectorFor(text) {
+      const api = aiEmbeddings();
+      if (!api) return null;
+      /* Ask for this window's vector, then use whatever has already arrived.
+         The first look at a window usually has none; the second does, which is
+         the same "one detection old" trade Studio makes with its 150 ms cap. */
+      api.requestQueryVector(text).catch(() => {});
+      return api.cachedQueryVector(text);
+    }
+
     function detectAiScriptureFromTranscript(payload, versionId, isFinal) {
       const detector = getAiLiveScriptureDetector();
       const text = String(payload && payload.text || '').trim();
@@ -452,7 +562,9 @@
       const detection = detector.detectTranscript(text, versionId, {
         isFinal,
         limit: AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS,
-        fallbackContext: getCurrentBibleChapterContext()
+        fallbackContext: getCurrentBibleChapterContext(),
+        queryVector: aiQueryVectorFor(text),
+        matrix: ensureAiVerseMatrix(versionId)
       });
       if (detection.directMatches && detection.directMatches.length) {
         const directMatches = detection.directMatches.slice(0, AI_LIVE_SCRIPTURE_MAX_SUGGESTIONS);
@@ -1029,6 +1141,17 @@
         }
         return;
       }
+      if (d.type === 'ai:embed-vector') {
+        const api = aiEmbeddings();
+        if (api) { try { api.handleEmbedVector(d); } catch (_) {} }
+        return;
+      }
+      if (d.type === 'ai:verse-vectors') {
+        const api = aiEmbeddings();
+        if (api) { try { api.handleVerseVectors(d); } catch (_) {} }
+        advanceAiVerseBuild(d);
+        return;
+      }
       if (d.type === 'ai:scripture') {
         if (getAiHudSettings().aiMode === 'song') {
           updateAiLiveScriptureHud({ mode: 'song', transcript: String(d.text || '') });
@@ -1102,6 +1225,7 @@
         }
 
         const versionId = requestedVersionId || getPreferredAiLiveScriptureVersion(d);
+        ensureAiVerseBuild(versionId);
         const detected = detectAiScriptureFromTranscript(d, versionId, isFinal);
         const bestHit = detected.bestHit;
         const suggestions = detected.suggestions;

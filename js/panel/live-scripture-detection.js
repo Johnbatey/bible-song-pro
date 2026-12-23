@@ -1149,6 +1149,40 @@
       return [];
     }
 
+    /* Studio's hybrid rerank, ported: reorder the candidates BM25 already
+       admitted, and change nothing else.
+
+       hybrid = 0.45 * bm25(normalised to the best hit) + 0.55 * cosine
+
+       The confidence is deliberately left where it was. The guess floor and the
+       two-look gate read that number, so the embedding half can promote a
+       paraphrase but cannot add a verse the gate would have refused — the same
+       property Studio's rerank has. */
+    const RERANK_WEIGHTS = { bm25: 0.45, embedding: 0.55 };
+
+    function rerankMatches(matches, queryVector, matrix) {
+      if (!matches.length || !queryVector || !matrix) return matches;
+      const best = matches.reduce((max, match) => Math.max(max, Number(match.confidence) || 0), 0);
+      const scored = matches.map((match) => {
+        const cosine = cosineFor(matrix, queryVector, match.book, match.chapter, match.verseStart);
+        if (cosine == null) return { match, hybrid: null };
+        const bm25 = best > 0 ? (Number(match.confidence) || 0) / best : 0;
+        return { match, hybrid: RERANK_WEIGHTS.bm25 * bm25 + RERANK_WEIGHTS.embedding * cosine };
+      });
+      /* A candidate the matrix does not cover keeps its BM25 place rather than
+         being pushed to the bottom on a number we do not have. */
+      const known = scored.filter((entry) => entry.hybrid != null).sort((a, b) => b.hybrid - a.hybrid);
+      if (!known.length) return matches;
+      const unknown = scored.filter((entry) => entry.hybrid == null).map((entry) => entry.match);
+      return known.map((entry) => entry.match).concat(unknown);
+    }
+
+    function cosineFor(matrix, queryVector, book, chapter, verse) {
+      const api = root.BSPVerseEmbeddings;
+      if (!api || typeof api.cosineFor !== 'function') return null;
+      return api.cosineFor(matrix, queryVector, book, chapter, verse);
+    }
+
     function detectTranscript(text, versionId, opts = {}) {
       const rawText = String(text == null ? '' : text);
       const direct = detectDirect(rawText, versionId, opts);
@@ -1173,7 +1207,8 @@
           allowPrefix: opts.allowPrefix !== false,
           citedBooks
         });
-      const admitted = confirmGuess(quotedMatches);
+      const reranked = rerankMatches(quotedMatches, opts.queryVector, opts.matrix);
+      const admitted = confirmGuess(reranked);
       return {
         directMatches: [],
         quotedMatches: admitted,
