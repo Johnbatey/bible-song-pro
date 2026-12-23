@@ -87,28 +87,106 @@
       savePinnedBibleVersions(ids);
     }
 
-    /* The label an operator reads for a version. A bundled translation is known by
-       its id; an imported one carries the abbreviation its own file gave it, which
-       is what the reference app shows and what fits in the bar. */
+    /* What the operator calls a translation, if they have renamed it. */
+    function getBibleVersionLabelEntry(id) {
+      const entry = bibleVersionLabels && bibleVersionLabels[id];
+      if (!entry || typeof entry !== 'object') return null;
+      const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+      const abbreviation = typeof entry.abbreviation === 'string' ? entry.abbreviation.trim() : '';
+      return (name || abbreviation) ? { name, abbreviation } : null;
+    }
+
+    /* The label an operator reads for a version. Their own abbreviation wins,
+       then the one the file gave it, then the id. */
     function bibleVersionLabel(id) {
+      const renamed = getBibleVersionLabelEntry(id);
       const meta = bibleVersionMeta[id];
-      const abbreviation = meta && meta.abbreviation;
+      const abbreviation = (renamed && renamed.abbreviation) || (meta && meta.abbreviation);
       if (!abbreviation) return id;
       /* Two versions can shorten to the same label — an import named "English
          KJV" beside the bundled KJV both read KJV — and two identical buttons are
          one button an operator cannot tell apart. The id disambiguates. */
       const clash = Object.keys(bibles).some((other) => {
         if (other === id) return false;
+        const otherRenamed = getBibleVersionLabelEntry(other);
         const otherMeta = bibleVersionMeta[other];
-        const otherLabel = (otherMeta && otherMeta.abbreviation) || other;
+        const otherLabel = (otherRenamed && otherRenamed.abbreviation) || (otherMeta && otherMeta.abbreviation) || other;
         return otherLabel === abbreviation;
       });
       return clash ? id : abbreviation;
     }
 
     function bibleVersionTitle(id) {
+      const renamed = getBibleVersionLabelEntry(id);
+      if (renamed && renamed.name) return renamed.name;
       const meta = bibleVersionMeta[id];
       return (meta && meta.displayName) || id;
+    }
+
+    /* A translation that ships with the panel is not the operator's to delete:
+       there is no file behind it to remove, and no way back except a reset. An
+       imported one is theirs. The manifest script is only fetched when the
+       library needs seeding, so the record of what was seeded is the source
+       that is always there. */
+    function isBundledBibleVersion(id) {
+      if (!id) return false;
+      const manifest = Array.isArray(window.BSP_BUNDLED_BIBLES) ? window.BSP_BUNDLED_BIBLES : [];
+      if (manifest.includes(id)) return true;
+      if (typeof getSeededDefaultBibles === 'function') {
+        return getSeededDefaultBibles().includes(id);
+      }
+      return false;
+    }
+
+    /* Rename a translation. Only the label is stored — the id every saved scene
+       and projected reference resolves through is untouched — and empty fields
+       mean "go back to what the file calls it", so clearing them is the reset. */
+    function setBibleVersionLabel(id, { name, abbreviation } = {}) {
+      if (!id || !bibles[id]) return { ok: false, error: 'Translation not found' };
+      const cleanName = String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, 80);
+      const cleanAbbreviation = String(abbreviation == null ? '' : abbreviation).replace(/\s+/g, ' ').trim().slice(0, 24);
+      if (!bibleVersionLabels || typeof bibleVersionLabels !== 'object') bibleVersionLabels = {};
+      if (cleanName || cleanAbbreviation) {
+        bibleVersionLabels[id] = { name: cleanName, abbreviation: cleanAbbreviation };
+      } else {
+        delete bibleVersionLabels[id];
+      }
+      saveToStorageDebounced();
+      renderVersionBar();
+      if (typeof renderFooterBibleVersionPopover === 'function') renderFooterBibleVersionPopover();
+      if (typeof updateBibleLists === 'function') updateBibleLists();
+      if (typeof renderSongs === 'function') renderSongs();
+      return { ok: true, label: getBibleVersionLabelEntry(id) };
+    }
+
+    /* Remove an imported translation. A bundled id is refused by name, because
+       the text is not ours to delete and the panel has no way to fetch it back. */
+    function deleteBibleVersion(id) {
+      if (!id) return { ok: false, error: 'No version specified' };
+      if (!bibles[id]) return { ok: false, error: 'Translation not found' };
+      if (isBundledBibleVersion(id)) {
+        return {
+          ok: false,
+          error: `${bibleVersionTitle(id)} is a bundled translation and cannot be deleted.`
+        };
+      }
+      delete bibles[id];
+      delete bibleVersionMeta[id];
+      if (bibleVersionLabels && bibleVersionLabels[id]) delete bibleVersionLabels[id];
+      if (typeof clearBibleSearchCache === 'function') clearBibleSearchCache(id);
+      if (activeBibleVersion === id) {
+        const remaining = Object.keys(bibles);
+        activeBibleVersion = remaining.length ? remaining[0] : null;
+      }
+      idbDelete(STORE_BIBLES, id).catch(() => {});
+      saveState();
+      saveToStorageDebounced();
+      renderVersionBar();
+      renderSongs();
+      updateBibleLists();
+      if (isLive) scheduleLiveUpdate();
+      if (typeof renderFooterBibleVersionPopover === 'function') renderFooterBibleVersionPopover();
+      return { ok: true, versionId: id };
     }
 
     function renderVersionBar() {
@@ -1154,14 +1232,14 @@
     }
 
     function bundledBibleIds() {
-      return new Set(Array.isArray(window.BSP_BUNDLED_BIBLES) ? window.BSP_BUNDLED_BIBLES : []);
+      return new Set(Object.keys(bibles).filter((id) => isBundledBibleVersion(id)));
     }
 
     function existingBibleVersions() {
       const bundled = bundledBibleIds();
       return Object.keys(bibles).map((id) => ({
         id,
-        name: (bibleVersionMeta[id] && bibleVersionMeta[id].displayName) || id,
+        name: bibleVersionTitle(id),
         isUser: !bundled.has(id)
       }));
     }
