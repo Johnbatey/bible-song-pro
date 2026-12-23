@@ -649,8 +649,6 @@
       }
     }
 
-    let dragIndex = null;
-
     function renderBibleSearchRefusal(message) {
       const list = document.getElementById('song-list');
       if (!list) return;
@@ -1105,6 +1103,440 @@
       };
     })();
 
+    /* ══════════════════════════════════════════════
+       Setlist rows — the reference app's Queue dock
+       ══════════════════════════════════════════════
+       One row anatomy for both setlist surfaces (the sidebar's Setlist tab and
+       the focused Setlist workspace), so the two cannot drift apart: a drag
+       handle, the entry's type mark, its reference, then the row's own
+       actions. Re-ordering is the dock's too — the row follows the pointer and
+       its neighbours slide out of the way, so the gap under the pointer is
+       where the entry lands. */
+    const SETLIST_ROW_ICON_BIBLE = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="2" width="17" height="20" rx="2.6"/><path d="M7.75 7.2h8.5"/><path d="M7.75 10.6h5.8"/><path d="M3.5 14.8h17"/></svg>';
+    const SETLIST_ROW_ICON_SONG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+    const SETLIST_ROW_ICON_HANDLE = '<svg viewBox="0 0 10 14" width="10" height="14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="7" r="1.5"/><circle cx="8" cy="7" r="1.5"/><circle cx="2" cy="12" r="1.5"/><circle cx="8" cy="12" r="1.5"/></svg>';
+    const SETLIST_ROW_ICON_UP = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>';
+    const SETLIST_ROW_ICON_DOWN = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+    const SETLIST_ROW_ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+    const SETLIST_ROW_ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+    const SETLIST_ROW_ICON_REMOVE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    const SETLIST_ROW_ICON_ALERT = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+    /* A verse entry carries the version it was added from; a song entry does
+       not. That is the whole difference between the two rows. */
+    function setlistEntryKind(entry) {
+      if (!entry) return 'song';
+      return (entry.version || entry._metaKind === 'bible_verse') ? 'bible' : 'song';
+    }
+
+    function setlistEntryTitle(entry) {
+      const title = String((entry && entry.title) || '').trim();
+      return title || 'Untitled';
+    }
+
+    /* The version a verse entry was added from can leave the machine — a
+       bundled translation removed, a library deleted. The row says so in the
+       slot the dock uses for the same warning, and only once the version list
+       has loaded, so a slow boot cannot accuse every row. */
+    function setlistEntryMissingVersion(entry) {
+      if (setlistEntryKind(entry) !== 'bible') return '';
+      const version = String(entry.version || '').trim();
+      if (!version) return '';
+      if (typeof bibles !== 'object' || !bibles) return '';
+      if (!Object.keys(bibles).length) return '';
+      const installed = bibles[version];
+      if (Array.isArray(installed) && installed.length) return '';
+      return version;
+    }
+
+    function setlistRowIsLive(entry) {
+      return typeof isLive !== 'undefined' && isLive && currentItem === entry;
+    }
+
+    function buildSetlistRow(entry, index, opts = {}) {
+      const kind = setlistEntryKind(entry);
+      const title = setlistEntryTitle(entry);
+      const total = Number.isFinite(opts.total)
+        ? opts.total
+        : (Array.isArray(schedule) ? schedule.length : 0);
+      const live = setlistRowIsLive(entry);
+      const row = document.createElement('div');
+      row.className = 'song-item setlist-row' + (opts.active ? ' active' : '') + (live ? ' is-live' : '');
+      row.dataset.index = String(index);
+      row.dataset.setlistKind = kind;
+      row.tabIndex = 0;
+      row.setAttribute('role', 'listitem');
+      row.setAttribute('aria-label', t('setlist_row_label')
+        .replace('{title}', title)
+        .replace('{kind}', kind === 'bible' ? t('setlist_kind_bible') : t('setlist_kind_song'))
+        .replace('{index}', String(index + 1))
+        .replace('{total}', String(total))
+        + (live ? `, ${t('setlist_live')}` : ''));
+
+      const handle = document.createElement('span');
+      handle.className = 'setlist-row-handle';
+      handle.title = t('setlist_drag_hint');
+      handle.innerHTML = SETLIST_ROW_ICON_HANDLE;
+      row.appendChild(handle);
+
+      const mark = document.createElement('span');
+      mark.className = 'setlist-row-mark';
+      mark.title = kind === 'bible' ? t('setlist_kind_bible') : t('setlist_kind_song');
+      mark.innerHTML = kind === 'bible' ? SETLIST_ROW_ICON_BIBLE : SETLIST_ROW_ICON_SONG;
+      row.appendChild(mark);
+
+      const ref = document.createElement('span');
+      ref.className = 'setlist-row-ref';
+      ref.textContent = title;
+      row.appendChild(ref);
+
+      const missing = setlistEntryMissingVersion(entry);
+      if (missing) {
+        const badge = document.createElement('span');
+        badge.className = 'setlist-row-badge';
+        badge.title = t('setlist_missing_version_hint').replace('{version}', missing);
+        badge.innerHTML = SETLIST_ROW_ICON_ALERT;
+        const badgeText = document.createElement('span');
+        badgeText.textContent = t('setlist_missing_version').replace('{version}', missing);
+        badge.appendChild(badgeText);
+        row.appendChild(badge);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'setlist-row-actions';
+      const addAction = (name, icon, label, extraClass) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'setlist-row-btn' + (extraClass ? ' ' + extraClass : '');
+        btn.dataset.setlistAction = name;
+        btn.tabIndex = -1;
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = icon;
+        actions.appendChild(btn);
+        return btn;
+      };
+      const upBtn = addAction('up', SETLIST_ROW_ICON_UP, t('setlist_move_up'), 'setlist-row-btn-step');
+      const downBtn = addAction('down', SETLIST_ROW_ICON_DOWN, t('setlist_move_down'), 'setlist-row-btn-step');
+      const liveBtn = addAction(
+        'live',
+        live ? SETLIST_ROW_ICON_PAUSE : SETLIST_ROW_ICON_PLAY,
+        live ? t('setlist_take_down') : t('setlist_take_live'),
+        'setlist-row-btn-live'
+      );
+
+      addAction('remove', SETLIST_ROW_ICON_REMOVE, t('setlist_remove'), 'setlist-row-btn-remove');
+      upBtn.disabled = index <= 0;
+      downBtn.disabled = index >= total - 1;
+      row.appendChild(actions);
+
+      const selectRow = () => {
+        scheduleReturnTarget = buildScheduleRestoreTarget(entry);
+        buttonContextTab = 'schedule';
+        selectItem(index);
+        const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
+          ? getSetlistSettingsSnapshot()
+          : DEFAULT_SETLIST_SETTINGS;
+        if (setlistBehavior.autoGoLiveOnSelect) projectLive(true);
+      };
+      const takeLive = () => {
+        scheduleReturnTarget = buildScheduleRestoreTarget(entry);
+        buttonContextTab = 'schedule';
+        selectItem(index);
+        projectLive(true);
+      };
+
+      row.addEventListener('click', (event) => {
+        if (event.target && event.target.closest && event.target.closest('[data-setlist-action]')) return;
+        selectRow();
+      });
+      row.addEventListener('dblclick', (event) => {
+        if (event.target && event.target.closest && event.target.closest('[data-setlist-action]')) return;
+        takeLive();
+      });
+      row.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof window._openSidebarContextMenu !== 'function') return;
+        window._openSidebarContextMenu('schedule', entry, index, index, event.clientX, event.clientY);
+      });
+      actions.addEventListener('click', (event) => {
+        const btn = event.target && event.target.closest ? event.target.closest('[data-setlist-action]') : null;
+        if (!btn || btn.disabled) return;
+        event.stopPropagation();
+        const name = btn.dataset.setlistAction;
+        if (name === 'up') moveSetlistEntry(index, index - 1, { focus: row.parentElement && row.parentElement.id ? `#${row.parentElement.id}` : null });
+        else if (name === 'down') moveSetlistEntry(index, index + 1, { focus: row.parentElement && row.parentElement.id ? `#${row.parentElement.id}` : null });
+        else if (name === 'live') {
+          /* Read at the press, not at the paint: the panel can be taken down
+             from the footer while this row is on screen. */
+          if (setlistRowIsLive(entry)) clearOutput();
+          else takeLive();
+          renderSongs();
+        } else if (name === 'remove') removeFromSet(index, event);
+      });
+      return row;
+    }
+
+    /* One move, whichever surface asked for it: the sidebar tab and the
+       focused workspace both read the same schedule array. */
+    function moveSetlistEntry(from, to, opts = {}) {
+      if (!Array.isArray(schedule)) return false;
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return false;
+      if (from === to || from < 0 || to < 0 || from >= schedule.length || to >= schedule.length) return false;
+      const [moved] = schedule.splice(from, 1);
+      schedule.splice(to, 0, moved);
+      saveState();
+      saveToStorageDebounced();
+      renderSongs();
+      if (opts.focus) {
+        /* A timer, not a frame: with the output window in front this window is
+           hidden and Chromium stops requestAnimationFrame, which would leave
+           the keyboard with nowhere to land. The row is looked up again
+           because the render above replaced the list's children. */
+        const root = String(opts.focus);
+        setTimeout(() => {
+          const row = document.querySelector(`${root} .setlist-row[data-index="${to}"]`);
+          if (row) row.focus();
+        }, 0);
+      }
+      return true;
+    }
+
+    function buildSetlistEmptyState() {
+      const empty = document.createElement('div');
+      empty.className = 'setlist-empty';
+      const text = document.createElement('span');
+      text.className = 'setlist-empty-text';
+      const parts = t('setlist_empty').split('{plus}');
+      text.appendChild(document.createTextNode(parts[0] || ''));
+      const plus = document.createElement('strong');
+      plus.className = 'setlist-empty-plus';
+      plus.textContent = '+';
+      text.appendChild(plus);
+      text.appendChild(document.createTextNode(parts[1] || ''));
+      empty.appendChild(text);
+      const drop = document.createElement('span');
+      drop.className = 'setlist-empty-drop';
+      drop.textContent = t('setlist_drop_here');
+      empty.appendChild(drop);
+      return empty;
+    }
+
+    /* The dock's re-order: press a row, and once the pointer has travelled
+       past a few pixels the row follows it while its neighbours slide out of
+       the way. The row under the pointer's centre is the row it would swap
+       with, so the drop lands where the gap is. */
+    function bindSetlistReorder(container) {
+      if (!container || container.dataset.setlistReorderBound === '1') return;
+      container.dataset.setlistReorderBound = '1';
+      let drag = null;
+
+      const rowsIn = () => Array.from(container.querySelectorAll('.setlist-row'));
+
+      const clearDragStyles = () => {
+        rowsIn().forEach((row) => {
+          row.style.transform = '';
+          row.classList.remove('setlist-row-dragging');
+        });
+      };
+
+      const prefersReducedMotion = () => {
+        try {
+          return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (_) {
+          return false;
+        }
+      };
+
+      const paint = () => {
+        if (!drag) return;
+        /* With motion turned down the rows stay put and the drop still lands
+           where the pointer is: the gap is the feedback, not the slide. */
+        if (prefersReducedMotion()) return;
+        const list = rowsIn();
+        const gap = parseFloat(getComputedStyle(container).rowGap || '0') || 0;
+        const shift = drag.itemHeight + gap;
+        list.forEach((row, index) => {
+          if (index === drag.startIndex) {
+            row.style.transform = `translateY(${drag.deltaY}px) scale(1.015)`;
+            return;
+          }
+          if (drag.startIndex < drag.overIndex && index > drag.startIndex && index <= drag.overIndex) {
+            row.style.transform = `translateY(-${shift}px)`;
+          } else if (drag.startIndex > drag.overIndex && index < drag.startIndex && index >= drag.overIndex) {
+            row.style.transform = `translateY(${shift}px)`;
+          } else {
+            row.style.transform = '';
+          }
+        });
+      };
+
+      /* Where focus goes back to after a move: the list this binding owns. */
+      const focusRoot = container.id ? `#${container.id}` : null;
+
+      container.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        const target = event.target;
+        if (!target || typeof target.closest !== 'function') return;
+        if (target.closest('button, input, textarea, a, select')) return;
+        const row = target.closest('.setlist-row');
+        if (!row || !container.contains(row)) return;
+        const list = rowsIn();
+        const startIndex = list.indexOf(row);
+        if (startIndex < 0) return;
+        const rects = list.map((el) => {
+          const rect = el.getBoundingClientRect();
+          return { height: rect.height, center: rect.top + rect.height / 2 };
+        });
+        drag = {
+          startIndex,
+          startY: event.clientY,
+          rects,
+          itemHeight: rects[startIndex] ? rects[startIndex].height : 34,
+          overIndex: startIndex,
+          deltaY: 0,
+          moved: false,
+          row
+        };
+
+        const onMove = (moveEvent) => {
+          if (!drag) return;
+          const deltaY = moveEvent.clientY - drag.startY;
+          if (!drag.moved && Math.abs(deltaY) > 3) {
+            drag.moved = true;
+            drag.row.classList.add('setlist-row-dragging');
+            container.classList.add('setlist-reordering');
+          }
+          if (!drag.moved) return;
+          moveEvent.preventDefault();
+          const anchor = drag.rects[drag.startIndex] ? drag.rects[drag.startIndex].center : 0;
+          const currentCenter = anchor + deltaY;
+          let overIndex = drag.startIndex;
+          let minDiff = Infinity;
+          drag.rects.forEach((rect, index) => {
+            const diff = Math.abs(rect.center - currentCenter);
+            if (diff < minDiff) {
+              minDiff = diff;
+              overIndex = index;
+            }
+          });
+          drag.deltaY = deltaY;
+          drag.overIndex = overIndex;
+          paint();
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          const info = drag;
+          drag = null;
+          container.classList.remove('setlist-reordering');
+          if (!info) return;
+          clearDragStyles();
+          if (info.moved && info.overIndex !== info.startIndex) {
+            moveSetlistEntry(info.startIndex, info.overIndex, { focus: focusRoot });
+          }
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+
+      /* The same move without a pointer: a focused row walks up and down the
+         list with the arrows, takes itself live with Enter and leaves with
+         Delete. The keys stop here so the panel's slide shortcuts do not also
+         fire. */
+      container.addEventListener('keydown', (event) => {
+        const target = event.target;
+        if (!target || typeof target.closest !== 'function') return;
+        const row = target.closest('.setlist-row');
+        if (!row || !container.contains(row)) return;
+        const list = rowsIn();
+        const index = list.indexOf(row);
+        if (index < 0) return;
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+          if (to < 0 || to >= list.length) return;
+          event.preventDefault();
+          event.stopPropagation();
+          moveSetlistEntry(index, to, { focus: focusRoot });
+          return;
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          row.click();
+          return;
+        }
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault();
+          event.stopPropagation();
+          removeFromSet(index, event);
+        }
+      });
+    }
+
+    /* A verse dragged out of the Bible list shows where it will land: the
+       dock's accent bar in the gap, and the empty state says what a drop
+       there does. The drop itself belongs to bindBibleVerseDropTarget. */
+    function bindSetlistDropIndicator(container) {
+      if (!container || container.dataset.setlistDropBound === '1') return;
+      container.dataset.setlistDropBound = '1';
+      let bar = null;
+
+      const emptyState = () => container.querySelector('.setlist-empty');
+
+      const hide = () => {
+        if (bar) {
+          bar.remove();
+          bar = null;
+        }
+        const empty = emptyState();
+        if (empty) empty.classList.remove('is-drop');
+      };
+
+      const show = (index) => {
+        const list = Array.from(container.querySelectorAll('.setlist-row'));
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.className = 'setlist-drop-bar';
+          bar.setAttribute('aria-hidden', 'true');
+        }
+        const before = list[index] || null;
+        if (before) container.insertBefore(bar, before);
+        else container.appendChild(bar);
+      };
+
+      container.addEventListener('dragover', (event) => {
+        if (typeof isBibleVerseDrag !== 'function' || !isBibleVerseDrag(event)) return;
+        const empty = emptyState();
+        if (empty) {
+          empty.classList.add('is-drop');
+          return;
+        }
+        const list = Array.from(container.querySelectorAll('.setlist-row'));
+        const y = event.clientY;
+        let index = list.length;
+        for (let i = 0; i < list.length; i += 1) {
+          const rect = list[i].getBoundingClientRect();
+          if (y < rect.top + rect.height / 2) {
+            index = i;
+            break;
+          }
+        }
+        show(index);
+      });
+      container.addEventListener('dragleave', (event) => {
+        if (event && event.target !== container) return;
+        hide();
+      });
+      container.addEventListener('drop', hide);
+      container.addEventListener('dragend', hide);
+    }
+
     function renderSongs() {
       const list = document.getElementById('song-list');
       if (!list) return;
@@ -1138,9 +1570,29 @@
       }
       const frag = document.createDocumentFragment();
       const navMirrorItems = [];
+      const isScheduleUi = (sidebarTab === 'schedule' && buttonContextTab === 'schedule');
       displayList.forEach((s, i) => {
         if (q && !getItemSearchableText(s).includes(q)) return;
         const itemIndex = (sidebarTab === 'bible' && displayIndices) ? displayIndices[i] : i;
+        if (isScheduleUi) {
+          const row = buildSetlistRow(s, itemIndex, {
+            active: currentItem === s,
+            total: Array.isArray(schedule) ? schedule.length : displayList.length
+          });
+          navMirrorItems.push({
+            row,
+            title: s.title || '',
+            snippet: '',
+            active: currentItem === s,
+            activate: () => row.click(),
+            contextMenu: (clientX, clientY) => {
+              if (typeof window._openSidebarContextMenu !== 'function') return;
+              window._openSidebarContextMenu('schedule', s, itemIndex, itemIndex, clientX, clientY);
+            }
+          });
+          frag.appendChild(row);
+          return;
+        }
         const div = document.createElement('div');
         div.className = 'song-item' + (currentItem === s ? ' active' : '');
         div.dataset.index = String(itemIndex);
@@ -1149,60 +1601,22 @@
         const right = document.createElement('div');
         right.style.display = 'flex';
         right.style.alignItems = 'center';
-        const isScheduleUi = (sidebarTab === 'schedule' && buttonContextTab === 'schedule');
-        if (isScheduleUi) {
-          const handle = document.createElement('span');
-          handle.className = 'drag-handle'; handle.textContent = '☰';
-          right.appendChild(handle);
+        const add = document.createElement('span');
+        add.style.color = 'var(--success)'; add.style.marginRight = '12px'; add.style.cursor = 'pointer'; add.textContent = '+';
+        add.onclick = (e) => addToSet(itemIndex, e);
+        right.appendChild(add);
+        if (sidebarTab !== 'bible') {
           const del = document.createElement('span');
-          del.style.cursor = 'pointer'; del.style.marginLeft = '12px'; del.textContent = '✕';
-          del.onclick = (e) => { e.stopPropagation(); removeFromSet(i, e) };
+          del.style.cursor = 'pointer'; del.textContent = '✕';
+          del.onclick = (e) => deleteItem(itemIndex, e);
           right.appendChild(del);
-          div.draggable = true;
-          div.addEventListener('dragstart', (e) => { dragIndex = i; div.classList.add('dragging') });
-          div.addEventListener('dragend', () => { dragIndex = null; div.classList.remove('dragging'); [...list.children].forEach(ch => ch.classList.remove('drop-target')) });
-          div.addEventListener('dragover', (e) => { e.preventDefault(); div.classList.add('drop-target') });
-          div.addEventListener('dragleave', () => div.classList.remove('drop-target'));
-          div.addEventListener('drop', (e) => { e.preventDefault(); div.classList.remove('drop-target'); if (dragIndex == null || dragIndex === i) return; const item = schedule.splice(dragIndex, 1)[0]; schedule.splice(i, 0, item); saveState(); saveToStorageDebounced(); renderSongs() });
-        } else {
-          const add = document.createElement('span');
-          add.style.color = 'var(--success)'; add.style.marginRight = '12px'; add.style.cursor = 'pointer'; add.textContent = '+';
-          add.onclick = (e) => addToSet(itemIndex, e);
-          right.appendChild(add);
-          if (sidebarTab !== 'bible') {
-            const del = document.createElement('span');
-            del.style.cursor = 'pointer'; del.textContent = '✕';
-            del.onclick = (e) => deleteItem(itemIndex, e);
-            right.appendChild(del);
-          }
         }
         div.appendChild(left);
         div.appendChild(right);
-        if (sidebarTab === 'schedule' && buttonContextTab === 'schedule') {
-          const scheduleTarget = buildScheduleRestoreTarget(s);
-          div.onclick = () => {
-            scheduleReturnTarget = scheduleTarget;
-            buttonContextTab = 'schedule';
-            selectItem(itemIndex);
-            const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
-              ? getSetlistSettingsSnapshot()
-              : DEFAULT_SETLIST_SETTINGS;
-            if (setlistBehavior.autoGoLiveOnSelect) {
-              projectLive(true);
-            }
-          };
-          div.ondblclick = () => {
-            scheduleReturnTarget = scheduleTarget;
-            buttonContextTab = 'schedule';
-            selectItem(itemIndex);
-            projectLive(true);
-          };
-        } else {
-          div.onclick = () => {
-            buttonContextTab = sidebarTab;
-            selectItem(itemIndex);
-          };
-        }
+        div.onclick = () => {
+          buttonContextTab = sidebarTab;
+          selectItem(itemIndex);
+        };
         /* ── Right-click context menu ── */
         div.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -1216,12 +1630,6 @@
           snippet: '',
           active: currentItem === s,
           activate: () => {
-            if (sidebarTab === 'schedule' && buttonContextTab === 'schedule') {
-              scheduleReturnTarget = buildScheduleRestoreTarget(s);
-              buttonContextTab = 'schedule';
-              selectItem(itemIndex);
-              return;
-            }
             buttonContextTab = sidebarTab;
             selectItem(itemIndex);
           },
@@ -1232,16 +1640,30 @@
         });
         frag.appendChild(div);
       });
+      /* An empty setlist says what to do about it, and takes a verse dropped
+         on it — the dock's empty state, in this panel's words. */
+      if (isScheduleUi && !frag.childNodes.length && !(Array.isArray(schedule) && schedule.length)) {
+        frag.appendChild(buildSetlistEmptyState());
+      }
       list.appendChild(frag);
       list._navMirrorItems = navMirrorItems;
       if (typeof window._refreshNavMirrorResults === 'function') {
         window._refreshNavMirrorResults();
       }
+      if (isScheduleUi) {
+        list.dataset.setlist = '1';
+        list.setAttribute('role', 'list');
+        bindSetlistReorder(list);
+        bindSetlistDropIndicator(list);
+      } else if (list.dataset.setlist) {
+        delete list.dataset.setlist;
+        list.removeAttribute('role');
+      }
       /* The sidebar's setlist takes a verse dragged out of the Bible list too. */
       if (sidebarTab === 'schedule' && typeof bindBibleVerseDropTarget === 'function') {
         bindBibleVerseDropTarget(list, (event) => (
           typeof scheduleDropIndexFrom === 'function'
-            ? scheduleDropIndexFrom(event, '.song-item')
+            ? scheduleDropIndexFrom(event, '.setlist-row')
             : null
         ));
       }

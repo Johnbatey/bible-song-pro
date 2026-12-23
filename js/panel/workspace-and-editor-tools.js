@@ -2234,89 +2234,38 @@
       panel.setAttribute('aria-hidden', 'false');
       const activeScheduleIndex = (sidebarTab === 'schedule' && buttonContextTab === 'schedule') ? currentIndex : -1;
       const entries = Array.isArray(schedule) ? schedule : [];
-      const itemsHtml = entries.length ? entries.map((entry, idx) => {
-        const isActive = idx === activeScheduleIndex;
-        const previewSource = String(entry?.content || entry?.text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
-        const preview = esc(previewSource || (entry?.title || 'Untitled'));
-        const title = esc(entry?.title || `Item ${idx + 1}`);
-        return `
-          <div class="focused-main-item${isActive ? ' active' : ''}" data-focused-schedule-index="${idx}">
-            <div class="focused-main-item-copy">
-              <div class="focused-main-item-title">${title}</div>
-              <div class="focused-main-item-preview">${preview}</div>
-            </div>
-            <div class="focused-main-item-actions">
-              <button type="button" class="btn focused-main-mini-btn" data-focused-action="live" data-focused-schedule-index="${idx}">Live</button>
-            </div>
-          </div>
-        `;
-      }).join('') : `<div class="focused-main-empty">Setlist is empty. Add songs or Bible verses from the sidebar and they will appear here.</div>`;
-
       panel.innerHTML = `
         <div class="focused-main-shell">
           <div class="focused-main-header">
             <div class="focused-main-title">Setlist Workspace</div>
             <div class="focused-main-subtitle">${entries.length} item${entries.length === 1 ? '' : 's'}</div>
           </div>
-          <div class="focused-main-list">${itemsHtml}</div>
+          <div class="focused-main-list" id="focused-setlist-list" role="list"></div>
         </div>
       `;
+      const list = panel.querySelector('.focused-main-list');
+      if (!list) return;
+      /* The same rows the sidebar's Setlist tab draws, so a queued song and a
+         queued verse read the same on both surfaces. */
+      if (!entries.length) {
+        list.appendChild(buildSetlistEmptyState());
+      } else {
+        entries.forEach((entry, idx) => {
+          list.appendChild(buildSetlistRow(entry, idx, {
+            active: idx === activeScheduleIndex,
+            total: entries.length
+          }));
+        });
+      }
+      bindSetlistReorder(list);
+      bindSetlistDropIndicator(list);
       /* A verse dragged out of the Bible list lands where it is dropped here. */
       if (typeof bindBibleVerseDropTarget === 'function') {
-        bindBibleVerseDropTarget(panel.querySelector('.focused-main-list'), (event) => (
+        bindBibleVerseDropTarget(list, (event) => (
           typeof scheduleDropIndexFrom === 'function'
-            ? scheduleDropIndexFrom(event, '.focused-main-item')
+            ? scheduleDropIndexFrom(event, '.setlist-row')
             : null
         ));
-      }
-    }
-
-    function handleFocusedSchedulePanelAction(action, idx) {
-      const index = Number(idx);
-      if (!Number.isFinite(index) || index < 0 || index >= schedule.length) return;
-      const entry = schedule[index];
-      if (!entry) return;
-      if (action === 'select') {
-        scheduleReturnTarget = buildScheduleRestoreTarget(entry);
-        buttonContextTab = 'schedule';
-        selectItem(index);
-        const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
-          ? getSetlistSettingsSnapshot()
-          : DEFAULT_SETLIST_SETTINGS;
-        if (setlistBehavior.autoGoLiveOnSelect) {
-          projectLive(true);
-        }
-        return;
-      }
-      if (action === 'live') {
-        scheduleReturnTarget = buildScheduleRestoreTarget(entry);
-        buttonContextTab = 'schedule';
-        selectItem(index);
-        projectLive(true);
-        return;
-      }
-      if (action === 'remove') {
-        schedule.splice(index, 1);
-        saveState();
-        saveToStorageDebounced();
-        renderSongs();
-        showToast('Removed from setlist');
-        return;
-      }
-      if (action === 'up' && index > 0) {
-        const moved = schedule.splice(index, 1)[0];
-        schedule.splice(index - 1, 0, moved);
-        saveState();
-        saveToStorageDebounced();
-        renderSongs();
-        return;
-      }
-      if (action === 'down' && index < schedule.length - 1) {
-        const moved = schedule.splice(index, 1)[0];
-        schedule.splice(index + 1, 0, moved);
-        saveState();
-        saveToStorageDebounced();
-        renderSongs();
       }
     }
 
@@ -2665,29 +2614,6 @@
       if (!container || container.dataset.sectionNavBound === '1') return;
       container.dataset.sectionNavBound = '1';
       container.addEventListener('scroll', syncActiveSectionChipFromScroll, { passive: true });
-    }
-
-    function setupFocusedMainPanelEvents() {
-      const panel = document.getElementById('focused-main-panel');
-      if (!panel || panel.dataset.bound === '1') return;
-      panel.dataset.bound = '1';
-      panel.addEventListener('click', (event) => {
-        const actionBtn = event.target.closest('[data-focused-action]');
-        if (actionBtn) {
-          event.stopPropagation();
-          handleFocusedSchedulePanelAction(actionBtn.dataset.focusedAction, actionBtn.dataset.focusedScheduleIndex);
-          return;
-        }
-        const row = event.target.closest('[data-focused-schedule-index]');
-        if (row) {
-          handleFocusedSchedulePanelAction('select', row.dataset.focusedScheduleIndex);
-        }
-      });
-      panel.addEventListener('dblclick', (event) => {
-        const row = event.target.closest('[data-focused-schedule-index]');
-        if (!row) return;
-        handleFocusedSchedulePanelAction('live', row.dataset.focusedScheduleIndex);
-      });
     }
 
     function shouldUseDockedSidebarLayout() {
