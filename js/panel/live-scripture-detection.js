@@ -91,9 +91,34 @@
     ASV: ['asv', 'american standard version', 'american standard'],
     Darby: ['dby', 'darby', 'darby translation'],
     YLT: ['ylt', 'youngs literal', 'young s literal translation'],
-    LSG: ['lsg', 'louis segond', 'segond'],
+    /* "Louis Segond" is a French name and every local model mishears it —
+       "Louis second", "Louie Second", "Louis II", "louis sagham". The
+       mishearings are listed here rather than in the transcript normaliser
+       because this table is the only place a version name is read, and the
+       intent gate above already keeps them out of ordinary speech. */
+    LSG: ['lsg', 'louis segond', 'segond', 'louis second', 'louie second', 'louis ii', 'louis sagham'],
     OST: ['ost', 'ostervald'],
-    RV1909: ['rvr', 'reina valera', 'rv1909', 'valera']
+    RV1909: ['rvr', 'reina valera', 'rv1909', 'valera'],
+    AMP: ['amp', 'amplified', 'amplified bible']
+  };
+
+  /* The name a person would recognise, for the message that says a version is
+     not installed. The id alone ("NLT") is not enough to tell an operator what
+     they asked for and did not get. */
+  const VERSION_LABELS = {
+    KJV: 'King James Version',
+    NKJV: 'New King James Version',
+    NASB: 'New American Standard Bible',
+    NLT: 'New Living Translation',
+    NIV: 'New International Version',
+    ESV: 'English Standard Version',
+    ASV: 'American Standard Version',
+    Darby: 'Darby Translation',
+    YLT: "Young's Literal Translation",
+    LSG: 'Louis Segond',
+    OST: 'Ostervald',
+    RV1909: 'Reina Valera 1909',
+    AMP: 'Amplified Bible'
   };
 
   function normalizeCommandText(value) {
@@ -122,7 +147,16 @@
      translation the next verse should be read from. An intent word or a
      version word has to be there before any alias is looked for, so a sermon
      that happens to say "bible" switches nothing, and the longest alias wins
-     so "new king james" beats "king james". */
+     so "new king james" beats "king james".
+   *
+   * The candidates come from the whole table, not only from the versions that
+   * are installed. That is what lets a request for a version the operator does
+   * not have be answered by name — "New Living Translation is not installed" —
+   * instead of doing nothing, and it is what stops "New King James Version"
+   * being read as "King James Version" when NKJV is not installed: the longer
+   * alias matches first and is then reported as missing, rather than the
+   * shorter one matching the tail of the phrase and switching to the wrong
+   * translation. `available` says which of the two the caller has. */
   function detectVersionRequest(transcript, availableVersions) {
     const normalized = normalizeCommandText(transcript);
     if (!normalized) return null;
@@ -131,20 +165,32 @@
     if (!hasIntent && !hasContext) return null;
     const available = Array.isArray(availableVersions) ? availableVersions : [];
     if (!available.length) return null;
-    const candidates = [];
+    const installed = new Set();
     available.forEach((entry) => {
       const id = String(entry && entry.id != null ? entry.id : entry || '').trim();
-      if (!id) return;
-      const aliases = new Set([id.toLowerCase()]);
-      (VERSION_ALIASES[id] || []).forEach((alias) => aliases.add(alias));
-      aliases.forEach((alias) => {
-        const clean = String(alias || '').trim();
-        if (clean) candidates.push({ id, alias: clean });
-      });
+      if (id) installed.add(id);
     });
+    if (!installed.size) return null;
+    const candidates = [];
+    const add = (id, alias) => {
+      const clean = String(alias || '').trim().toLowerCase();
+      if (clean) candidates.push({ id, alias: clean });
+    };
+    Object.keys(VERSION_ALIASES).forEach((id) => {
+      add(id, id);
+      VERSION_ALIASES[id].forEach((alias) => add(id, alias));
+    });
+    /* An imported translation can have an id the table has never heard of, so
+       its own id is a candidate too. */
+    installed.forEach((id) => add(id, id));
     candidates.sort((a, b) => b.alias.length - a.alias.length);
     const match = candidates.find(({ alias }) => new RegExp(`(^|\\s)${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`).test(normalized));
-    return match ? { versionId: match.id, label: match.id } : null;
+    if (!match) return null;
+    return {
+      versionId: match.id,
+      label: VERSION_LABELS[match.id] || match.id,
+      available: installed.has(match.id)
+    };
   }
 
   function getApi() {

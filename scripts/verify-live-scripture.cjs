@@ -443,8 +443,59 @@ test('a spoken version request names the translation, and only when asked', () =
   /* No intent and no version word: a sermon that says "bible" switches nothing. */
   assert.strictEqual(request('we are going to read from the word of god today'), null);
   assert.strictEqual(request('turn with me to John chapter three verse sixteen'), null);
-  /* A version that is not loaded cannot be requested. */
-  assert.strictEqual(request('read from the King James', ['NASB']), null);
+});
+
+test('a version that is not installed is named, not silently ignored', () => {
+  /* The bundle is KJV only. A request for anything else has to come back with
+     the version the speaker asked for and `available: false`, so the caller can
+     say so by name instead of doing nothing. */
+  const onlyKjv = ['KJV'];
+  const hit = (text, list = onlyKjv) => live.detectVersionRequest(text, list);
+
+  assert.deepStrictEqual(
+    { ...hit('use the New Living Translation') },
+    { versionId: 'NLT', label: 'New Living Translation', available: false }
+  );
+  assert.strictEqual(hit('switch to the New International Version').versionId, 'NIV');
+  assert.strictEqual(hit('let us read in the English Standard Version').versionId, 'ESV');
+  assert.strictEqual(hit('read from the New American Standard Bible').versionId, 'NASB');
+  assert.strictEqual(hit('give me the Amplified').versionId, 'AMP');
+  assert.strictEqual(hit('give me the Amplified').label, 'Amplified Bible');
+  assert.strictEqual(hit('read from the King James').available, true);
+});
+
+test('New King James is never read as King James when NKJV is missing', () => {
+  /* The bug this replaces: with KJV alone the candidates were KJV's aliases, so
+     "king james version" matched the tail of "new king james version" and the
+     operator silently got the wrong translation. */
+  const hit = live.detectVersionRequest('switch to the new king james version', ['KJV']);
+  assert.strictEqual(hit.versionId, 'NKJV');
+  assert.strictEqual(hit.available, false);
+  assert.strictEqual(hit.label, 'New King James Version');
+  /* With NKJV installed it switches, as before. */
+  const installed = live.detectVersionRequest('switch to the new king james version', ['KJV', 'NKJV']);
+  assert.strictEqual(installed.versionId, 'NKJV');
+  assert.strictEqual(installed.available, true);
+});
+
+test('an imported translation can be asked for by its own id', () => {
+  /* A library the alias table has never heard of is still requestable by the
+     name the panel knows it by. */
+  const hit = live.detectVersionRequest('read from the MSG', ['KJV', 'MSG']);
+  assert.strictEqual(hit.versionId, 'MSG');
+  assert.strictEqual(hit.available, true);
+  assert.strictEqual(hit.label, 'MSG');
+});
+
+test('the misheard Louis Segond still names the translation', () => {
+  /* Every local model mishears the French name; the aliases are the measured
+     spellings. */
+  ['read from the Louis Segond', 'read from the Louis second', 'read from the Louie Second',
+    'read from the Louis II', 'read from the louis sagham'].forEach((text) => {
+    const hit = live.detectVersionRequest(text, ['KJV', 'LSG']);
+    assert.ok(hit, `"${text}" should name a version`);
+    assert.strictEqual(hit.versionId, 'LSG', `"${text}"`);
+  });
 });
 
 // ---------------------------------------------------------------------------
