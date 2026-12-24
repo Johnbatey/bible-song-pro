@@ -524,6 +524,84 @@
     }
     .row.hidden { display: none; }
 
+    /* ---- Collapsible setup blocks ----------------------------------- */
+    .block {
+      display: grid;
+      gap: 0;
+    }
+    .block.hidden { display: none; }
+    .block-header {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      width: 100%;
+      min-height: 28px;
+      padding: 4px 0;
+      background: transparent;
+      border: 0;
+      border-radius: 4px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: color 140ms ease;
+    }
+    .block-header:active:not(:disabled) { transform: none; }
+    .block-title {
+      flex: 0 0 auto;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+    .block-value {
+      flex: 1 1 auto;
+      min-width: 0;
+      text-align: right;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .block-header:hover .block-value { color: var(--ink); }
+    .studio-section-chevron {
+      flex: 0 0 auto;
+      color: var(--ink-3);
+      transition: transform 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+    }
+    .studio-section-chevron.open { transform: rotate(0deg); }
+    .studio-section-chevron.closed { transform: rotate(-90deg); }
+    .block-body {
+      display: grid;
+      gap: 6px;
+      padding-top: 8px;
+    }
+    /* The reveal is Studio's own: the ground grows while the controls fade
+       in, and the content stays mounted so closing plays it backwards. */
+    .studio-reveal {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out;
+    }
+    .studio-reveal.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .studio-reveal-clip {
+      overflow: hidden;
+      min-height: 0;
+    }
+
     .mode-note {
       flex: 0 0 auto;
       font-size: 10px;
@@ -535,7 +613,6 @@
       flex-direction: column;
       align-items: stretch;
       gap: var(--s2);
-      padding-left: 72px;
     }
     #local-model-status {
       font-size: 11px;
@@ -729,7 +806,9 @@
       select,
       input,
       .state-rule,
-      #local-model-progress-fill {
+      #local-model-progress-fill,
+      .studio-reveal,
+      .studio-section-chevron {
         transition-duration: 1ms;
       }
       button:active:not(:disabled),
@@ -780,13 +859,35 @@
   </section>
 
   <section class="drawer">
-    <div class="row">
-      <label for="engine-select">Engine</label>
-      <select id="engine-select">
-        <option value="local">Local (this computer)</option>
-        <option value="deepgram">Cloud (Deepgram)</option>
-        <option value="stub">Stub (demo)</option>
-      </select>
+    <div class="block" id="engine-block">
+      <button type="button" class="block-header" id="engine-block-toggle" aria-expanded="true" aria-controls="engine-block-reveal">
+        <span class="block-title">Engine</span>
+        <span class="block-value" id="engine-block-value">Local</span>
+        <span class="studio-section-chevron open" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
+      <div class="studio-reveal open" id="engine-block-reveal">
+        <div class="studio-reveal-clip">
+          <div class="block-body">
+            <div class="row">
+              <label for="engine-select" class="sr-only">Engine</label>
+              <select id="engine-select">
+                <option value="local">Local (this computer)</option>
+                <option value="deepgram">Cloud (Deepgram)</option>
+                <option value="stub">Stub (demo)</option>
+              </select>
+            </div>
+
+            <div class="row hidden" id="apikey-row">
+              <label for="api-key">API key</label>
+              <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="row" id="input-mode-row">
@@ -798,46 +899,75 @@
       <span class="mode-note" id="input-mode-note">Local mic</span>
     </div>
 
-    <div class="row hidden" id="apikey-row">
-      <label for="api-key">API key</label>
-      <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
-    </div>
-
-    <div class="row hidden" id="local-model-row">
-      <label for="local-model-select">Model</label>
-      <select id="local-model-select">
-        <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
-        <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
-        <option value="Xenova/whisper-tiny.en">Whisper Tiny (English) · 42MB download</option>
-        <option value="Xenova/whisper-tiny">Whisper Tiny (multilingual) · 43MB download</option>
-        <option value="Xenova/whisper-base">Whisper Base (multilingual) · 78MB download</option>
-        <option value="nvidia/parakeet-tdt-0.6b-v3">Parakeet TDT 0.6B v3 · 466MB download</option>
-      </select>
-      <button id="local-model-download" type="button" class="ghost compact">Download</button>
-    </div>
-
-    <div class="row hidden" id="cloud-model-row">
-      <label for="cloud-model-select">Model</label>
-      <select id="cloud-model-select">
-        <option value="nova-2" selected>Nova 2 (recommended)</option>
-        <option value="nova-3">Nova 3</option>
-      </select>
-    </div>
-
-    <div class="row" id="local-status-row" style="display:none">
-      <div id="local-model-status">No local model loaded yet.</div>
-      <div id="local-model-progress" style="display:none">
-        <div id="local-model-progress-fill" style="width:0"></div>
-      </div>
-      <div id="local-model-licence"></div>
-    </div>
-
-    <div class="row hidden" id="mic-row">
-      <label for="mic-select">Mic</label>
-      <select id="mic-select"><option value="">Default microphone</option></select>
-      <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+    <div class="block" id="model-block">
+      <button type="button" class="block-header" id="model-block-toggle" aria-expanded="true" aria-controls="model-block-reveal">
+        <span class="block-title">Model</span>
+        <span class="block-value" id="model-block-value">Moonshine Base</span>
+        <span class="studio-section-chevron open" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
       </button>
+      <div class="studio-reveal open" id="model-block-reveal">
+        <div class="studio-reveal-clip">
+          <div class="block-body">
+            <div class="row hidden" id="local-model-row">
+              <label for="local-model-select" class="sr-only">Model</label>
+              <select id="local-model-select">
+                <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
+                <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
+                <option value="Xenova/whisper-tiny.en">Whisper Tiny (English) · 42MB download</option>
+                <option value="Xenova/whisper-tiny">Whisper Tiny (multilingual) · 43MB download</option>
+                <option value="Xenova/whisper-base">Whisper Base (multilingual) · 78MB download</option>
+                <option value="nvidia/parakeet-tdt-0.6b-v3">Parakeet TDT 0.6B v3 · 466MB download</option>
+              </select>
+              <button id="local-model-download" type="button" class="ghost compact">Download</button>
+            </div>
+
+            <div class="row hidden" id="cloud-model-row">
+              <label for="cloud-model-select" class="sr-only">Model</label>
+              <select id="cloud-model-select">
+                <option value="nova-2" selected>Nova 2 (recommended)</option>
+                <option value="nova-3">Nova 3</option>
+              </select>
+            </div>
+
+            <div class="row" id="local-status-row" style="display:none">
+              <div id="local-model-status">No local model loaded yet.</div>
+              <div id="local-model-progress" style="display:none">
+                <div id="local-model-progress-fill" style="width:0"></div>
+              </div>
+              <div id="local-model-licence"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block" id="mic-block">
+      <button type="button" class="block-header" id="mic-block-toggle" aria-expanded="true" aria-controls="mic-block-reveal">
+        <span class="block-title">Mic</span>
+        <span class="block-value" id="mic-block-value">Default microphone</span>
+        <span class="studio-section-chevron open" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
+      <div class="studio-reveal open" id="mic-block-reveal">
+        <div class="studio-reveal-clip">
+          <div class="block-body">
+            <div class="row hidden" id="mic-row">
+              <label for="mic-select" class="sr-only">Mic</label>
+              <select id="mic-select"><option value="">Default microphone</option></select>
+              <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="remote">
@@ -921,6 +1051,12 @@
       liveChip: document.getElementById('live-chip'),
       stateWord: document.getElementById('state-word'),
       engineSelect: document.getElementById('engine-select'),
+      engineBlock: document.getElementById('engine-block'),
+      engineBlockValue: document.getElementById('engine-block-value'),
+      modelBlock: document.getElementById('model-block'),
+      modelBlockValue: document.getElementById('model-block-value'),
+      micBlock: document.getElementById('mic-block'),
+      micBlockValue: document.getElementById('mic-block-value'),
       apikeyRow: document.getElementById('apikey-row'),
       apiKey: document.getElementById('api-key'),
       micRow: document.getElementById('mic-row'),
@@ -1064,6 +1200,7 @@
           els.apiKey.value = '';
           renderMicOptions([], '');
           els.micSelect.value = '';
+          updateBlockValues();
         } finally {
           suppressRemoteDispatch = false;
         }
@@ -1365,6 +1502,74 @@
       return ENGINE_LABELS[key] || (key ? key : '—');
     }
 
+    function blockValueForModel() {
+      const kind = els.engineSelect.value;
+      if (kind === 'deepgram') {
+        const opt = els.cloudModelSelect.selectedOptions[0];
+        return opt ? String(opt.textContent || '').replace(/\s*\(recommended\)\s*$/i, '').trim() || '—' : '—';
+      }
+      if (kind === 'local') {
+        const opt = els.localModelSelect.selectedOptions[0];
+        return opt ? String(opt.textContent || '').split(' · ')[0].trim() || '—' : '—';
+      }
+      return 'Not used';
+    }
+
+    function blockValueForMic() {
+      const kind = els.engineSelect.value;
+      if (kind !== 'deepgram' && kind !== 'local') return 'Not used';
+      const opt = els.micSelect.selectedOptions[0];
+      return opt ? String(opt.textContent || '').trim() || 'Default microphone' : 'Default microphone';
+    }
+
+    function updateBlockValues() {
+      if (els.engineBlockValue) els.engineBlockValue.textContent = engineLabelFor(els.engineSelect.value);
+      if (els.modelBlockValue) els.modelBlockValue.textContent = blockValueForModel();
+      if (els.micBlockValue) els.micBlockValue.textContent = blockValueForMic();
+    }
+
+    function syncBlockVisibility() {
+      if (els.modelBlock) {
+        const modelVisible = !els.localModelRow.classList.contains('hidden') || !els.cloudModelRow.classList.contains('hidden');
+        els.modelBlock.classList.toggle('hidden', !modelVisible);
+      }
+      if (els.micBlock) {
+        els.micBlock.classList.toggle('hidden', els.micRow.classList.contains('hidden'));
+      }
+    }
+
+    function setBlockOpen(block, open) {
+      if (!block) return;
+      const header = block.querySelector('.block-header');
+      const reveal = block.querySelector('.studio-reveal');
+      const chevron = block.querySelector('.studio-section-chevron');
+      if (header) header.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (reveal) {
+        reveal.classList.toggle('open', open);
+        reveal.inert = !open;
+        reveal.setAttribute('aria-hidden', open ? 'false' : 'true');
+      }
+      if (chevron) {
+        chevron.classList.toggle('open', open);
+        chevron.classList.toggle('closed', !open);
+      }
+    }
+
+    function toggleBlock(block) {
+      if (!block) return;
+      const reveal = block.querySelector('.studio-reveal');
+      setBlockOpen(block, !(reveal && reveal.classList.contains('open')));
+    }
+
+    function initBlocks() {
+      [els.engineBlock, els.modelBlock, els.micBlock].forEach((block) => {
+        if (!block) return;
+        const header = block.querySelector('.block-header');
+        if (header) header.addEventListener('click', () => toggleBlock(block));
+        setBlockOpen(block, true);
+      });
+    }
+
     function setRunningUi(value) {
       running = !!value;
       if (running) {
@@ -1410,6 +1615,7 @@
       if (selectedId && safeInputs.some((d) => String(d && d.id || '') === selectedId)) {
         els.micSelect.value = selectedId;
       }
+      updateBlockValues();
     }
 
     function publishHelperState(reason = '') {
@@ -1479,6 +1685,7 @@
         } else if (allowInputFieldSync && typeof state.micId === 'string') {
           els.micSelect.value = state.micId;
         }
+        updateBlockValues();
         // The key never travels over the relay, so there is nothing to copy
         // from an incoming snapshot; each window keeps its own copy.
         if (typeof state.running === 'boolean') {
@@ -1540,6 +1747,7 @@
         els.micSelect.value = value;
         savedMicId = value;
         persistSetting({ micId: value });
+        updateBlockValues();
         logEntry(value ? `remote: mic -> ${value.slice(0, 12)}` : 'remote: mic -> default', 'info');
         restartEngineIfRunning();
         publishHelperState('setMicId');
@@ -1687,6 +1895,7 @@
         if (requested && els.localModelSelect.querySelector(`option[value="${requested}"]`)) {
           els.localModelSelect.value = requested;
           persistSetting({ localModelId: requested });
+          updateBlockValues();
         }
         const modelId = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
         const onState = ({ state, progress, message, level }) => updateLocalModelUi(state, progress, message, level);
@@ -1706,6 +1915,7 @@
         els.localModelSelect.value = value;
         persistSetting({ localModelId: value });
         updateLocalModelUi('idle', 0, '');
+        updateBlockValues();
         publishHelperState('setLocalModel');
         return;
       }
@@ -1715,6 +1925,7 @@
         if (!opt) return;
         els.cloudModelSelect.value = value;
         persistSetting({ cloudModelId: value });
+        updateBlockValues();
         publishHelperState('setCloudModel');
         restartEngineIfRunning();
         return;
@@ -1823,6 +2034,7 @@
         const mode = String(stored.inputMode || '');
         if (mode === 'remote' || mode === 'desktop') inputMode = mode;
       }
+      updateBlockValues();
     }
 
     async function loadPersistedSettings() {
@@ -1975,6 +2187,8 @@
           updateLocalModelUi(st.state, 0, st.message || '', st.level || '');
         }
       }
+      updateBlockValues();
+      syncBlockVisibility();
     }
 
     function updateLocalModelUi(state, progress, message, level) {
@@ -2056,12 +2270,14 @@
           } else {
             updateLocalModelUi(st.state, 0, '');
           }
+          updateBlockValues();
           publishHelperState('modelChange');
           restartEngineIfRunning();
         });
 
         els.cloudModelSelect.addEventListener('change', () => {
           persistSetting({ cloudModelId: els.cloudModelSelect.value });
+          updateBlockValues();
           publishHelperState('cloudModelChange');
           restartEngineIfRunning();
         });
@@ -2105,11 +2321,13 @@
       }
       savedMicId = els.micSelect.value || '';
       persistSetting({ micId: savedMicId });
+      updateBlockValues();
       if (!usesDesktopControlMode()) publishHelperState('micChange');
       restartEngineIfRunning();
     });
     if (els.inputModeRemote) els.inputModeRemote.addEventListener('click', () => setInputMode('remote'));
     if (els.inputModeDesktop) els.inputModeDesktop.addEventListener('click', () => setInputMode('desktop'));
+    initBlocks();
     refreshEngineRows();
 
     // ---- Mic device enumeration --------------------------------
