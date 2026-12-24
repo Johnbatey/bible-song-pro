@@ -161,20 +161,28 @@
       .trim();
   }
 
+  /* The transcript as the reference parser should read it.
+   *
+   * The cleanup here is punctuation and the shapes a transcript arrives in; the
+   * corrections a speech model needs — spoken numbers to digits, ordinals to
+   * numbered books, a misheard book name back to the book — belong to
+   * spoken-reference-normaliser.js, which every model's transcript goes through
+   * the same way. Keeping them there is what stops a model added next year
+   * needing its own special case here. */
   function normalizeTranscript(value) {
-    return String(value == null ? '' : value)
+    const cleaned = String(value == null ? '' : value)
       .toLowerCase()
       .replace(/([a-z])\s*-\s*([a-z])/g, '$1 $2')
-      .replace(/\bromance\b/g, 'romans')
-      .replace(/\bvasthen\b/g, 'verse ten')
-      .replace(/\b(verstain|bastain|basten)\b/g, 'verse ten')
-      .replace(/\b(v[ae]s+t?s?|vess|ves|versus)\b/g, 'verse')
       .replace(/\b(?:and\s+)?that'?s\s+([a-z0-9\- ]+)$/g, 'verse $1')
       .replace(/([a-z])\s*,\s*(?=\d)/g, '$1 ')
       .replace(/,(?!\s*\d)/g, ' ')
       .replace(/[()\[\];!?.]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    if (!cleaned) return cleaned;
+    const normaliser = root.BSPReferenceNormaliser;
+    if (!normaliser || typeof normaliser.normalize !== 'function') return cleaned;
+    return normaliser.normalize(cleaned).text;
   }
 
   function numberToWords(value) {

@@ -12,17 +12,31 @@ const assert = require('assert');
 const ROOT = path.join(__dirname, '..');
 const REF_MODULE_PATH = path.join(ROOT, 'js/panel/bible-reference.js');
 const LIVE_MODULE_PATH = path.join(ROOT, 'js/panel/live-scripture-detection.js');
+const NORMALISER_MODULE_PATH = path.join(ROOT, 'js/panel/spoken-reference-normaliser.js');
+const BOOK_TABLES_PATH = path.join(ROOT, 'js/shared/bible-book-translations.js');
 const KJV_PATH = path.join(ROOT, 'bibles/KJV.js');
 
-function loadModules() {
+/* `withNormaliser: false` loads the detector on its own, which is how the
+   tests that are about the detector's own fallbacks keep testing them: a
+   property deleted from the sandbox object after the context is created is not
+   deleted from the context's global, so the layer has to be left out at load
+   time rather than removed afterwards. */
+function loadModules(options = {}) {
   const sandbox = { console };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(BOOK_TABLES_PATH, 'utf8'), sandbox, { filename: BOOK_TABLES_PATH });
   vm.runInContext(fs.readFileSync(REF_MODULE_PATH, 'utf8'), sandbox, { filename: REF_MODULE_PATH });
+  if (options.withNormaliser !== false) {
+    vm.runInContext(fs.readFileSync(NORMALISER_MODULE_PATH, 'utf8'), sandbox, { filename: NORMALISER_MODULE_PATH });
+  }
   vm.runInContext(fs.readFileSync(LIVE_MODULE_PATH, 'utf8'), sandbox, { filename: LIVE_MODULE_PATH });
   if (!sandbox.BSPBibleRef) throw new Error('BSPBibleRef was not exposed');
   if (!sandbox.BSPLiveScripture) throw new Error('BSPLiveScripture was not exposed');
+  if (options.withNormaliser !== false && !sandbox.BSPReferenceNormaliser) {
+    throw new Error('BSPReferenceNormaliser was not exposed');
+  }
   return sandbox;
 }
 
@@ -217,12 +231,26 @@ test('context expires and is scoped to the version it came from', () => {
 // ---------------------------------------------------------------------------
 
 test('phonetic book fallback only accepts a verse, never a chapter-only guess', () => {
-  const detector = makeDetector();
-  const verse = detector.detectDirect('proverbz chapter three verse five', 'KJV');
+  /* The detector's own last-resort path, exercised with the normaliser left
+     out of the load so this still tests the fallback and not the layer in front
+     of it. */
+  const bare = loadModules({ withNormaliser: false });
+  const bareDetector = () => bare.BSPLiveScripture.createDetector({
+    getChapters: (versionId) => (versionId === 'KJV' ? kjv : null)
+  });
+  const verse = bareDetector().detectDirect('proverbz chapter three verse five', 'KJV');
   assert.strictEqual(verse.bestMatch.reason, 'phonetic-reference');
   assert.strictEqual(verse.bestMatch.displayRef, 'Proverbs 3:5');
-  const chapterOnly = makeDetector().detectDirect('proverbz chapter three', 'KJV');
+  const chapterOnly = bareDetector().detectDirect('proverbz chapter three', 'KJV');
   assert.strictEqual(chapterOnly.bestMatch, null);
+});
+
+test('a misheard book name resolves before the detector has to guess', () => {
+  const detector = makeDetector();
+  const verse = detector.detectDirect('proverbz chapter three verse five', 'KJV');
+  assert.strictEqual(verse.bestMatch.displayRef, 'Proverbs 3:5');
+  assert.strictEqual(verse.bestMatch.reason, 'direct-reference');
+  assert.strictEqual(detector.detectDirect('proverbz chapter three', 'KJV').bestMatch, null);
 });
 
 test('quoted scripture with no reference resolves through the verse index', () => {
@@ -605,6 +633,164 @@ test('Close Match counts its rows plus the suggestions after the best one', () =
   assert.strictEqual(api.closeMatchAge(1000, 1000), 'just now');
   assert.strictEqual(api.closeMatchAge(1000, 12000), '11 s ago');
   assert.strictEqual(api.closeMatchAge(1000, 121000), '2 min ago');
+});
+
+// ---------------------------------------------------------------------------
+// The spoken-reference normaliser
+//
+// One layer between a transcript and the parser, so every speech model is
+// corrected the same way. The cases below are the shapes the six local models
+// actually produced in the parity run (scripts/asr-reference-parity.cjs), not
+// invented ones.
+// ---------------------------------------------------------------------------
+
+const normaliser = sandbox.BSPReferenceNormaliser;
+
+function resolved(text) {
+  const match = makeDetector().detectDirect(live.normalizeTranscript(text), 'KJV').bestMatch;
+  if (!match) return null;
+  return match.verseStart == null ? `${match.book} ${match.chapter}` : `${match.book} ${match.chapter}:${match.verseStart}`;
+}
+
+test('spoken numbers become digits, and two numbers stay two', () => {
+  assert.strictEqual(normaliser.normalize('john one one').text, 'john 1 1');
+  assert.strictEqual(normaliser.normalize('exodus fourteen ten').text, 'exodus 14 10');
+  assert.strictEqual(resolved('John one one'), 'John 1:1');
+  assert.strictEqual(resolved('Exodus fourteen ten'), 'Exodus 14:10');
+  assert.strictEqual(resolved('revelation twenty two twenty one'), 'Revelation 22:21');
+});
+
+test('compound numbers are read as one number', () => {
+  assert.strictEqual(normaliser.normalize('psalm twenty three one').text, 'psalm 23 1');
+  assert.strictEqual(normaliser.normalize('psalm one hundred and nineteen one hundred and five').text, 'psalm 119 105');
+  assert.strictEqual(resolved('psalm one hundred and nineteen one hundred and five'), 'Psalms 119:105');
+});
+
+test('a joining word is never swallowed by a number', () => {
+  /* "five and six" is two verses, not verse five and a stray six. */
+  assert.strictEqual(normaliser.normalize('proverbs chapter three verse five and six').text, 'proverbs chapter 3 verse 5 and 6');
+  assert.strictEqual(resolved('Proverbs chapter three verse five and six'), 'Proverbs 3:5');
+});
+
+test('ordinals become numbered books', () => {
+  assert.strictEqual(normaliser.normalize('second timothy one seven').text, '2 timothy 1 7');
+  assert.strictEqual(resolved('second timothy one seven'), '2 Timothy 1:7');
+  assert.strictEqual(resolved('turn with me to first corinthians thirteen four'), '1 Corinthians 13:4');
+  /* An ordinal in front of an ordinary word is not a book. */
+  assert.strictEqual(normaliser.normalize('the first time').text, 'the first time');
+});
+
+test('chapter and verse markers collapse to a reference', () => {
+  assert.strictEqual(normaliser.normalize('john chapter three verse sixteen').text, 'john 3:16');
+  assert.strictEqual(normaliser.normalize('john chapter three').text, 'john chapter 3');
+});
+
+test('a bare number is split by the book it follows', () => {
+  /* Whisper writes the separator as nothing at all. */
+  assert.strictEqual(resolved('Exodus 1410'), 'Exodus 14:10');
+  assert.strictEqual(resolved('Revelation 2221'), 'Revelation 22:21');
+  assert.strictEqual(resolved('Psalm 231'), 'Psalms 23:1');
+  assert.strictEqual(resolved('2 Timothy 17'), '2 Timothy 1:7');
+  assert.strictEqual(resolved('John 316'), 'John 3:16');
+  /* A number that is a real chapter stays a chapter. */
+  assert.strictEqual(resolved('Psalm 121'), 'Psalms 121');
+  assert.strictEqual(resolved('Psalm 119'), 'Psalms 119');
+  assert.strictEqual(resolved('John 11'), 'John 11');
+});
+
+test('a hyphen is a range unless it cannot be one', () => {
+  assert.strictEqual(resolved('John 1-1'), 'John 1:1');
+  assert.strictEqual(resolved('Revelation 22-21'), 'Revelation 22:21');
+  assert.strictEqual(resolved('Romans 8-28'), 'Romans 8:28');
+  /* A real chapter range is left alone. */
+  assert.strictEqual(normaliser.normalize('john 3-4').text, 'john 3-4');
+  assert.strictEqual(normaliser.normalize('psalm 119-120').text, 'psalm 119-120');
+});
+
+test('a misheard book name is pulled back to the book', () => {
+  assert.strictEqual(resolved('exoduss fourteen ten'), 'Exodus 14:10');
+  assert.strictEqual(resolved('revalation twenty two twenty one'), 'Revelation 22:21');
+  assert.strictEqual(resolved('galations five twenty two'), 'Galatians 5:22');
+  assert.strictEqual(resolved('proverbz chapter three verse five'), 'Proverbs 3:5');
+  assert.strictEqual(resolved('deutoronomy six five'), 'Deuteronomy 6:5');
+});
+
+test('a book name split in two is joined', () => {
+  assert.strictEqual(normaliser.normalize('philip pians four thirteen').text, 'philippians 4 13');
+  assert.strictEqual(resolved('philip pians four thirteen'), 'Philippians 4:13');
+  assert.strictEqual(resolved('deutero nomy six five'), 'Deuteronomy 6:5');
+  /* "He brews" needs no join — "He" is already an alias for Hebrews — but the
+     "won" it ends on is a number and has to be read as one. */
+  assert.strictEqual(resolved('He brews 11 won'), 'Hebrews 11:1');
+});
+
+test('a book name that is an ordinary word is not a citation', () => {
+  ['mark my words', 'he acts quickly', 'the numbers are wrong', 'job was hard', 'look at this',
+    'ruth said so', 'james and john were brothers', 'judges were appointed'].forEach((phrase) => {
+    const books = normaliser.normalize(phrase).changes.filter((c) => c.kind === 'book');
+    assert.strictEqual(books.length, 0, `"${phrase}" must not name a book`);
+  });
+});
+
+test('a correction is refused when two books are equally near', () => {
+  /* "timothy" alone is the first or the second letter; the layer will not pick.
+     A numbered book is only matched against a phrase that carries its number,
+     which is why the ordinal pass runs before this one. */
+  assert.strictEqual(normaliser.nearestBook('timothy'), null);
+  assert.strictEqual(normaliser.nearestBook('peter'), null);
+  assert.strictEqual(normaliser.nearestBook('2 timothy').book, '2 Timothy');
+});
+
+test('the normaliser never invents a book in ordinary scripture text', () => {
+  /* Every verse of the King James, which is 31 102 sentences of English that
+     say "mark", "job", "acts", "numbers", "ruth", "james" and "judges" as
+     ordinary words. A layer that corrects a book name here is a layer that will
+     correct one in a sermon. */
+  let corrections = 0;
+  let firstExample = '';
+  kjv.forEach((chapter) => {
+    chapter.content.split('\n').forEach((line) => {
+      if (!line || line.startsWith('[')) return;
+      const text = line.replace(/^\d+\s+/, '');
+      const changes = normaliser.normalize(text).changes.filter((c) => c.kind === 'book');
+      if (changes.length) {
+        corrections += changes.length;
+        if (!firstExample) firstExample = `${chapter.title}: ${text.slice(0, 60)} → ${changes[0].from} as ${changes[0].to}`;
+      }
+    });
+  });
+  assert.strictEqual(corrections, 0, `invented ${corrections} book(s), first: ${firstExample}`);
+});
+
+test('a transcript that is already well formed is left alone', () => {
+  /* The cloud engine is asked for smart_format, so Deepgram already returns
+     digits and colons. The layer has to be a no-op on that shape, and running
+     it twice has to change nothing the first run did not. */
+  ['John 3:16', 'Turn with me to 1 Corinthians 13:4.', 'Revelation 22:21',
+    'Psalm 23:1', '2 Timothy 1:7', 'Psalm 119:105'].forEach((text) => {
+    const once = normaliser.normalize(text).text;
+    assert.strictEqual(once, text, `"${text}" must be unchanged`);
+    assert.strictEqual(normaliser.normalize(once).text, once, `"${text}" must be stable`);
+  });
+});
+
+test('every model spelling of one utterance resolves to the same verse', () => {
+  /* The same citation as the six models wrote it in the parity run. */
+  const spellings = [
+    'John 1:1', 'John 1.1', 'John 1, 1.', 'John 1-1',
+    'Exodus fourteen ten.', 'Exodus 1410', 'Exodus 14.10',
+    'Revelation 22:21', 'Revelation 2221', 'Revelation 22-21',
+    'Psalm twenty three one.', 'Psalm 23 1', 'Psalm 231', 'Some twenty-three won.',
+    'Second Timothy 1:7', '2 Timothy 1.7', '2nd Timothy 17', 'Second Timothy One Seven.'
+  ];
+  const expected = ['John 1:1', 'John 1:1', 'John 1:1', 'John 1:1',
+    'Exodus 14:10', 'Exodus 14:10', 'Exodus 14:10',
+    'Revelation 22:21', 'Revelation 22:21', 'Revelation 22:21',
+    'Psalms 23:1', 'Psalms 23:1', 'Psalms 23:1', 'Psalms 23:1',
+    '2 Timothy 1:7', '2 Timothy 1:7', '2 Timothy 1:7', '2 Timothy 1:7'];
+  spellings.forEach((spelling, index) => {
+    assert.strictEqual(resolved(spelling), expected[index], `"${spelling}"`);
+  });
 });
 
 // ---------------------------------------------------------------------------
