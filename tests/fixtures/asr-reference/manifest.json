@@ -1,0 +1,123 @@
+{
+  "note": "Synthesised citation speech (macOS say). `text` is the exact words spoken, `expect` is the reference they name. Regenerate with scripts/make-asr-reference-fixtures.cjs; the wavs are gitignored.",
+  "sampleRate": 16000,
+  "clips": [
+    {
+      "id": "john-one-one",
+      "file": "01-john-one-one.wav",
+      "voice": "Samantha",
+      "seconds": 2.87,
+      "bytes": 91776,
+      "text": "John one one",
+      "expect": {
+        "book": "John",
+        "chapter": 1,
+        "verse": 1
+      }
+    },
+    {
+      "id": "exodus-fourteen-ten",
+      "file": "02-exodus-fourteen-ten.wav",
+      "voice": "Daniel",
+      "seconds": 3.38,
+      "bytes": 108122,
+      "text": "Exodus fourteen ten",
+      "expect": {
+        "book": "Exodus",
+        "chapter": 14,
+        "verse": 10
+      }
+    },
+    {
+      "id": "first-corinthians-thirteen-four",
+      "file": "03-first-corinthians-thirteen-four.wav",
+      "voice": "Karen",
+      "seconds": 4.57,
+      "bytes": 146388,
+      "text": "turn with me to first Corinthians thirteen four",
+      "expect": {
+        "book": "1 Corinthians",
+        "chapter": 13,
+        "verse": 4
+      }
+    },
+    {
+      "id": "revelation-twenty-two-twenty-one",
+      "file": "04-revelation-twenty-two-twenty-one.wav",
+      "voice": "Alex",
+      "seconds": 4.02,
+      "bytes": 128556,
+      "text": "Revelation twenty two twenty one",
+      "expect": {
+        "book": "Revelation",
+        "chapter": 22,
+        "verse": 21
+      }
+    },
+    {
+      "id": "psalm-twenty-three-one",
+      "file": "05-psalm-twenty-three-one.wav",
+      "voice": "Moira",
+      "seconds": 3.33,
+      "bytes": 106636,
+      "text": "Psalm twenty three one",
+      "expect": {
+        "book": "Psalms",
+        "chapter": 23,
+        "verse": 1
+      }
+    },
+    {
+      "id": "galatians-mid-sentence",
+      "file": "06-galatians-mid-sentence.wav",
+      "voice": "Tessa",
+      "seconds": 6.51,
+      "bytes": 208432,
+      "text": "and then in Galatians five twenty two we read about the fruit of the Spirit",
+      "expect": {
+        "book": "Galatians",
+        "chapter": 5,
+        "verse": 22
+      }
+    },
+    {
+      "id": "hebrews-after-a-pause",
+      "file": "07-hebrews-after-a-pause.wav",
+      "voice": "Samantha",
+      "seconds": 4.62,
+      "bytes": 147874,
+      "text": "let us look at [[slnc 700]] Hebrews eleven one",
+      "expect": {
+        "book": "Hebrews",
+        "chapter": 11,
+        "verse": 1
+      }
+    },
+    {
+      "id": "second-timothy-one-seven",
+      "file": "08-second-timothy-one-seven.wav",
+      "voice": "Daniel",
+      "seconds": 3.68,
+      "bytes": 117782,
+      "text": "second Timothy one seven",
+      "expect": {
+        "book": "2 Timothy",
+        "chapter": 1,
+        "verse": 7
+      }
+    },
+    {
+      "id": "psalm-one-hundred-nineteen",
+      "file": "09-psalm-one-hundred-nineteen.wav",
+      "voice": "Karen",
+      "seconds": 4.67,
+      "bytes": 149360,
+      "text": "Psalm one hundred and nineteen one hundred and five",
+      "expect": {
+        "book": "Psalms",
+        "chapter": 119,
+        "verse": 105
+      }
+    }
+  ]
+}
