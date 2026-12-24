@@ -72,7 +72,26 @@
   const PROCESSING_DELAY_MS         = 300;
   const MIN_AUDIO_SAMPLES           = 8000;
   const INTERIM_TARGET_SAMPLES      = 16000;
-  const FINAL_TARGET_SAMPLES        = 48000;
+  /* How much audio a final covers: six seconds at 16 kHz.
+   *
+   * It was three seconds, and three seconds only reaches back to the last
+   * clause. A reference said mid-sentence — "and then in Galatians five twenty
+   * two we read about the fruit of the Spirit" — had its first half thrown away
+   * before any model saw it, so the verse was never found. Measured over nine
+   * spoken references through all six local models: three seconds resolved 33
+   * of 54, six seconds 42, ten seconds 43. The mid-sentence case alone went
+   * from 0 of 6 models to 6 of 6 at six seconds and stayed there at ten.
+   *
+   * Ten seconds buys exactly one more clip — Moonshine Tiny on a paused
+   * utterance, where that model hallucinates at six and resolves at three and
+   * ten, so it is model instability rather than the window — and costs another
+   * half second on the mean. Six is where the curve turns: +0.4 s mean and
+   * +2.7 s worst across the six models, and on the default model +0.8 s mean
+   * (1.7 s to 2.5 s) and +1.2 s worst (3.1 s to 4.3 s).
+   *
+   * This is a live audio path change. If finals feel late in a service, this
+   * constant is the first thing to put back. */
+  const FINAL_TARGET_SAMPLES        = 96000;
   const MAX_AUDIO_CHUNKS            = 120;
   function buildMicUnavailableMessage() {
     const host = typeof location !== 'undefined' ? String(location.hostname || '') : '';
