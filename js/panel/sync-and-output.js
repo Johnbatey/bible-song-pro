@@ -1264,10 +1264,16 @@
         let requestedVersionId = '';
         if (isFinal) {
           const versionRequest = getAiVersionRequest(d.text || '');
-          if (versionRequest) {
+          if (versionRequest && versionRequest.available) {
             requestedVersionId = versionRequest.versionId;
             if (activeBibleVersion !== requestedVersionId) changeActiveBibleVersion(requestedVersionId);
             updateAiRelayDebugState({ action: `bible version requested (${versionRequest.label})` });
+          } else if (versionRequest) {
+            /* The operator asked for a translation that is not in the panel.
+               Saying so by name is the difference between "it did not hear me"
+               and "I do not have that one". */
+            showToast(`${versionRequest.label} is not installed`);
+            updateAiRelayDebugState({ action: `bible version not installed (${versionRequest.label})` });
           }
         }
 
