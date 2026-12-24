@@ -529,7 +529,6 @@
       display: grid;
       gap: 0;
     }
-    .block.hidden { display: none; }
     .block-header {
       display: flex;
       align-items: center;
@@ -613,6 +612,7 @@
       flex-direction: column;
       align-items: stretch;
       gap: var(--s2);
+      padding-left: 72px;
     }
     #local-model-status {
       font-size: 11px;
@@ -642,12 +642,19 @@
     #local-model-licence:empty { display: none; }
 
     /* ---- Remote connect --------------------------------------------- */
-    .remote {
-      display: grid;
-      gap: var(--s2);
+    .remote-block {
       margin-top: 2px;
       padding-top: 12px;
       border-top: 1px solid var(--line);
+    }
+    .remote-head-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+    .remote-block .block-body {
+      gap: var(--s2);
     }
     .remote-body {
       display: grid;
@@ -659,17 +666,6 @@
       display: grid;
       gap: 6px;
       min-width: 0;
-    }
-    .remote-head {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .remote-title {
-      margin-right: auto;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink);
     }
     .chip {
       display: inline-flex;
@@ -859,21 +855,21 @@
   </section>
 
   <section class="drawer">
-    <div class="block" id="engine-block">
-      <button type="button" class="block-header" id="engine-block-toggle" aria-expanded="true" aria-controls="engine-block-reveal">
-        <span class="block-title">Engine</span>
-        <span class="block-value" id="engine-block-value">Local</span>
+    <div class="block" id="setup-block">
+      <button type="button" class="block-header" id="setup-block-toggle" aria-expanded="true" aria-controls="setup-block-reveal">
+        <span class="block-title">Engine · Model · Mic</span>
+        <span class="block-value" id="setup-block-value">Local · Moonshine Base · Default microphone</span>
         <span class="studio-section-chevron open" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 12 15 18 9" />
           </svg>
         </span>
       </button>
-      <div class="studio-reveal open" id="engine-block-reveal">
+      <div class="studio-reveal open" id="setup-block-reveal">
         <div class="studio-reveal-clip">
           <div class="block-body">
             <div class="row">
-              <label for="engine-select" class="sr-only">Engine</label>
+              <label for="engine-select">Engine</label>
               <select id="engine-select">
                 <option value="local">Local (this computer)</option>
                 <option value="deepgram">Cloud (Deepgram)</option>
@@ -881,39 +877,22 @@
               </select>
             </div>
 
+            <div class="row" id="input-mode-row">
+              <label>Input</label>
+              <div class="segmented">
+                <button id="input-mode-remote" type="button" class="active">This Device</button>
+                <button id="input-mode-desktop" type="button">Desktop App</button>
+              </div>
+              <span class="mode-note" id="input-mode-note">Local mic</span>
+            </div>
+
             <div class="row hidden" id="apikey-row">
               <label for="api-key">API key</label>
               <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <div class="row" id="input-mode-row">
-      <label>Input</label>
-      <div class="segmented">
-        <button id="input-mode-remote" type="button" class="active">This Device</button>
-        <button id="input-mode-desktop" type="button">Desktop App</button>
-      </div>
-      <span class="mode-note" id="input-mode-note">Local mic</span>
-    </div>
-
-    <div class="block" id="model-block">
-      <button type="button" class="block-header" id="model-block-toggle" aria-expanded="true" aria-controls="model-block-reveal">
-        <span class="block-title">Model</span>
-        <span class="block-value" id="model-block-value">Moonshine Base</span>
-        <span class="studio-section-chevron open" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </span>
-      </button>
-      <div class="studio-reveal open" id="model-block-reveal">
-        <div class="studio-reveal-clip">
-          <div class="block-body">
             <div class="row hidden" id="local-model-row">
-              <label for="local-model-select" class="sr-only">Model</label>
+              <label for="local-model-select">Model</label>
               <select id="local-model-select">
                 <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
                 <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
@@ -926,7 +905,7 @@
             </div>
 
             <div class="row hidden" id="cloud-model-row">
-              <label for="cloud-model-select" class="sr-only">Model</label>
+              <label for="cloud-model-select">Model</label>
               <select id="cloud-model-select">
                 <option value="nova-2" selected>Nova 2 (recommended)</option>
                 <option value="nova-3">Nova 3</option>
@@ -940,26 +919,9 @@
               </div>
               <div id="local-model-licence"></div>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <div class="block" id="mic-block">
-      <button type="button" class="block-header" id="mic-block-toggle" aria-expanded="true" aria-controls="mic-block-reveal">
-        <span class="block-title">Mic</span>
-        <span class="block-value" id="mic-block-value">Default microphone</span>
-        <span class="studio-section-chevron open" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </span>
-      </button>
-      <div class="studio-reveal open" id="mic-block-reveal">
-        <div class="studio-reveal-clip">
-          <div class="block-body">
             <div class="row hidden" id="mic-row">
-              <label for="mic-select" class="sr-only">Mic</label>
+              <label for="mic-select">Mic</label>
               <select id="mic-select"><option value="">Default microphone</option></select>
               <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
@@ -970,26 +932,39 @@
       </div>
     </div>
 
-    <div class="remote">
-      <div class="remote-head">
-        <h3 class="remote-title">Remote Connect</h3>
-        <span class="chip" id="remote-devices-chip">Devices: 0</span>
-        <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
-      </div>
-      <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
-      <div class="remote-body">
-        <div class="qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
-        <div class="remote-detail">
-          <div class="segmented">
-            <button type="button" id="mobile-target-control" class="active">Control</button>
-            <button type="button" id="mobile-target-display">Display</button>
-            <button type="button" id="mobile-target-remote">Helper Remote</button>
+    <div class="block remote-block" id="remote-block">
+      <button type="button" class="block-header" id="remote-block-toggle" aria-expanded="true" aria-controls="remote-block-reveal">
+        <span class="block-title">Remote Connect</span>
+        <span class="remote-head-chips">
+          <span class="chip" id="remote-devices-chip">Devices: 0</span>
+          <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
+        </span>
+        <span class="studio-section-chevron open" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
+      <div class="studio-reveal open" id="remote-block-reveal">
+        <div class="studio-reveal-clip">
+          <div class="block-body">
+            <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
+            <div class="remote-body">
+              <div class="qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
+              <div class="remote-detail">
+                <div class="segmented">
+                  <button type="button" id="mobile-target-control" class="active">Control</button>
+                  <button type="button" id="mobile-target-display">Display</button>
+                  <button type="button" id="mobile-target-remote">Helper Remote</button>
+                </div>
+                <div class="url-row">
+                  <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
+                  <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
+                </div>
+                <p class="hint">Scan with a phone or tablet on the same Wi-Fi, or copy the URL to a computer.</p>
+              </div>
+            </div>
           </div>
-          <div class="url-row">
-            <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
-            <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
-          </div>
-          <p class="hint">Scan with a phone or tablet on the same Wi-Fi, or copy the URL to a computer.</p>
         </div>
       </div>
     </div>
@@ -1051,12 +1026,7 @@
       liveChip: document.getElementById('live-chip'),
       stateWord: document.getElementById('state-word'),
       engineSelect: document.getElementById('engine-select'),
-      engineBlock: document.getElementById('engine-block'),
-      engineBlockValue: document.getElementById('engine-block-value'),
-      modelBlock: document.getElementById('model-block'),
-      modelBlockValue: document.getElementById('model-block-value'),
-      micBlock: document.getElementById('mic-block'),
-      micBlockValue: document.getElementById('mic-block-value'),
+      setupBlockValue: document.getElementById('setup-block-value'),
       apikeyRow: document.getElementById('apikey-row'),
       apiKey: document.getElementById('api-key'),
       micRow: document.getElementById('mic-row'),
@@ -1502,40 +1472,29 @@
       return ENGINE_LABELS[key] || (key ? key : '—');
     }
 
-    function blockValueForModel() {
+    function setupValueText() {
       const kind = els.engineSelect.value;
-      if (kind === 'deepgram') {
+      const engine = engineLabelFor(kind);
+      let model = 'Not used';
+      if (usesDesktopControlMode()) {
+        model = 'Desktop managed';
+      } else if (kind === 'deepgram') {
         const opt = els.cloudModelSelect.selectedOptions[0];
-        return opt ? String(opt.textContent || '').replace(/\s*\(recommended\)\s*$/i, '').trim() || '—' : '—';
-      }
-      if (kind === 'local') {
+        model = opt ? String(opt.textContent || '').replace(/\s*\(recommended\)\s*$/i, '').trim() || '—' : '—';
+      } else if (kind === 'local') {
         const opt = els.localModelSelect.selectedOptions[0];
-        return opt ? String(opt.textContent || '').split(' · ')[0].trim() || '—' : '—';
+        model = opt ? String(opt.textContent || '').split(' · ')[0].trim() || '—' : '—';
       }
-      return 'Not used';
-    }
-
-    function blockValueForMic() {
-      const kind = els.engineSelect.value;
-      if (kind !== 'deepgram' && kind !== 'local') return 'Not used';
-      const opt = els.micSelect.selectedOptions[0];
-      return opt ? String(opt.textContent || '').trim() || 'Default microphone' : 'Default microphone';
+      let mic = 'Not used';
+      if (kind === 'deepgram' || kind === 'local') {
+        const opt = els.micSelect.selectedOptions[0];
+        mic = opt ? String(opt.textContent || '').trim() || 'Default microphone' : 'Default microphone';
+      }
+      return [engine, model, mic].join(' · ');
     }
 
     function updateBlockValues() {
-      if (els.engineBlockValue) els.engineBlockValue.textContent = engineLabelFor(els.engineSelect.value);
-      if (els.modelBlockValue) els.modelBlockValue.textContent = blockValueForModel();
-      if (els.micBlockValue) els.micBlockValue.textContent = blockValueForMic();
-    }
-
-    function syncBlockVisibility() {
-      if (els.modelBlock) {
-        const modelVisible = !els.localModelRow.classList.contains('hidden') || !els.cloudModelRow.classList.contains('hidden');
-        els.modelBlock.classList.toggle('hidden', !modelVisible);
-      }
-      if (els.micBlock) {
-        els.micBlock.classList.toggle('hidden', els.micRow.classList.contains('hidden'));
-      }
+      if (els.setupBlockValue) els.setupBlockValue.textContent = setupValueText();
     }
 
     function setBlockOpen(block, open) {
@@ -1562,8 +1521,7 @@
     }
 
     function initBlocks() {
-      [els.engineBlock, els.modelBlock, els.micBlock].forEach((block) => {
-        if (!block) return;
+      document.querySelectorAll('.block').forEach((block) => {
         const header = block.querySelector('.block-header');
         if (header) header.addEventListener('click', () => toggleBlock(block));
         setBlockOpen(block, true);
@@ -2188,7 +2146,6 @@
         }
       }
       updateBlockValues();
-      syncBlockVisibility();
     }
 
     function updateLocalModelUi(state, progress, message, level) {
