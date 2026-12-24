@@ -1745,6 +1745,41 @@ function packedBase64(file) {
   return match[1];
 }
 
+/* ── the number grammar the normaliser reads ──────────────────
+ * spoken-reference-normaliser.js turns a transcript's spoken numbers into
+ * digits using this module's own grammar rather than a second copy of it, so
+ * the grammar is checked here, where the rest of the parser's rules live. */
+
+test('the number grammar reads a spoken run as one number', () => {
+  assert.strictEqual(ref.numberPhraseValue(['twenty', 'three']), 23);
+  assert.strictEqual(ref.numberPhraseValue(['one', 'hundred', 'and', 'nineteen']), 119);
+  assert.strictEqual(ref.numberPhraseValue(['one', 'hundred', 'five']), 105);
+  assert.strictEqual(ref.numberPhraseValue(['fourteen']), 14);
+});
+
+test('the number grammar keeps two numbers apart', () => {
+  /* "John one one" is chapter one verse one, not chapter eleven. */
+  assert.strictEqual(ref.numberPhraseValue(['one', 'one']), null);
+  assert.strictEqual(ref.numberPhraseValue(['fourteen', 'ten']), null);
+  assert.strictEqual(ref.numberPhraseValue(['twenty', 'three', 'one']), null);
+});
+
+test('the number grammar refuses a word that is not a number', () => {
+  assert.strictEqual(ref.numberPhraseValue(['timothy']), null);
+  assert.strictEqual(ref.numberPhraseValue(['one', 'timothy']), null);
+});
+
+test('the number words are exposed for the layer in front of the parser', () => {
+  assert.strictEqual(ref.NUMBER_WORDS.twenty, 20);
+  assert.strictEqual(ref.NUMBER_WORDS.hundred, 100);
+  /* The homophones the parser accepts only in a phrase it already knows is a
+     reference are deliberately not number words: a transcript is not that
+     phrase, and "turn with me to" would become "turn with me 2". */
+  assert.strictEqual(ref.NUMBER_WORDS.to, undefined);
+  assert.strictEqual(ref.NUMBER_WORDS.for, undefined);
+  assert.strictEqual(ref.isSpokenNumberWord('to'), true);
+});
+
 const strongs = loadStrongsHarness();
 const strongsTests = [];
 function testAsync(name, fn) { strongsTests.push({ name, fn }); }
