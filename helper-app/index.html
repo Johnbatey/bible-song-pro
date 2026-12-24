@@ -642,12 +642,19 @@
     #local-model-licence:empty { display: none; }
 
     /* ---- Remote connect --------------------------------------------- */
-    .remote {
-      display: grid;
-      gap: var(--s2);
+    .remote-block {
       margin-top: 2px;
       padding-top: 12px;
       border-top: 1px solid var(--line);
+    }
+    .remote-head-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+    .remote-block .block-body {
+      gap: var(--s2);
     }
     .remote-body {
       display: grid;
@@ -659,17 +666,6 @@
       display: grid;
       gap: 6px;
       min-width: 0;
-    }
-    .remote-head {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .remote-title {
-      margin-right: auto;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink);
     }
     .chip {
       display: inline-flex;
@@ -936,26 +932,39 @@
       </div>
     </div>
 
-    <div class="remote">
-      <div class="remote-head">
-        <h3 class="remote-title">Remote Connect</h3>
-        <span class="chip" id="remote-devices-chip">Devices: 0</span>
-        <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
-      </div>
-      <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
-      <div class="remote-body">
-        <div class="qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
-        <div class="remote-detail">
-          <div class="segmented">
-            <button type="button" id="mobile-target-control" class="active">Control</button>
-            <button type="button" id="mobile-target-display">Display</button>
-            <button type="button" id="mobile-target-remote">Helper Remote</button>
+    <div class="block remote-block" id="remote-block">
+      <button type="button" class="block-header" id="remote-block-toggle" aria-expanded="true" aria-controls="remote-block-reveal">
+        <span class="block-title">Remote Connect</span>
+        <span class="remote-head-chips">
+          <span class="chip" id="remote-devices-chip">Devices: 0</span>
+          <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
+        </span>
+        <span class="studio-section-chevron open" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
+      <div class="studio-reveal open" id="remote-block-reveal">
+        <div class="studio-reveal-clip">
+          <div class="block-body">
+            <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
+            <div class="remote-body">
+              <div class="qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
+              <div class="remote-detail">
+                <div class="segmented">
+                  <button type="button" id="mobile-target-control" class="active">Control</button>
+                  <button type="button" id="mobile-target-display">Display</button>
+                  <button type="button" id="mobile-target-remote">Helper Remote</button>
+                </div>
+                <div class="url-row">
+                  <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
+                  <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
+                </div>
+                <p class="hint">Scan with a phone or tablet on the same Wi-Fi, or copy the URL to a computer.</p>
+              </div>
+            </div>
           </div>
-          <div class="url-row">
-            <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
-            <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
-          </div>
-          <p class="hint">Scan with a phone or tablet on the same Wi-Fi, or copy the URL to a computer.</p>
         </div>
       </div>
     </div>
