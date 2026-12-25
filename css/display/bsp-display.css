@@ -972,11 +972,13 @@
   --ws-accent-ink: #ffffff;
   width: min(1180px, 100%);
   max-width: 100%;
+  min-height: min(70vh, 740px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.5vh, 20px);
-  padding: clamp(18px, 2.6vh, 34px) clamp(20px, 3vw, 44px);
+  justify-content: space-between;
+  gap: clamp(12px, 1.8vh, 24px);
+  padding: clamp(22px, 3.2vh, 42px) clamp(22px, 3.2vw, 48px);
   background: var(--ws-surface);
   border: 1px solid var(--ws-border);
   border-radius: 14px;
@@ -1000,19 +1002,26 @@
 .word-study-display.ws-in-lt {
   width: 100%;
   max-width: none;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  padding: 0;
+  min-height: 0;
+  justify-content: flex-start;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  padding: clamp(14px, 2vh, 24px) clamp(16px, 2.2vw, 32px);
   gap: clamp(6px, 1vh, 12px);
+}
+
+.word-study-display.ws-light.ws-in-lt {
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
 }
 
 .word-study-display .ws-block {
   display: flex;
   flex-direction: column;
-  gap: 0.35em;
+  gap: 0.4em;
   min-width: 0;
   padding-top: clamp(8px, 1.1vh, 14px);
   border-top: 1px solid color-mix(in srgb, var(--ws-border) 75%, transparent);
@@ -1024,7 +1033,7 @@
 }
 
 .word-study-display .ws-label {
-  font-size: clamp(10px, 0.72vw, 13px);
+  font-size: clamp(11px, 0.78vw, 14px);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1032,20 +1041,31 @@
 }
 
 .word-study-display .ws-original {
-  gap: 0.25em;
+  gap: 0.3em;
 }
 
 .word-study-display .ws-original.is-rtl {
   text-align: right;
 }
 
-.word-study-display .ws-original.is-rtl .ws-meta {
-  justify-content: flex-end;
+.word-study-display .ws-lemma-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  width: 100%;
+  min-width: 0;
+}
+
+.word-study-display .ws-lemma-row.is-rtl {
+  flex-direction: row-reverse;
 }
 
 .word-study-display .ws-lemma {
+  flex: 0 1 auto;
+  min-width: 0;
   font-family: 'Source Serif 4', 'Times New Roman', Georgia, serif;
-  font-size: clamp(44px, 5.4vw, 92px);
+  font-size: clamp(46px, 5.6vw, 96px);
   font-weight: 700;
   line-height: 1.05;
   color: var(--ws-accent);
@@ -1057,17 +1077,34 @@
   unicode-bidi: isolate;
 }
 
+.word-study-display .ws-translit {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: clamp(22px, 2.4vw, 44px);
+  font-weight: 800;
+  font-style: normal;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  color: var(--ws-text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.word-study-display .ws-lemma-row.is-rtl .ws-translit {
+  text-align: left;
+}
+
 .word-study-display .ws-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6em;
-  font-size: clamp(12px, 0.95vw, 17px);
+  font-size: clamp(13px, 1vw, 18px);
   color: var(--ws-text-secondary);
 }
 
-.word-study-display .ws-translit {
-  font-style: italic;
+.word-study-display .ws-original.is-rtl .ws-meta {
+  justify-content: flex-end;
 }
 
 .word-study-display .ws-badge {
@@ -1075,7 +1112,7 @@
   align-items: center;
   padding: 0.18em 0.6em;
   border-radius: 6px;
-  font-size: 0.85em;
+  font-size: 0.9em;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--ws-accent);
@@ -1084,8 +1121,8 @@
 }
 
 .word-study-display .ws-body {
-  font-size: clamp(15px, 1.35vw, 24px);
-  line-height: 1.45;
+  font-size: clamp(16px, 1.45vw, 26px);
+  line-height: 1.5;
   color: var(--ws-text);
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1099,11 +1136,12 @@
 
 .word-study-display .ws-definition .ws-body {
   font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-  font-size: clamp(16px, 1.5vw, 27px);
+  font-size: clamp(17px, 1.6vw, 29px);
+  line-height: 1.5;
 }
 
 .word-study-display .ws-usage .ws-body {
-  padding: 0.55em 0.8em;
+  padding: 0.65em 0.9em;
   border-radius: 8px;
   background: color-mix(in srgb, var(--ws-accent) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--ws-accent) 28%, transparent);
@@ -1119,8 +1157,20 @@
   text-align: right;
 }
 
+.word-study-display.ws-in-lt .ws-label {
+  font-size: clamp(10px, 0.72vw, 13px);
+}
+
 .word-study-display.ws-in-lt .ws-lemma {
   font-size: clamp(32px, 4vw, 56px);
+}
+
+.word-study-display.ws-in-lt .ws-translit {
+  font-size: clamp(16px, 2vw, 28px);
+}
+
+.word-study-display.ws-in-lt .ws-meta {
+  font-size: clamp(12px, 0.95vw, 17px);
 }
 
 .word-study-display.ws-in-lt .ws-body {
