@@ -116,6 +116,26 @@ async function run() {
     const withBom = new Uint8Array([0xEF, 0xBB, 0xBF, ...bytesOf('<?xml version="1.0"?><bible><b n="Genesis"/></bible>')]);
     eq(B.detectFormat(withBom, 'bible.xml').format, 'xml');
   });
+  check('1.7 USFX, XMM and .bible are recognised by content and by the extensions Studio offers', () => {
+    eq(B.detectFormat(fixture('usfx.usfx'), 'bible.usfx').format, 'xml');
+    eq(B.detectFormat(fixture('usfx-milestone.usfx'), 'bible.dat').format, 'xml');
+    eq(B.detectFormat(fixture('xmm-module.xmm'), 'bible.xmm').format, 'xml');
+    eq(B.detectFormat(fixture('bible-json.bible'), 'bible.bible').format, 'json');
+    eq(B.detectFormat(fixture('usfm-sfm.sfm'), 'bible.sfm').format, 'usfm');
+    /* A .usfx file is XML, not USFM: Studio routes .usfx to its XML reader. */
+    eq(B.detectFormat(bytesOf('<module><book number="1"><chapter number="1"><verse number="1">x</verse></chapter></book></module>'), 'bible.usfx').format, 'xml');
+    eq(B.detectFormat(bytesOf('<module><book number="1"><chapter number="1"><verse number="1">x</verse></chapter></book></module>'), 'bible.xmm').format, 'xml');
+    /* .bible falls through to JSON, which is what Studio's reader does with it. */
+    eq(B.detectFormat(bytesOf('not json'), 'bible.bible').format, 'json');
+  });
+  check('1.8 the Bible picker offers every extension Studio offers', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'Bible Song Pro panel.html'), 'utf8');
+    const match = html.match(/id="bible-import-file"[\s\S]*?accept="([^"]*)"/);
+    ok(match, 'the Bible import input has an accept filter');
+    const offered = new Set(match[1].split(',').map((entry) => entry.trim().replace(/^\./, '').toLowerCase()));
+    ['bib', 'ewb', 'xml', 'osis', 'usfx', 'xmm', 'usfm', 'sfm', 'json', 'csv', 'sqlite', 'db', 'bible']
+      .forEach((ext) => ok(offered.has(ext), `.${ext} is offered by the Bible picker`));
+  });
 
   /* ── 2. every refusal names what the file was ────────────── */
   check('2.1 an empty file is refused by name', async () => {
@@ -172,6 +192,25 @@ async function run() {
     eq(res.ok, false);
     eq(res.reason, 'access-reader-missing');
     ok(/BibleShow/.test(res.error), 'the refusal names BibleShow');
+  });
+  check('2.9 a .ewb that is neither SQLite nor the old binary gets the .ewb refusal, not the SQLite one', async () => {
+    const res = await B.importBibleBytes(bytesOf('not a plugin'), 'broken.ewb', {});
+    eq(res.ok, false);
+    eq(res.reason, 'not-ewb');
+    ok(/\.ewb/.test(res.error), 'the refusal names the extension');
+    ok(/EasyWorship/.test(res.error), 'and names EasyWorship');
+  });
+  check('2.10 a .db that is not SQLite gets the database refusal', async () => {
+    const res = await B.importBibleBytes(bytesOf('not a database'), 'broken.db', {});
+    eq(res.ok, false);
+    eq(res.reason, 'not-sqlite');
+    ok(/not a SQLite file/.test(res.error));
+  });
+  check('2.11 a .bible that is not JSON is refused with the JSON parser message', async () => {
+    const res = await B.importBibleBytes(bytesOf('not json'), 'broken.bible', {});
+    eq(res.ok, false);
+    eq(res.reason, 'json-parse');
+    ok(/could not be read/.test(res.error));
   });
 
   /* ── 3. an import never shadows a bundled translation ────── */
@@ -296,6 +335,57 @@ async function run() {
     eq(Object.keys(res.bibleData), ['Genesis', 'Exodus']);
     eq(res.abbreviation, 'KJV', 'the version named inside the title is the label, not the language initials');
     eq(res.bibleData.Exodus['1']['1'], 'Now these are the names of the children of Israel.');
+  });
+  check('4.8 USFX imports its nested <book><c><v> shape', async () => {
+    const res = await importFixture('usfx.usfx', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'xml');
+    eq(res.versionId, 'USFX');
+    eq(res.versionName, 'USFX Test Bible');
+    eq(Object.keys(res.bibleData), ['Genesis', 'John']);
+    eq(res.bibleData.Genesis['1']['1'], 'In the beginning God created the heaven and the earth.');
+    eq(res.bibleData.Genesis['2']['1'], 'Thus the heavens and the earth were finished.');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world.');
+  });
+  check('4.9 a real milestone USFX file imports verse by verse and drops footnotes', async () => {
+    const res = await importFixture('usfx-milestone.usfx', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'xml');
+    eq(res.versionId, 'USFX-MILESTONE');
+    eq(Object.keys(res.bibleData), ['Genesis', 'John']);
+    eq(res.bibleData.Genesis['1']['1'], 'In the beginning God created the heaven and the earth.');
+    eq(res.bibleData.Genesis['1']['2'], 'And the earth was without form, and void.');
+    eq(res.bibleData.Genesis['2']['1'], 'Thus the heavens and the earth were finished.');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world.');
+    ok(!/footnote/.test(JSON.stringify(res.bibleData)), 'a footnote inside a verse is not scripture');
+  });
+  check('4.10 an XMM module imports through the XML reader', async () => {
+    const res = await importFixture('xmm-module.xmm', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'xml');
+    eq(res.versionId, 'XMM-MODULE');
+    eq(Object.keys(res.bibleData), ['Genesis', 'John']);
+    eq(res.bibleData.Genesis['1']['2'], 'And the earth was without form, and void.');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world.');
+  });
+  check('4.11 a .bible file carrying JSON imports with its own id and name', async () => {
+    const res = await importFixture('bible-json.bible', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'json');
+    eq(res.versionId, 'BIBLE_EXT_TEST');
+    eq(res.versionName, 'Bible Extension Test');
+    eq(res.abbreviation, 'BET');
+    eq(res.bibleData.Genesis['1']['1'], 'In the beginning God created the heaven and the earth.');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world.');
+  });
+  check('4.12 a .sfm file imports through the USFM reader', async () => {
+    const res = await importFixture('usfm-sfm.sfm', { existingVersions: BUNDLED, bundledIds: BUNDLED_IDS });
+    eq(res.ok, true, res.error);
+    eq(res.format, 'usfm');
+    eq(res.versionId, 'USFM-SFM');
+    eq(Object.keys(res.bibleData), ['Genesis', 'John']);
+    eq(res.bibleData.Genesis['1']['1'], 'In the beginning God created the heaven and the earth.');
+    eq(res.bibleData.John['3']['16'], 'For God so loved the world.');
   });
 
   /* ── 5. what each library calls its own books ────────────── */
@@ -736,8 +826,8 @@ async function run() {
     process.exit(1);
   }
   console.log(`✓ Bible import confirmed: ${cases} cases, ${checks} assertions.`);
-  console.log('  Formats: Zefania/generic XML, OSIS, OpenSong, USFM, CSV, JSON, SQLite (OpenLP and');
-  console.log('  EasyWorship plugins) and BibleShow rows. Detection by magic bytes before extension,');
+  console.log('  Formats: Zefania/generic XML, OSIS, OpenSong, USFX, XMM, USFM/SFM, CSV, JSON, .bible,');
+  console.log('  SQLite (OpenLP and EasyWorship plugins) and BibleShow rows. Detection by magic bytes before extension,');
   console.log('  a named refusal for every rejection, no import shadowing a bundled translation,');
   console.log('  per-library book names recorded, 227 language tables, canon and licensing reported.');
 }

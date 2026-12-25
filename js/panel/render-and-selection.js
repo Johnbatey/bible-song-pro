@@ -1683,7 +1683,7 @@
      * so the panel and scripts/verify-bible-import.cjs run the same code. What is
      * here is the panel's half: reading the file's bytes, handing the importer what
      * it knows about the versions already installed, and storing what comes back. */
-    const BIBLE_IMPORT_FORMATS = new Set(['access', 'sqlite', 'legacy-ewb', 'xml', 'osis', 'usfm', 'json', 'csv', 'not-sqlite', 'not-ewb', 'not-access']);
+    const BIBLE_IMPORT_FORMATS = new Set(['access', 'sqlite', 'legacy-ewb', 'xml', 'osis', 'usfm', 'json', 'csv', 'empty', 'not-sqlite', 'not-ewb', 'not-access']);
 
     function bibleImportApi() {
       return (typeof window !== 'undefined' && window.BSPBibleImport) || null;
@@ -1823,6 +1823,7 @@
       const refusals = [];
       const notes = [];
       const api = bibleImportApi();
+      const biblePicker = Boolean(input && input.id === 'bible-import-file');
 
       for (const file of input.files) {
         try {
@@ -1830,7 +1831,7 @@
           const bytes = await readFileBytes(file);
           const detected = api ? api.detectFormat(bytes, file.name) : { format: 'unknown' };
 
-          if (api && BIBLE_IMPORT_FORMATS.has(detected.format)) {
+          if (api && (BIBLE_IMPORT_FORMATS.has(detected.format) || (biblePicker && detected.format === 'unknown'))) {
             const result = await importBibleBytes(file, bytes, false);
             if (!result.ok) {
               refusals.push(result.error);

@@ -263,6 +263,10 @@
   /* ── XML: Zefania, generic modules, OpenSong ──────────────*/
 
   function parseXmlBible(xmlText, fallbackId) {
+    if (/<usfx\b/i.test(xmlText) || (/<c\b[^>]*\/>/i.test(xmlText) && /<v\b[^>]*\/>/i.test(xmlText))) {
+      const usfx = parseUsfxXml(xmlText, fallbackId);
+      if (usfx && Object.keys(usfx.bibleData).length) return usfx;
+    }
     const bibleData = {};
     const localizedBookNames = [];
     const bookOwners = new Map();
@@ -338,6 +342,103 @@
         chIndex++;
       }
       bookIndex++;
+    }
+
+    return { name, bibleData, localizedBookNames };
+  }
+
+  /* ── XML: USFX ────────────────────────────────────────────
+   * eBible.org publishes USFX, which marks chapters and verses as milestones
+   * (<c id="1"/>, <v id="1"/>text<ve/>) rather than nesting them. The generic
+   * XML reader above only sees nested <c>...</c> and <v>...</v>, so a real USFX
+   * file would import as empty books; this reader slices each verse from its
+   * marker to <ve/> (or the next marker) and drops footnotes and cross-references
+   * so only the scripture reaches the screen. */
+  function stripUsfxVerseText(value) {
+    return stripTags(String(value == null ? '' : value)
+      .replace(/<(f|fe|x|xe|fig|rem|note|s|d|toc|h|id|ide|cl)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(f|fe|x|xe|fig|rem|note|s|d|toc|h|id|ide|cl)\b[^>]*\/>/gi, ' '));
+  }
+
+  function parseUsfxXml(xmlText, fallbackId) {
+    const bibleData = {};
+    const localizedBookNames = [];
+    const bookOwners = new Map();
+    const text = String(xmlText || '');
+    const usfxTag = text.match(/<usfx\b([^>]*)>/i);
+    const usfxAttrs = usfxTag ? parseXmlAttributes(usfxTag[1] || '') : {};
+    const titleMatch = text.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    const name = usfxAttrs.translation || usfxAttrs.title || usfxAttrs.name
+      || (titleMatch ? stripTags(titleMatch[1]) : fallbackId);
+    const detectedLang = detectBibleLanguage(text, name);
+
+    const bookRegex = /<book\b([^>]*)>([\s\S]*?)<\/book>/gi;
+    let bookMatch = null;
+    let bookIndex = 1;
+    while ((bookMatch = bookRegex.exec(text))) {
+      const attrs = parseXmlAttributes(bookMatch[1] || '');
+      const bookXml = bookMatch[2] || '';
+      const headingMatch = bookXml.match(/<h\b[^>]*>([\s\S]*?)<\/h>/i);
+      const heading = headingMatch ? stripTags(headingMatch[1]) : '';
+      const idCode = String(attrs.id || attrs.osisid || '').trim();
+      const canonical = matchCanonicalBook(idCode) || matchCanonicalBook(heading) || null;
+      /* A book outside the canon keeps a number no canonical book owns, so the
+         canon report does not mistake Tobit for the book sitting in its place. */
+      const bookNumber = canonical ? canonical.number : 1000 + bookIndex;
+      const rawName = heading || (canonical ? canonical.name : idCode || `Book ${bookIndex}`);
+
+      const chapters = {};
+      const chapterRegex = /<c\b([^>]*?)\/?>/gi;
+      const chapterMarkers = [];
+      let chapterMatch = null;
+      while ((chapterMatch = chapterRegex.exec(bookXml))) {
+        const cAttrs = parseXmlAttributes(chapterMatch[1] || '');
+        const cId = cAttrs.id || cAttrs.n || cAttrs.number || cAttrs.cnumber || String(chapterMarkers.length + 1);
+        chapterMarkers.push({ id: String(cId), tagStart: chapterMatch.index, bodyStart: chapterRegex.lastIndex });
+      }
+      chapterMarkers.forEach((marker, index) => {
+        const bodyEnd = index + 1 < chapterMarkers.length ? chapterMarkers[index + 1].tagStart : bookXml.length;
+        const chapterXml = bookXml.slice(marker.bodyStart, bodyEnd);
+        const verses = {};
+        const verseRegex = /<v\b([^>]*?)\/?>/gi;
+        const verseMarkers = [];
+        let verseMatch = null;
+        while ((verseMatch = verseRegex.exec(chapterXml))) {
+          const vAttrs = parseXmlAttributes(verseMatch[1] || '');
+          const vId = vAttrs.id || vAttrs.n || vAttrs.number || vAttrs.vnumber || String(verseMarkers.length + 1);
+          verseMarkers.push({ id: String(vId), tagStart: verseMatch.index, bodyStart: verseRegex.lastIndex });
+        }
+        verseMarkers.forEach((verse, vIndex) => {
+          const verseEnd = vIndex + 1 < verseMarkers.length ? verseMarkers[vIndex + 1].tagStart : chapterXml.length;
+          let verseXml = chapterXml.slice(verse.bodyStart, verseEnd);
+          const veIndex = verseXml.search(/<ve\b[^>]*\/?>/i);
+          if (veIndex !== -1) verseXml = verseXml.slice(0, veIndex);
+          const vText = stripUsfxVerseText(verseXml);
+          if (vText) verses[verse.id] = vText;
+        });
+        if (Object.keys(verses).length) chapters[marker.id] = verses;
+      });
+
+      if (!Object.keys(chapters).length) continue;
+      const localizedName = uniqueBookName(
+        bibleData,
+        bookOwners,
+        resolveLocalizedBookName(rawName, bookNumber, detectedLang),
+        bookNumber
+      );
+      if (!localizedBookNames.some((b) => b.name === localizedName)) {
+        localizedBookNames.push({
+          number: canonical ? canonical.number : null,
+          code: canonical ? canonical.code : `B${bookIndex}`,
+          name: localizedName,
+        });
+      }
+      if (!bibleData[localizedName]) bibleData[localizedName] = {};
+      Object.keys(chapters).forEach((chapter) => {
+        if (!bibleData[localizedName][chapter]) bibleData[localizedName][chapter] = {};
+        Object.assign(bibleData[localizedName][chapter], chapters[chapter]);
+      });
+      bookIndex += 1;
     }
 
     return { name, bibleData, localizedBookNames };
@@ -833,7 +934,7 @@
     const head = decodeText(bytes.subarray(0, 4096));
     const trimmed = head.replace(/^\uFEFF/, '').trimStart();
 
-    if (/^<\?xml|^<bible\b|^<xmlbible\b|^<osis\b|^<opensong\b/i.test(trimmed) || /<bible\b/i.test(head)) {
+    if (/^<\?xml|^<bible\b|^<xmlbible\b|^<osis\b|^<opensong\b|^<usfx\b|^<xmm\b/i.test(trimmed) || /<bible\b/i.test(head)) {
       if (/<osis\b/i.test(head) || /xmlns:osis/i.test(head)) return { format: 'osis' };
       return { format: 'xml' };
     }
@@ -844,10 +945,10 @@
     if (firstLine.includes(',') && /book|chapter|verse|text|scripture/i.test(firstLine)) return { format: 'csv' };
 
     if (ext === '.osis') return { format: 'osis' };
-    if (ext === '.usfm' || ext === '.sfm' || ext === '.usfx') return { format: 'usfm' };
+    if (ext === '.usfm' || ext === '.sfm') return { format: 'usfm' };
+    if (ext === '.usfx' || ext === '.xml' || ext === '.xmm') return { format: 'xml' };
     if (ext === '.csv') return { format: 'csv' };
-    if (ext === '.json') return { format: 'json' };
-    if (ext === '.xml' || ext === '.xmm') return { format: 'xml' };
+    if (ext === '.json' || ext === '.bible') return { format: 'json' };
     if (ext === '.db' || ext === '.sqlite' || ext === '.sqlite3') return { format: 'not-sqlite' };
     if (ext === '.ewb') return { format: 'not-ewb' };
     if (ext === '.bib') return { format: 'not-access' };
@@ -869,7 +970,7 @@
     'not-bibleshow': () => 'That Access database is not a BibleShow library: it has no Bible, Structure and Info tables. Export it as XML or JSON and import it again.',
     unknown: (fileName) => {
       const ext = extensionOf(fileName);
-      return `That file is not a Bible format this app reads${ext ? ` (${ext})` : ''}. Bible files are .xml, .osis, .usfx, .usfm, .sfm, .csv, .json, .sqlite, .db, .ewb and .bib.`;
+      return `That file is not a Bible format this app reads${ext ? ` (${ext})` : ''}. Bible files are .xml, .osis, .usfx, .xmm, .usfm, .sfm, .csv, .json, .bible, .sqlite, .sqlite3, .db, .ewb and .bib.`;
     },
   };
 
@@ -909,7 +1010,8 @@
     const format = detected.format;
     if (format === 'empty') return refusal('empty', fileName);
     if (format === 'legacy-ewb') return refusal('legacy-ewb', fileName);
-    if (format === 'not-sqlite' || format === 'not-ewb') return refusal('not-sqlite', fileName);
+    if (format === 'not-sqlite') return refusal('not-sqlite', fileName);
+    if (format === 'not-ewb') return refusal('not-ewb', fileName);
     if (format === 'not-access') return refusal('not-access', fileName);
     if (format === 'unknown') return refusal('unknown', fileName);
 
@@ -1317,10 +1419,39 @@
     }
     const stream = new DecompressionStream('deflate');
     const writer = stream.writable.getWriter();
-    writer.write(bytes);
-    writer.close();
-    const buffer = await new Response(stream.readable).arrayBuffer();
-    return new TextDecoder('utf-8').decode(buffer);
+    const reader = stream.readable.getReader();
+    const chunks = [];
+    let failure = null;
+    const reading = (async () => {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.length) chunks.push(value);
+        }
+      } catch (err) {
+        failure = err;
+      }
+    })();
+    try {
+      /* Feed in chunks while the reader drains: Chromium's DecompressionStream
+         drops buffered output past 128 KiB when it reports the trailing padding
+         EasyWorship plugins carry, while Node's zlib.inflateSync ignores it. */
+      const chunkSize = 16384;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        await writer.write(bytes.subarray(offset, Math.min(bytes.length, offset + chunkSize)));
+      }
+      await writer.close();
+    } catch (err) {
+      if (!chunks.length) throw err;
+    }
+    await reading;
+    if (!chunks.length && failure) throw failure;
+    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    chunks.forEach((chunk) => { out.set(chunk, offset); offset += chunk.length; });
+    return new TextDecoder('utf-8').decode(out);
   }
 
   /* An EasyWorship plugin keeps one zlib stream per book. Inflating them is the
@@ -1624,6 +1755,7 @@
     resolveLocalizedBookName,
     uniqueBookName,
     parseXmlBible,
+    parseUsfxXml,
     parseOsisXml,
     parseUsfmText,
     parseCsvBible,

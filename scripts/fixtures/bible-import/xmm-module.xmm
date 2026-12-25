@@ -1,0 +1,13 @@
+<xmm translation="XMM Test Bible">
+  <book number="1" name="Genesis">
+    <chapter number="1">
+      <verse number="1">In the beginning God created the heaven and the earth.</verse>
+      <verse number="2">And the earth was without form, and void.</verse>
+    </chapter>
+  </book>
+  <book number="43" name="John">
+    <chapter number="3">
+      <verse number="16">For God so loved the world.</verse>
+    </chapter>
+  </book>
+</xmm>
