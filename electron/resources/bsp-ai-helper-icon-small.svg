@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The 16px variant. The badge master's 2.5-unit bars fall under a pixel at
+     16px, so the mark is redrawn here on a 16-unit grid: three bars and two
+     lines, thick enough to survive, no AI badge. Used below 32px only; the
+     badge master (bsp-ai-helper-icon.svg) stays for 32 and above. -->
+<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17130F"/>
+      <stop offset="1" stop-color="#0C0B0B"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="4.4" fill="url(#ground)"/>
+  <rect x="0.8" y="0.8" width="14.4" height="14.4" rx="4.3" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="0.2"/>
+
+  <rect x="2.25" y="5.5" width="1.75" height="5" fill="#F4F1EE"/>
+  <rect x="5" y="3" width="1.75" height="10" fill="#F4F1EE"/>
+  <rect x="7.75" y="4.5" width="1.75" height="7" fill="#F4F1EE"/>
+  <rect x="10.25" y="5.5" width="3.5" height="1.75" fill="#F4F1EE"/>
+  <rect x="10.25" y="8.75" width="3.5" height="1.75" fill="#FF5500"/>
+</svg>
