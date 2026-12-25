@@ -4855,6 +4855,12 @@
         ltRefFontSize = 30;
         const refInput = document.getElementById('ref-font-size-lt-val');
         if (refInput) refInput.value = String(ltRefFontSize);
+        /* A fresh profile has no saved settings, so applyUiSnapshot never runs.
+           The relay still has to fill its default port and connect on its own. */
+        ensureRemoteShowCredentials();
+        syncRemoteShowHostMode();
+        updateRemoteShowDetails();
+        connectRelay();
       }
       restoreVmixSettingsUi();
       applyHostModeUi();
