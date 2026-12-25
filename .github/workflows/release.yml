@@ -83,18 +83,44 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The Parakeet engine is a native addon, and npm installs only the
+      # The Parakeet engine is a native addon, and npm ci installs only the
       # runner's own architecture. The Mac job builds both arches from one
-      # runner, so the other arch's binary is fetched here: without it the
-      # Intel helper would carry an arm64 addon and Parakeet would report
-      # itself unavailable there instead of running. Best effort — a helper
-      # without it still works and says why Parakeet cannot run.
+      # runner so electron-builder writes one latest-mac.yml naming both; the
+      # other arch's binary is fetched here from the registry at the pinned
+      # version. This is not best effort: the job fails if either package is
+      # missing or carries the wrong architecture, and the built helpers are
+      # checked again after packaging.
       - name: Fetch both Mac architectures of the Parakeet addon
         if: matrix.artifact == 'mac'
         shell: bash
         run: |
-          npm install --no-save --force sherpa-onnx-darwin-x64@2.0.3 sherpa-onnx-darwin-arm64@2.0.3 \
-            || echo "could not fetch both Mac binaries; Parakeet will report itself unavailable on the other architecture"
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for arch in arm64 x64; do
+            pkg="sherpa-onnx-darwin-${arch}"
+            npm pack --pack-destination "$tmp" "${pkg}@2.0.3"
+            mkdir -p "node_modules/${pkg}"
+            tar -xzf "${tmp}/${pkg}-2.0.3.tgz" --strip-components=1 -C "node_modules/${pkg}"
+          done
+          for arch in arm64 x64; do
+            pkg="sherpa-onnx-darwin-${arch}"
+            expected="arm64"
+            if [ "$arch" = "x64" ]; then expected="x86_64"; fi
+            for file in sherpa-onnx.node libonnxruntime.dylib libsherpa-onnx-c-api.dylib; do
+              path="node_modules/${pkg}/${file}"
+              if [ ! -f "$path" ]; then
+                echo "Missing ${path}" >&2
+                exit 1
+              fi
+              actual="$(lipo -archs "$path" | tr -d ' ')"
+              if [ "$actual" != "$expected" ]; then
+                echo "${path} is ${actual}, expected ${expected}" >&2
+                exit 1
+              fi
+            done
+            echo "${pkg}: ${expected} OK"
+          done
 
       # Helper model files come from Hugging Face and jsDelivr.
       # The cache key follows scripts/fetch-models.js, so a change to the
@@ -127,6 +153,38 @@ jobs:
 
       - name: Build helper
         run: npm run ${{ matrix.helper }} -- --publish never ${{ matrix.args }}
+
+      # The helper is packaged for both arches from this one runner. Check that
+      # each helper actually carries the matching Parakeet binary; a missing or
+      # wrong-architecture addon fails the job instead of shipping a helper
+      # where Parakeet reports itself unavailable.
+      - name: Verify the Mac helpers carry the matching Parakeet addon
+        if: matrix.artifact == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_helper() {
+            local app_dir="$1"
+            local arch="$2"
+            local expected="$3"
+            local pkg="sherpa-onnx-darwin-${arch}"
+            local addon="${app_dir}/Contents/Resources/app.asar.unpacked/node_modules/${pkg}/sherpa-onnx.node"
+            if [ ! -f "$addon" ]; then
+              echo "Missing ${pkg} in ${app_dir}" >&2
+              echo "sherpa packages found:" >&2
+              ls -1 "${app_dir}/Contents/Resources/app.asar.unpacked/node_modules" 2>/dev/null | grep '^sherpa-' >&2 || true
+              exit 1
+            fi
+            local actual
+            actual="$(lipo -archs "$addon" | tr -d ' ')"
+            if [ "$actual" != "$expected" ]; then
+              echo "${addon} is ${actual}, expected ${expected}" >&2
+              exit 1
+            fi
+            echo "${app_dir}: ${pkg} ${actual} OK"
+          }
+          check_helper "dist-helper/mac-arm64/BSP AI Helper.app" arm64 arm64
+          check_helper "dist-helper/mac/BSP AI Helper.app" x64 x86_64
 
       - name: Collect build output
         shell: bash
