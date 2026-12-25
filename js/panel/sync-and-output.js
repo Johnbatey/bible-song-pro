@@ -1640,6 +1640,91 @@
       };
     }
 
+    /* The vertical carousel is a display mode, not a second projection path:
+       the same update payload carries the current page in `text` and, when the
+       option is on, the whole stack in `carousel`. The display renders the
+       stack and moves it; everything else keeps working unchanged. */
+    function shouldUseCarouselLyrics() {
+      const toggle = document.getElementById('carousel-lyrics');
+      return toggle ? toggle.checked !== false : true;
+    }
+
+    function buildCarouselSongPages(song, pages, lineCountOverride, mode, verseShadowStyle, currentIndex, currentOutHtml) {
+      const bilingualSettings = getSongBilingualSettings();
+      return pages.map((page, idx) => {
+        if (idx === currentIndex && currentOutHtml != null) {
+          return { html: currentOutHtml, tag: page.tag || '' };
+        }
+        const pair = getProjectedSongTextPair(song, idx, lineCountOverride);
+        const primaryHtml = pair.primaryHtml || page.text || '';
+        const secondaryHtml = pair.secondaryHtml || '';
+        let html = (mode === 'full')
+          ? `<div class="jo-body" style="text-align:center;${verseShadowStyle}">${primaryHtml}</div>`
+          : `<div class="jo-body" style="${verseShadowStyle}">${primaryHtml}</div>`;
+        if (pair.bilingualEnabled && secondaryHtml) {
+          html = buildStackedSongBilingualHtml(html, secondaryHtml, bilingualSettings.secondaryFontScale);
+        }
+        return { html, tag: page.tag || '' };
+      });
+    }
+
+    function buildCarouselBiblePages(item, pages, mode, opts, currentIndex, currentOutHtml) {
+      return pages.map((page, idx) => {
+        if (idx === currentIndex && currentOutHtml != null) {
+          return { html: currentOutHtml, tag: page.tag || '' };
+        }
+        let verseHtml = page.text || '';
+        if (!opts.showVerseNos) {
+          verseHtml = verseHtml.replace(/<span class="jo-verse-sup">.*?<\/span>\s*/g, '');
+        }
+        verseHtml = convertHighlightsToHtml(verseHtml);
+        let bibleRef = getBibleRefForPage(item, page.raw, page.verseCount);
+        if (page.referenceLabel) bibleRef = page.referenceLabel;
+        let bibleVer = formatBibleVersionLabel(item.version || '');
+        if (opts.isSchedule && typeof item.title === 'string') {
+          const suffix = item.version ? ` (${formatBibleVersionLabel(item.version)})` : '';
+          const baseTitle = item.title.replace(/\s*\([^)]*\)\s*$/, '');
+          bibleRef = baseTitle.trim() || bibleRef;
+          if (suffix && bibleRef.endsWith(suffix)) bibleVer = '';
+        }
+        const verText = (opts.showVersion && bibleVer) ? ` (${bibleVer})` : '';
+        const referenceLabel = `${bibleRef}${verText}`;
+        if (mode === 'full') {
+          return {
+            html: buildFullBibleSegment({
+              referenceLabel,
+              verseHtml,
+              refSize: opts.refFontSize,
+              refColor: opts.refColor,
+              refBgColor: opts.refBgColor,
+              verseAlign: opts.verseAlignFull,
+              refAlign: opts.refAlignFull,
+              verseShadowStyle: opts.verseShadowStyle,
+              refPosition: opts.refPositionFull,
+              refTextTransform: opts.activeFullRefTextTransform
+            }),
+            tag: page.tag || ''
+          };
+        }
+        return {
+          html: buildLtBibleSegment({
+            referenceLabel,
+            verseHtml,
+            refSize: opts.ltRefSize,
+            refColor: opts.refColor,
+            refBgColor: opts.refBgColor,
+            alignValue: opts.ltRefAlignValue,
+            verseShadowStyle: opts.verseShadowStyle,
+            allowBackground: opts.allowLtRefBg,
+            padding: '0.06em 0.3em',
+            borderRadius: '5px',
+            refTextTransform: opts.activeLtRefTextTransform
+          }),
+          tag: page.tag || ''
+        };
+      });
+    }
+
     function pushLiveUpdate() {
       if (!isLive || !livePointer) return false;
       const effectiveLiveLinesPerPage = Math.max(1, Number(liveLinesPerPage) || Number(linesPerPage) || 1);
@@ -1966,6 +2051,41 @@
       if (dualSectionHtml) {
         outHtml = dualSectionHtml;
       }
+      let carouselPayload = null;
+      if (shouldUseCarouselLyrics() && !wordStudy && !useCustomStyle && !dualActive && !passageSnapshot && !livePageSnapshot) {
+        const carouselIndex = Math.max(0, Math.min(liveLineCursor, pages.length - 1));
+        if (livePointer.kind === 'songs') {
+          carouselPayload = {
+            enabled: true,
+            key: `song:${liveItem.id || liveItem.title || livePointer.index}`,
+            index: carouselIndex,
+            pages: buildCarouselSongPages(liveItem, pages, effectiveLiveLinesPerPage, mode, verseShadowStyle, carouselIndex, outHtml)
+          };
+        } else if (livePointer.kind === 'bible') {
+          carouselPayload = {
+            enabled: true,
+            key: `bible:${liveItem.version || ''}:${liveItem.title || livePointer.index}`,
+            index: carouselIndex,
+            pages: buildCarouselBiblePages(liveItem, pages, mode, {
+              showVersion,
+              showVerseNos,
+              refFontSize,
+              refColor,
+              refBgColor,
+              verseAlignFull,
+              refAlignFull,
+              verseShadowStyle,
+              refPositionFull,
+              activeFullRefTextTransform,
+              ltRefSize,
+              ltRefAlignValue,
+              allowLtRefBg,
+              activeLtRefTextTransform,
+              isSchedule: livePointer.source === 'schedule'
+            }, carouselIndex, outHtml)
+          };
+        }
+      }
       const payload = {
         text: outHtml,
         mode,
@@ -2043,6 +2163,10 @@
         secondaryFontScale: getSongBilingualSettings().secondaryFontScale,
         wordStudy: wordStudy || null,
         wordStudyTheme: wordStudy
+          ? ((typeof getWordStudyThemeTokens === 'function') ? getWordStudyThemeTokens() : null)
+          : null,
+        carousel: carouselPayload,
+        carouselTheme: carouselPayload
           ? ((typeof getWordStudyThemeTokens === 'function') ? getWordStudyThemeTokens() : null)
           : null
       };

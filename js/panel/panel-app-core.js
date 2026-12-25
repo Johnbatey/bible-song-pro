@@ -763,6 +763,7 @@
         settings_show_solfa_notes: "Show Solfa Notes",
         settings_show_category_name: "Show Category Name",
         settings_display_songs_by_sections: "Display Songs By Sections",
+        settings_carousel_lyrics: "Carousel Lyrics",
         settings_reference_position: "Ref. Position",
         settings_ref_top_before_verse: "Top - Before Verse",
         settings_ref_bottom_after_verse: "Bottom - After Verse",
