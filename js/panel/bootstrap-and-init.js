@@ -844,8 +844,10 @@
       if (ui.refFontSize != null) document.getElementById('ref-font-size-val').value = ui.refFontSize;
       if (ui.refBgColor) {
         ltRefBgColor = ui.refBgColor;
-        document.getElementById('ref-bg-color').value = ui.refBgColor;
-        document.getElementById('ref-bg-color-hex').value = ui.refBgColor.toUpperCase();
+        const refBgColorEl = document.getElementById('ref-bg-color');
+        const refBgColorHexEl = document.getElementById('ref-bg-color-hex');
+        if (refBgColorEl) refBgColorEl.value = ui.refBgColor;
+        if (refBgColorHexEl) refBgColorHexEl.value = ui.refBgColor.toUpperCase();
       }
       if (ui.ltRefFontSize != null) {
         ltRefFontSize = Number(ui.ltRefFontSize) || ltRefFontSize;
@@ -1598,15 +1600,21 @@
     }
 
     function syncRefBgColorFromPicker() {
-      const v = document.getElementById('ref-bg-color').value;
-      document.getElementById('ref-bg-color-hex').value = v.toUpperCase();
+      const picker = document.getElementById('ref-bg-color');
+      if (!picker) return;
+      const v = picker.value;
+      const hex = document.getElementById('ref-bg-color-hex');
+      if (hex) hex.value = v.toUpperCase();
       ltRefBgColor = v;
     }
     
     function syncRefBgColorFromHex() {
-      const v = (document.getElementById('ref-bg-color-hex').value || "").trim();
+      const hex = document.getElementById('ref-bg-color-hex');
+      if (!hex) return;
+      const v = (hex.value || "").trim();
       if (/^#([0-9a-fA-F]{6})$/.test(v)) {
-        document.getElementById('ref-bg-color').value = v;
+        const picker = document.getElementById('ref-bg-color');
+        if (picker) picker.value = v;
         ltRefBgColor = v;
       }
     }

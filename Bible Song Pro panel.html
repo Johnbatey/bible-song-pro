@@ -1703,26 +1703,6 @@
                           </div>
                           <input type="range" id="bg-gradient-angle" min="0" max="360" value="135" class="settings-slider" oninput="updateSliderValue(this,'°');onAnyControlChange()">
                         </div>
-            <div class="settings-row" id="ref-bg-toggle-row">
-                          <div class="settings-field">
-                            <label class="settings-label" data-i18n="settings_reference_background">Ref. Background</label>
-                            <div class="segmented-picker" id="ref-bg-toggle">
-                              <button class="seg-btn active" id="ref-bg-toggle-on" onclick="setRefBgEnabled(true)" data-i18n="common_on">On</button>
-                              <button class="seg-btn" id="ref-bg-toggle-off" onclick="setRefBgEnabled(false)" data-i18n="common_off">Off</button>
-                            </div>
-                          </div>
-                          <div class="settings-field"></div>
-                        </div>
-            <div class="settings-row" id="ref-bg-color-row">
-                          <div class="settings-field">
-                            <label class="settings-label" data-i18n="settings_reference_bg_color">Ref. background colour</label>
-                            <div class="color-row">
-                              <input type="text" id="ref-bg-color-hex" value="#FFD500" class="settings-input" oninput="syncRefBgColorFromHex();onAnyControlChange()">
-                              <input type="color" id="ref-bg-color" value="#FFD500" onchange="syncRefBgColorFromPicker();onAnyControlChange()">
-                            </div>
-                          </div>
-                          <div class="settings-field"></div>
-                        </div>
           </div>
         </div>
         

@@ -1625,7 +1625,7 @@
         refColor: liveRefColor,
         syncRefColor: liveSyncRefColor,
         savedRefColor: liveProjection.savedRefColor || savedRefColor || null,
-        refBgColor: liveProjection.refBgColor || document.getElementById('ref-bg-color')?.value || '#FFD500',
+        refBgColor: liveProjection.refBgColor || document.getElementById('ref-bg-color')?.value || ltRefBgColor || '#FFD500',
         showVerseNos: liveProjection.showVerseNos != null ? !!liveProjection.showVerseNos : !!document.getElementById('show-verse-nos')?.checked,
         ltWidthPct: pickNumber(liveProjection.ltWidthPct, document.getElementById('lt-width-pct')?.value || 100),
         ltScalePct: pickNumber(liveProjection.ltScalePct, document.getElementById('lt-scale-pct')?.value || 100),
