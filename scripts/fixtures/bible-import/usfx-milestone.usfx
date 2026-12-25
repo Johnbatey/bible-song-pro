@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<usfx>
+<book id="GEN">
+<h>Genesis</h>
+<c id="1"/>
+<v id="1"/>In the beginning God created the heaven and the earth.<f caller="+">A footnote that must not reach the screen.</f>
+<ve/>
+<v id="2"/>And the earth was without form, and void.
+<ve/>
+<c id="2"/>
+<v id="1"/>Thus the heavens and the earth were finished.
+<ve/>
+</book>
+<book id="JHN">
+<h>John</h>
+<c id="3"/>
+<v id="16"/>For God so loved the world.
+<ve/>
+</book>
+</usfx>
