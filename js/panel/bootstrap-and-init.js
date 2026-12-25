@@ -950,8 +950,21 @@
         bgGradientHighlight = ui.bgGradientHighlight;
         document.getElementById('bg-color-highlight').value = ui.bgGradientHighlight;
       }
-      if (ui.bgMode) setBgMode(ui.bgMode, { silent: true });
-      else updateBgModeUi();
+      if (typeof syncBgGradientColorInputs === 'function') syncBgGradientColorInputs();
+      const restoredBgType = document.getElementById('bg-type')?.value || 'color';
+      if (restoredBgType === 'gradient') {
+        bgMode = 'gradient';
+        updateBgModeUi();
+      } else if (restoredBgType === 'color' && ui.bgMode === 'gradient') {
+        document.getElementById('bg-type').value = 'gradient';
+        bgMode = 'gradient';
+        updateBgModeUi();
+      } else if (ui.bgMode) {
+        setBgMode(ui.bgMode, { silent: true });
+      } else {
+        updateBgModeUi();
+      }
+      if (typeof handleBgTypeChange === 'function') handleBgTypeChange();
       document.getElementById('bg-upload-hint').innerText = bgUploadDataUrl ? t('settings_image_selected') : t('settings_no_image_selected');
       document.getElementById('bg-video-upload-hint').innerText = bgVideoUploadDataUrl ? t('settings_video_selected') : t('settings_no_video_selected');
       if (ui.bgBlur != null) document.getElementById('bg-blur').value = ui.bgBlur;

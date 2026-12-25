@@ -1309,7 +1309,16 @@
         bgGradientHighlight = next.bgGradientHighlight;
         document.getElementById('bg-color-highlight').value = next.bgGradientHighlight;
       }
-      if (typeof next.bgMode !== 'undefined' && typeof setBgMode === 'function') {
+      if (typeof syncBgGradientColorInputs === 'function') syncBgGradientColorInputs();
+      const nextBgType = document.getElementById('bg-type')?.value || next.bgType || 'color';
+      if (nextBgType === 'gradient') {
+        bgMode = 'gradient';
+        if (typeof updateBgModeUi === 'function') updateBgModeUi();
+      } else if (nextBgType === 'color' && next.bgMode === 'gradient') {
+        if (document.getElementById('bg-type')) document.getElementById('bg-type').value = 'gradient';
+        bgMode = 'gradient';
+        if (typeof updateBgModeUi === 'function') updateBgModeUi();
+      } else if (typeof next.bgMode !== 'undefined' && typeof setBgMode === 'function') {
         setBgMode(next.bgMode, { silent: true });
       } else if (typeof updateBgModeUi === 'function') {
         updateBgModeUi();

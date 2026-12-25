@@ -14721,6 +14721,46 @@
       color: #2b2620 !important;
     }
 
+    /* Gradient and transparent fill controls resolve from the theme tokens,
+       so the same field reads on every theme instead of a dark-only sheet. */
+    #settingsModal .settings-gradient-row .color-row input[type="text"] {
+      background: var(--bsp-control);
+      border-color: var(--bsp-border);
+      color: var(--bsp-text);
+    }
+
+    #settingsModal .settings-gradient-row .color-row input[type="text"]:focus {
+      border-color: var(--bsp-accent);
+      box-shadow: 0 0 0 3px var(--bsp-focus-ring);
+    }
+
+    #settingsModal .settings-gradient-row .color-row input[type="color"] {
+      border-color: var(--bsp-border-strong) !important;
+      box-shadow: inset 0 0 0 1px var(--bsp-control);
+    }
+
+    #settingsModal .settings-transparent-note {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 12px 14px;
+      border: 1px dashed var(--bsp-border);
+      border-radius: var(--bsp-r-max);
+      background: var(--bsp-control);
+    }
+
+    #settingsModal .settings-transparent-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--bsp-text);
+    }
+
+    #settingsModal .settings-transparent-copy {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--bsp-text-muted);
+    }
+
     @media (max-width: 760px) {
       #settingsModal .settings-row,
       #settingsModal .settings-row.keep-two-cols,

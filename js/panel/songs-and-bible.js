@@ -968,15 +968,16 @@
     }
 
     function captureBackgroundStateFromUi() {
+      const bgTypeValue = document.getElementById('bg-type')?.value || 'color';
       return {
         bgEnabled: !!document.getElementById('bg-toggle')?.checked,
-        bgType: document.getElementById('bg-type')?.value || 'color',
+        bgType: bgTypeValue,
         bgOpacity: Math.max(0, Math.min(100, parseInt(getActiveBgOpacityValue(), 10) || 100)) / 100,
         bgY: Number(document.getElementById('bg-y')?.value || 0),
         bgColor: document.getElementById('bg-color-quick')?.value || '#111CB0',
-        bgGradientShadow: document.getElementById('bg-color-shadow')?.value || '#AD0000',
-        bgGradientHighlight: document.getElementById('bg-color-highlight')?.value || '#000000',
-        bgMode: bgMode,
+        bgGradientShadow: document.getElementById('bg-color-shadow')?.value || bgGradientShadow || '#AD0000',
+        bgGradientHighlight: document.getElementById('bg-color-highlight')?.value || bgGradientHighlight || '#000000',
+        bgMode: bgTypeValue === 'gradient' ? 'gradient' : (bgTypeValue === 'color' ? bgMode : 'solid'),
         bgImage: ((document.getElementById('bg-type')?.value || 'color') === 'image')
           ? ((document.getElementById('bg-image-source')?.value || 'upload') === 'upload'
               ? bgUploadDataUrl
@@ -1013,15 +1014,19 @@
           const scopedBgOpacity = effectiveRatio === 'full'
             ? (profile.bgOpacityFull != null ? profile.bgOpacityFull : profile.bgOpacity)
             : (profile.bgOpacityLT != null ? profile.bgOpacityLT : profile.bgOpacity);
+          const profileBgType = profile.bgType || document.getElementById('bg-type')?.value || 'color';
+          const profileBgMode = profileBgType === 'gradient'
+            ? 'gradient'
+            : (profileBgType === 'color' ? (profile.bgMode || bgMode) : 'solid');
           return {
             bgEnabled: profile.bgToggle != null ? !!profile.bgToggle : !!document.getElementById('bg-toggle')?.checked,
-            bgType: profile.bgType || document.getElementById('bg-type')?.value || 'color',
+            bgType: profileBgType,
             bgOpacity: Math.max(0, Math.min(100, parseInt(scopedBgOpacity, 10) || 100)) / 100,
             bgY: Number(profile.bgY != null ? profile.bgY : (document.getElementById('bg-y')?.value || 0)),
             bgColor: profile.bgColor || document.getElementById('bg-color-quick')?.value || '#111CB0',
             bgGradientShadow: profile.bgGradientShadow || document.getElementById('bg-color-shadow')?.value || '#AD0000',
             bgGradientHighlight: profile.bgGradientHighlight || document.getElementById('bg-color-highlight')?.value || '#000000',
-            bgMode: profile.bgMode || bgMode,
+            bgMode: profileBgMode,
             bgImage: ((profile.bgType || document.getElementById('bg-type')?.value || 'color') === 'image')
               ? ((profile.bgImageSource || document.getElementById('bg-image-source')?.value || 'upload') === 'upload'
                   ? (profile.bgUploadDataUrl || null)

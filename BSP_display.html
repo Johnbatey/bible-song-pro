@@ -977,15 +977,26 @@
       // The card takes the background the panel gives it — a colour, a
       // gradient, or nothing but the picture or video drawn behind it.
       const bgType = d && d.bgType;
-      if (d && d.bgEnabled && (bgType === 'image' || bgType === 'video' || bgType === 'youtube')) {
+      if (d && bgType === 'transparent') {
+        txt.style.background = 'transparent';
+        txt.style.boxShadow = 'none';
+        txt.style.backdropFilter = 'none';
+        txt.style.webkitBackdropFilter = 'none';
+      } else if (d && d.bgEnabled && (bgType === 'image' || bgType === 'video' || bgType === 'youtube')) {
+        txt.style.boxShadow = '';
+        txt.style.backdropFilter = '';
+        txt.style.webkitBackdropFilter = '';
         txt.style.background = 'transparent';
       } else if (d && d.bgEnabled) {
         // The picker's own colour: a solid background is the swatch beside the
         // BG button, and only a gradient uses the shadow and highlight colours —
         // reading the gradient's colours in solid mode painted the card with an
         // old red the picker never showed.
+        txt.style.boxShadow = '';
+        txt.style.backdropFilter = '';
+        txt.style.webkitBackdropFilter = '';
         const angle = (typeof d.bgGradientAngle !== 'undefined') ? d.bgGradientAngle : 90;
-        if (d.bgMode === 'gradient') {
+        if (bgType === 'gradient' || d.bgMode === 'gradient') {
           const start = d.bgGradientShadow || d.bgColor || '#0A1220';
           const end = d.bgGradientHighlight || start;
           txt.style.background = `linear-gradient(${angle}deg, ${start} 0%, ${end} 100%)`;
@@ -993,6 +1004,9 @@
           txt.style.background = d.bgColor || '#0A1220';
         }
       } else {
+        txt.style.boxShadow = '';
+        txt.style.backdropFilter = '';
+        txt.style.webkitBackdropFilter = '';
         txt.style.background = 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))';
       }
       // The card's padding is the inset; the verse does not add another.
@@ -1009,6 +1023,9 @@
       txt.style.background = '';
       txt.style.borderRadius = '';
       txt.style.maxHeight = '';
+      txt.style.boxShadow = '';
+      txt.style.backdropFilter = '';
+      txt.style.webkitBackdropFilter = '';
     }
 
     function applySongLtVerticalLayout(d, sidePad, vAlignLT, anchorMode) {
@@ -2599,9 +2616,9 @@
         loop: d.bgVideoLoop !== false,
         playbackRate: normalizeVideoSpeed(d.bgVideoSpeed ?? 1)
       };
-      const bgMediaPresent = d.bgType === 'image' ? !!d.bgImage : (d.bgType === 'video' ? !!d.bgVideo : true);
-      const bgCurrentlyActive = d.bgEnabled && bgOpacity > 0 && bgMediaPresent && (mode === 'full');
-      const ltCurrentlyActive = d.bgEnabled && bgOpacity > 0 && bgMediaPresent && (mode === 'lt');
+      const bgMediaPresent = d.bgType === 'transparent' ? false : (d.bgType === 'image' ? !!d.bgImage : (d.bgType === 'video' ? !!d.bgVideo : true));
+      const bgCurrentlyActive = d.bgEnabled && d.bgType !== 'transparent' && bgOpacity > 0 && bgMediaPresent && (mode === 'full');
+      const ltCurrentlyActive = d.bgEnabled && d.bgType !== 'transparent' && bgOpacity > 0 && bgMediaPresent && (mode === 'lt');
       const customCurrentlyActive = d.bgEnabled && (mode === 'custom');
       const suppressBgTransition = (!animateBgTransitions) && (isFade ? (bgActivePrev && bgCurrentlyActive) : true);
       const suppressLtTransition = (!animateBgTransitions) && (isFade ? (ltBgActivePrev && ltCurrentlyActive) : true);
@@ -2698,10 +2715,13 @@
               } else if (d.bgType === 'image' && d.bgImage) {
                 elements.ltInner.style.backgroundImage = `url(${d.bgImage})`;
                 elements.ltInner.style.backgroundColor = 'transparent';
+              } else if (d.bgType === 'transparent') {
+                elements.ltInner.style.backgroundImage = 'none';
+                elements.ltInner.style.backgroundColor = 'transparent';
               } else {
                 const gradStart = d.bgGradientShadow || d.bgColor || 'black';
                 const gradEnd = d.bgGradientHighlight || d.bgColor || 'black';
-                if (d.bgMode === 'gradient') {
+                if (d.bgType === 'gradient' || d.bgMode === 'gradient') {
                   const angle = typeof d.bgGradientAngle !== 'undefined' ? d.bgGradientAngle : 90;
                   elements.ltInner.style.backgroundImage = `linear-gradient(${angle}deg, ${gradStart} 0%, ${gradEnd} 100%)`;
                   elements.ltInner.style.backgroundColor = gradStart;
@@ -2830,7 +2850,7 @@
         if (elements.customVersionBar) elements.customVersionBar.style.display = 'none';
         elements.customMainBar.style.display = 'none';
         
-        if (d.bgEnabled) {
+        if (d.bgEnabled && d.bgType !== 'transparent') {
           elements.bg.style.filter = `blur(${blurPx}px)`;
           syncVideoState(elements.bgVideo, bgVideoSrc, (d.bgType === 'video' && !!bgVideoSrc), { ...videoSettings, fadeOut: (lastBgType === 'video' && d.bgType !== 'video'), revealOpacity: bgOpacity });
           syncYoutubeState(elements.bgYoutube, elements.bgYoutubeFrame, bgYoutubeSrc, (d.bgType === 'video' && !!bgYoutubeSrc));
@@ -2848,10 +2868,13 @@
             } else if (d.bgType === 'image' && d.bgImage) {
               elements.bg.style.backgroundImage = `url(${d.bgImage})`;
               elements.bg.style.backgroundColor = 'transparent';
+            } else if (d.bgType === 'transparent') {
+              elements.bg.style.backgroundImage = 'none';
+              elements.bg.style.backgroundColor = 'transparent';
             } else {
               const gradStart = d.bgGradientShadow || d.bgColor || 'black';
               const gradEnd = d.bgGradientHighlight || d.bgColor || 'black';
-              if (d.bgMode === 'gradient') {
+              if (d.bgType === 'gradient' || d.bgMode === 'gradient') {
                 const angle = typeof d.bgGradientAngle !== 'undefined' ? d.bgGradientAngle : 90;
                 elements.bg.style.backgroundImage = `linear-gradient(${angle}deg, ${gradStart} 0%, ${gradEnd} 100%)`;
                 elements.bg.style.backgroundColor = gradStart;
@@ -2955,6 +2978,8 @@
           };
         } else {
           elements.bg.style.opacity = '0';
+          elements.bg.style.backgroundImage = 'none';
+          elements.bg.style.backgroundColor = 'transparent';
           syncVideoState(elements.bgVideo, bgVideoSrc, false, videoSettings);
           syncYoutubeState(elements.bgYoutube, elements.bgYoutubeFrame, bgYoutubeSrc, false);
         }
@@ -2996,7 +3021,7 @@
           const vAlignLT = d.vAlignLT || 'middle';
           applySongLtVerticalLayout(d, sidePad, vAlignLT, ltAnchorMode);
         }
-        if (mode === 'full' && d.bgEnabled) {
+        if (mode === 'full' && d.bgEnabled && d.bgType !== 'transparent') {
           elements.bg.style.opacity = bgOpacity;
         }
       });
