@@ -1640,15 +1640,11 @@
       };
     }
 
-    /* The vertical carousel is a display mode, not a second projection path:
-       the same update payload carries the current page in `text` and, when the
-       option is on, the whole stack in `carousel`. The display renders the
-       stack and moves it; everything else keeps working unchanged. */
-    function shouldUseCarouselLyrics() {
-      const toggle = document.getElementById('carousel-lyrics');
-      return toggle ? toggle.checked !== false : true;
-    }
-
+    /* Carousel is one of the transition types, not a display mode: the same
+       update payload carries the current page in `text` and, when Carousel is
+       the chosen transition, the stack in `carousel`. The display renders the
+       previous, current and next pages and slides between them; everything
+       else keeps working unchanged. */
     function buildCarouselSongPages(song, pages, lineCountOverride, mode, verseShadowStyle, currentIndex, currentOutHtml) {
       const bilingualSettings = getSongBilingualSettings();
       return pages.map((page, idx) => {
@@ -2052,7 +2048,7 @@
         outHtml = dualSectionHtml;
       }
       let carouselPayload = null;
-      if (shouldUseCarouselLyrics() && !wordStudy && !useCustomStyle && !dualActive && !passageSnapshot && !livePageSnapshot) {
+      if (String(transitionType || '').toLowerCase() === 'carousel' && !wordStudy && !useCustomStyle && !dualActive && !passageSnapshot && !livePageSnapshot) {
         const carouselIndex = Math.max(0, Math.min(liveLineCursor, pages.length - 1));
         if (livePointer.kind === 'songs') {
           carouselPayload = {
