@@ -2535,6 +2535,7 @@
               <select id="theme-select" class="settings-select" onchange="handleThemeChange()">
                 <option value="skyline" selected data-i18n="theme_skyline">Skyline</option>
                 <option value="amber" data-i18n="theme_amber">Amber</option>
+                <option value="charcoal" data-i18n="theme_charcoal">Charcoal</option>
                 <option value="dark" data-i18n="theme_dark_mode">Dark Mode</option>
                 <option value="thamar-black" data-i18n="theme_thamar_black">Thamar Black</option>
                 <option value="sunset" data-i18n="theme_sunset">Sunset</option>
@@ -2544,6 +2545,13 @@
                 <option value="paperlight" data-i18n="theme_paperlight">Paperlight</option>
                 <option value="apple-music" data-i18n="theme_jovisuals">JOvisuals</option>
               </select>
+              <div class="theme-swatch" id="theme-swatch" aria-hidden="true">
+                <span class="theme-swatch-chip" style="background: var(--bg-dark)"></span>
+                <span class="theme-swatch-chip" style="background: var(--bg-panel)"></span>
+                <span class="theme-swatch-chip" style="background: var(--panel-content-bg)"></span>
+                <span class="theme-swatch-chip" style="background: var(--accent)"></span>
+                <span class="theme-swatch-chip" style="background: var(--text)"></span>
+              </div>
             </div>
           </div>
         </div>
