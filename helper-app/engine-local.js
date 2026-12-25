@@ -130,8 +130,6 @@
     throw lastErr || new Error(buildMicUnavailableMessage());
   }
   const NO_VOICE_CONTEXT_CHUNKS     = 3;
-  const BUSY_BUFFER_LIMIT           = 28;
-  const BUSY_BUFFER_KEEP            = 18;
   const FINALIZE_SILENCE_CHUNKS     = 4;
   const INTERIM_OVERLAP_CHUNKS      = 12;
   const FINAL_OVERLAP_CHUNKS        = 8;
@@ -366,6 +364,17 @@
     return n;
   }
 
+  /* How much of the buffer to keep after a transcription: the audio that
+     arrived while the model was working, plus the overlap tail of the window
+     that was transcribed, bounded by one final window. Slicing to the overlap
+     when the window was built threw away the next phrase whenever a slow model
+     took longer to answer than the buffer held: Whisper Tiny (English) lost
+     "Hebrews eleven one" after the pause and never transcribed it. */
+  function _keepAfterFinal(bufferLength, windowChunkCount, overlap, windowChunks) {
+    const arrived = Math.max(0, bufferLength - windowChunkCount);
+    return Math.min(bufferLength, arrived + overlap, windowChunks);
+  }
+
   function _buildWindow(chunks, targetLength) {
     const total = chunks.reduce((n, c) => n + (c ? c.length : 0), 0);
     if (!total) return { output: new Float32Array(0), totalLength: 0 };
@@ -527,9 +536,6 @@
 
     async _process() {
       if (!this._audioChunks.length || this._transcribing) {
-        if (this._audioChunks.length > BUSY_BUFFER_LIMIT) {
-          this._audioChunks = this._audioChunks.slice(-BUSY_BUFFER_KEEP);
-        }
         return;
       }
       if (!this._audioChunks.some(_hasVoice)) {
@@ -539,6 +545,7 @@
         return;
       }
       const chunks       = this._audioChunks.slice();
+      const windowChunkCount = chunks.length;
       const silent       = _trailingSilent(chunks);
       const finalize     = silent >= FINALIZE_SILENCE_CHUNKS;
       const target       = finalize ? FINAL_TARGET_SAMPLES : INTERIM_TARGET_SAMPLES;
@@ -551,9 +558,6 @@
       }
 
       const overlap = finalize ? FINAL_OVERLAP_CHUNKS : INTERIM_OVERLAP_CHUNKS;
-      if (this._audioChunks.length > overlap) {
-        this._audioChunks = this._audioChunks.slice(-overlap);
-      }
       this._transcribing = true;
       try {
         const buf    = output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength);
@@ -565,6 +569,13 @@
         }
       } finally {
         this._transcribing = false;
+        const keep = _keepAfterFinal(
+          this._audioChunks.length,
+          windowChunkCount,
+          overlap,
+          Math.ceil(FINAL_TARGET_SAMPLES / 2048)
+        );
+        this._audioChunks = this._audioChunks.slice(-keep);
       }
     }
   }
@@ -581,6 +592,7 @@
     return model ? model.family : '';
   };
   root.bspLocalFallbackNotice = fallbackNotice;
+  root.bspLocalKeepAfterFinal = _keepAfterFinal;
 
   // Point the engine at the bundled library and model served by the helper over
   // loopback; called by the helper page after it reads its server info.

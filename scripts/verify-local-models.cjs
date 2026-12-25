@@ -261,6 +261,19 @@ check('a pick that cannot run says which model answered instead', () => {
     'the fallback is not stated in the status');
 });
 
+check('a slow model keeps the phrase that arrived while it transcribed', () => {
+  const engine = loadEngine();
+  const keep = engine.bspLocalKeepAfterFinal;
+  assert.strictEqual(typeof keep, 'function', 'the engine does not expose how much of the buffer it keeps');
+  assert.strictEqual(keep(13, 13, 8, 47), 8, 'a fast model should keep only the overlap tail');
+  assert.strictEqual(keep(31, 13, 8, 47), 26, 'the audio that arrived during the transcription is not kept');
+  assert.strictEqual(keep(108, 13, 8, 47), 47, 'the buffer is not bounded by one final window');
+  assert.strictEqual(keep(60, 120, 8, 47), 8, 'a buffer capped while transcribing should fall back to the overlap');
+  const source = fs.readFileSync(ENGINE_PATH, 'utf8');
+  assert.ok(/_keepAfterFinal\(/.test(source), 'the engine no longer calls the keep formula');
+  assert.ok(!/BUSY_BUFFER_KEEP/.test(source), 'the busy-buffer trim that discarded the next phrase is back');
+});
+
 // ---------------------------------------------------------------------------
 // The worker: family-aware calls, and the bare retry underneath
 // ---------------------------------------------------------------------------
