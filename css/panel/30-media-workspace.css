@@ -9,14 +9,13 @@ body[data-sidebar-tab="media"] #main .live-controls {
   display: none !important;
 }
 
-body[data-sidebar-tab="media"] #btn-toolbar-add,
 body[data-sidebar-tab="media"] #btn-preset,
 body[data-sidebar-tab="media"] .annotate-wrap,
 body[data-sidebar-tab="media"] .toolbar-mode-switch,
 body[data-sidebar-tab="media"] #workspace-font-size-control,
 /* The AI helper, HUD and its settings panel belong to Bible and Songs; the
-   Media program has no verse to help with. Import is the workspace's own
-   "+ Add" chip, so the top-bar icon is a second door to the same room. */
+   Media program has no verse to help with. The toolbar "+" is the media
+   file picker, so the top-bar Import icon is a second door to the same room. */
 body[data-sidebar-tab="media"] .ai-tool-group,
 body[data-sidebar-tab="media"] #btn-ai-control,
 body[data-sidebar-tab="media"] #btn-import {
