@@ -1442,6 +1442,10 @@
     }
 
     function toggleDualBibleMode() {
+      if (Object.keys(bibles || {}).length < 2) {
+        showToast('Import a second Bible version to compare');
+        return;
+      }
       setDualVersionModeEnabled(!dualVersionModeEnabled);
     }
 
