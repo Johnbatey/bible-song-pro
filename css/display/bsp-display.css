@@ -700,6 +700,25 @@
       transform: scale(1);
     }
 
+    /* One-page advance: the rows are rebuilt for the new three-page window, so
+       the outgoing active row, the incoming active row and the newly exposed
+       neighbour start from their old visual states and transition to the new
+       ones while the track slides. */
+    .carousel-row.carousel-row-was-active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .carousel-row.carousel-row-was-neighbour {
+      opacity: 0.42;
+      transform: scale(0.86);
+    }
+
+    .carousel-row.carousel-row-enter {
+      opacity: 0;
+      transform: scale(0.86);
+    }
+
     .carousel-row .jo-body {
       display: block;
     }
