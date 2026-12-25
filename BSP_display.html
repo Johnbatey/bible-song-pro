@@ -1602,15 +1602,21 @@
       const usage = entry.kjvUsage || String(entry.gloss || '').toLowerCase();
       const dir = isHebrew ? 'rtl' : 'ltr';
       const lang = isHebrew ? 'he' : 'grc';
-      const meta = [];
-      if (translit) meta.push(`<span class="ws-translit">/ ${escapeWordStudyHtml(translit.toLowerCase())} /</span>`);
-      if (strongs) meta.push(`<span class="ws-badge">${strongs}${language ? ` · ${language}` : ''}</span>`);
+      const translitHtml = translit
+        ? `<div class="ws-translit">/ ${escapeWordStudyHtml(translit.toLowerCase())} /</div>`
+        : '';
+      const badgeHtml = strongs
+        ? `<div class="ws-meta"><span class="ws-badge">${strongs}${language ? ` · ${language}` : ''}</span></div>`
+        : '';
       return `
         <div class="word-study-display${isHebrew ? ' ws-rtl' : ''}" data-strongs="${strongs}">
           <section class="ws-block ws-original${isHebrew ? ' is-rtl' : ''}">
             <div class="ws-label">Original language${language ? ` · ${language}` : ''}</div>
-            <div class="ws-lemma" dir="${dir}" lang="${lang}">${lemma}</div>
-            ${meta.length ? `<div class="ws-meta">${meta.join('')}</div>` : ''}
+            <div class="ws-lemma-row${isHebrew ? ' is-rtl' : ''}">
+              <div class="ws-lemma" dir="${dir}" lang="${lang}">${lemma}</div>
+              ${translitHtml}
+            </div>
+            ${badgeHtml}
           </section>
           <section class="ws-block ws-etymology">
             <div class="ws-label">Derivation &amp; etymology</div>
