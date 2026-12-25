@@ -836,6 +836,18 @@
         ltRefFontSize: document.getElementById('ref-font-size-lt-val')?.value,
         referenceShadowEnabled: referenceShadowEnabled,
         verseShadowEnabled: verseShadowEnabled,
+        referenceShadowLevel,
+        referenceShadowBlur,
+        referenceShadowOffsetX,
+        referenceShadowOffsetY,
+        referenceShadowColor,
+        referenceShadowOpacity,
+        verseShadowLevel,
+        verseShadowBlur,
+        verseShadowOffsetX,
+        verseShadowOffsetY,
+        verseShadowColor,
+        verseShadowOpacity,
         referenceTextCapitalized: document.getElementById('capitalize-ref-text')?.checked,
         showVersion: document.getElementById('show-version')?.checked,
         shortenBibleVersions: document.getElementById('shorten-bible-versions')?.checked,
@@ -936,6 +948,18 @@
       'hAlignLTBibleVerse',
       'referenceShadowEnabled',
       'verseShadowEnabled',
+      'referenceShadowLevel',
+      'referenceShadowBlur',
+      'referenceShadowOffsetX',
+      'referenceShadowOffsetY',
+      'referenceShadowColor',
+      'referenceShadowOpacity',
+      'verseShadowLevel',
+      'verseShadowBlur',
+      'verseShadowOffsetX',
+      'verseShadowOffsetY',
+      'verseShadowColor',
+      'verseShadowOpacity',
       'referenceTextCapitalized',
       'refBgEnabled',
       'ltPresetSelection',
@@ -997,6 +1021,10 @@
         hAlignLTSongs: ltHAlignSongs, vAlignLTSongs: ltVAlignSongs, ltAnchorMode,
         hAlignLTBible: ltHAlignBible, vAlignLTBible: ltVAlignBible, hAlignLTBibleVerse: ltHAlignBibleVerse,
         referenceShadowEnabled, verseShadowEnabled,
+        referenceShadowLevel, referenceShadowBlur, referenceShadowOffsetX, referenceShadowOffsetY,
+        referenceShadowColor, referenceShadowOpacity,
+        verseShadowLevel, verseShadowBlur, verseShadowOffsetX, verseShadowOffsetY,
+        verseShadowColor, verseShadowOpacity,
         referenceTextCapitalized: document.getElementById('capitalize-ref-text')?.checked,
         refBgEnabled, dualVersionModeEnabled, dualVersionSecondaryId, dualLayout
       };
@@ -1105,6 +1133,7 @@
       if (Object.prototype.hasOwnProperty.call(next, 'savedRefColor')) savedRefColor = next.savedRefColor || null;
       if (next.referenceShadowEnabled != null) referenceShadowEnabled = !!next.referenceShadowEnabled;
       if (next.verseShadowEnabled != null) verseShadowEnabled = !!next.verseShadowEnabled;
+      if (typeof applyShadowRuntimeSnapshot === 'function') applyShadowRuntimeSnapshot(next);
       if (next.referenceTextCapitalized != null) referenceTextCapitalized = !!next.referenceTextCapitalized;
       if (next.dualVersionModeEnabled != null) dualVersionModeEnabled = !!next.dualVersionModeEnabled;
       if (Object.prototype.hasOwnProperty.call(next, 'dualVersionSecondaryId')) dualVersionSecondaryId = next.dualVersionSecondaryId || null;
@@ -1362,6 +1391,7 @@
       if (next.refBgEnabled != null) setRefBgEnabled(!!next.refBgEnabled, { silent: true });
       if (next.referenceShadowEnabled != null) setReferenceShadowEnabled(!!next.referenceShadowEnabled, { silent: true });
       if (next.verseShadowEnabled != null) setVerseShadowEnabled(!!next.verseShadowEnabled, { silent: true });
+      if (typeof applyShadowSettingsSnapshot === 'function') applyShadowSettingsSnapshot(next);
       if (next.referenceTextCapitalized != null) setReferenceCapitalized(!!next.referenceTextCapitalized, { silent: true });
       if (next.dualVersionModeEnabled != null) setDualVersionModeEnabled(!!next.dualVersionModeEnabled, { silent: true });
       if (next.dualVersionLastSecondaryId) dualVersionLastSecondaryId = next.dualVersionLastSecondaryId;
@@ -1384,7 +1414,11 @@
           'bg-opacity-lt',
           'bg-y',
           'bg-gradient-angle',
-          'bg-video-speed'
+          'bg-video-speed',
+          'ref-shadow-blur',
+          'ref-shadow-opacity',
+          'verse-shadow-blur',
+          'verse-shadow-opacity'
         ]);
       }
       if (typeof syncLtPresetSelectionToCurrentValues === 'function') {
@@ -1530,6 +1564,20 @@
         refColor: document.getElementById('ref-color').value,
         syncRefColor: !!syncRefColor,
         savedRefColor: savedRefColor || null,
+        referenceShadowEnabled,
+        verseShadowEnabled,
+        referenceShadowLevel,
+        referenceShadowBlur,
+        referenceShadowOffsetX,
+        referenceShadowOffsetY,
+        referenceShadowColor,
+        referenceShadowOpacity,
+        verseShadowLevel,
+        verseShadowBlur,
+        verseShadowOffsetX,
+        verseShadowOffsetY,
+        verseShadowColor,
+        verseShadowOpacity,
         linesPerPage,
         activeRatio,
         lineHeightFull: document.getElementById('line-height-full').value,

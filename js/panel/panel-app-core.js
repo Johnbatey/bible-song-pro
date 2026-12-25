@@ -86,6 +86,18 @@
       'ltRefFontSize',
       'referenceShadowEnabled',
       'verseShadowEnabled',
+      'referenceShadowLevel',
+      'referenceShadowBlur',
+      'referenceShadowOffsetX',
+      'referenceShadowOffsetY',
+      'referenceShadowColor',
+      'referenceShadowOpacity',
+      'verseShadowLevel',
+      'verseShadowBlur',
+      'verseShadowOffsetX',
+      'verseShadowOffsetY',
+      'verseShadowColor',
+      'verseShadowOpacity',
       'referenceTextCapitalized',
       'showVersion',
       'shortenBibleVersions',
@@ -283,6 +295,18 @@
     let savedRefColor = null;
     let verseShadowEnabled = false;
     let referenceShadowEnabled = false;
+    let referenceShadowLevel = 'medium';
+    let referenceShadowBlur = 6;
+    let referenceShadowOffsetX = 0;
+    let referenceShadowOffsetY = 2;
+    let referenceShadowColor = '#000000';
+    let referenceShadowOpacity = 0.85;
+    let verseShadowLevel = 'medium';
+    let verseShadowBlur = 6;
+    let verseShadowOffsetX = 0;
+    let verseShadowOffsetY = 2;
+    let verseShadowColor = '#000000';
+    let verseShadowOpacity = 0.85;
     let referenceTextCapitalized = true;
     let ltRefFontSize = 30;
     let dualVersionModeEnabled = false;

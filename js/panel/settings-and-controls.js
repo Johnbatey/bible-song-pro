@@ -28,6 +28,10 @@
         { id: 'se-shadow-opacity', suffix: '%' },
         { id: 'se-shadow-blur', suffix: 'px' },
         { id: 'se-shadow-offset', suffix: 'px' },
+        { id: 'ref-shadow-blur', suffix: 'px' },
+        { id: 'ref-shadow-opacity', suffix: '%' },
+        { id: 'verse-shadow-blur', suffix: 'px' },
+        { id: 'verse-shadow-opacity', suffix: '%' },
         { id: 'song-transition-duration', suffix: 's' }
       ];
     }

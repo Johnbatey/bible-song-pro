@@ -1481,12 +1481,66 @@
                               <button class="seg-btn" id="ref-shadow-on" onclick="setReferenceShadowEnabled(true)" data-i18n="common_on">On</button>
                               <button class="seg-btn active" id="ref-shadow-off" onclick="setReferenceShadowEnabled(false)" data-i18n="common_off">Off</button>
                             </div>
+                            <div id="ref-shadow-details" class="shadow-details" style="display:none">
+                              <label class="settings-label">Level</label>
+                              <div class="segmented-picker shadow-level-picker" id="ref-shadow-level">
+                                <button class="seg-btn" id="ref-shadow-level-subtle" onclick="setReferenceShadowLevel('subtle')">Subtle</button>
+                                <button class="seg-btn active" id="ref-shadow-level-medium" onclick="setReferenceShadowLevel('medium')">Medium</button>
+                                <button class="seg-btn" id="ref-shadow-level-heavy" onclick="setReferenceShadowLevel('heavy')">Heavy</button>
+                              </div>
+                              <div class="slider-container">
+                                <div class="slider-header">
+                                  <label class="settings-label">Blur</label>
+                                  <span class="slider-value" id="ref-shadow-blur-value">6px</span>
+                                </div>
+                                <input type="range" id="ref-shadow-blur" min="0" max="40" value="6" class="settings-slider" oninput="updateSliderValue(this,'px');setReferenceShadowBlur(this.value)">
+                              </div>
+                              <div class="slider-container">
+                                <div class="slider-header">
+                                  <label class="settings-label">Opacity</label>
+                                  <span class="slider-value" id="ref-shadow-opacity-value">85%</span>
+                                </div>
+                                <input type="range" id="ref-shadow-opacity" min="0" max="100" value="85" class="settings-slider" oninput="updateSliderValue(this,'%');setReferenceShadowOpacity(this.value)">
+                              </div>
+                              <label class="settings-label">Shadow Color</label>
+                              <div class="color-row">
+                                <input type="text" id="ref-shadow-color-hex" value="#000000" class="settings-input" oninput="syncShadowColorFromHex('ref');onAnyControlChange()">
+                                <input type="color" id="ref-shadow-color" value="#000000" onchange="syncShadowColorFromPicker('ref');onAnyControlChange()">
+                              </div>
+                            </div>
                           </div>
                           <div class="settings-field">
                             <label class="settings-label" id="verse-shadow-label" data-i18n="settings_verse_shadow">Verse/Song Shadow</label>
                             <div class="segmented-picker" id="verse-shadow-toggle">
                               <button class="seg-btn" id="verse-shadow-on" onclick="setVerseShadowEnabled(true)" data-i18n="common_on">On</button>
                               <button class="seg-btn active" id="verse-shadow-off" onclick="setVerseShadowEnabled(false)" data-i18n="common_off">Off</button>
+                            </div>
+                            <div id="verse-shadow-details" class="shadow-details" style="display:none">
+                              <label class="settings-label">Level</label>
+                              <div class="segmented-picker shadow-level-picker" id="verse-shadow-level">
+                                <button class="seg-btn" id="verse-shadow-level-subtle" onclick="setVerseShadowLevel('subtle')">Subtle</button>
+                                <button class="seg-btn active" id="verse-shadow-level-medium" onclick="setVerseShadowLevel('medium')">Medium</button>
+                                <button class="seg-btn" id="verse-shadow-level-heavy" onclick="setVerseShadowLevel('heavy')">Heavy</button>
+                              </div>
+                              <div class="slider-container">
+                                <div class="slider-header">
+                                  <label class="settings-label">Blur</label>
+                                  <span class="slider-value" id="verse-shadow-blur-value">6px</span>
+                                </div>
+                                <input type="range" id="verse-shadow-blur" min="0" max="40" value="6" class="settings-slider" oninput="updateSliderValue(this,'px');setVerseShadowBlur(this.value)">
+                              </div>
+                              <div class="slider-container">
+                                <div class="slider-header">
+                                  <label class="settings-label">Opacity</label>
+                                  <span class="slider-value" id="verse-shadow-opacity-value">85%</span>
+                                </div>
+                                <input type="range" id="verse-shadow-opacity" min="0" max="100" value="85" class="settings-slider" oninput="updateSliderValue(this,'%');setVerseShadowOpacity(this.value)">
+                              </div>
+                              <label class="settings-label">Shadow Color</label>
+                              <div class="color-row">
+                                <input type="text" id="verse-shadow-color-hex" value="#000000" class="settings-input" oninput="syncShadowColorFromHex('verse');onAnyControlChange()">
+                                <input type="color" id="verse-shadow-color" value="#000000" onchange="syncShadowColorFromPicker('verse');onAnyControlChange()">
+                              </div>
                             </div>
                           </div>
                         </div>

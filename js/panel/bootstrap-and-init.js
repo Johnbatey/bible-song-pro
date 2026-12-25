@@ -868,6 +868,7 @@
       } else {
         setVerseShadowEnabled(false, { silent: true });
       }
+      if (typeof applyShadowSettingsSnapshot === 'function') applyShadowSettingsSnapshot(ui);
       if (ui.referenceTextCapitalized != null) {
         setReferenceCapitalized(!!ui.referenceTextCapitalized, { silent: true });
       } else {

@@ -941,12 +941,128 @@
       if (!opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
     }
 
+    const SHADOW_LEVEL_PRESETS = {
+      subtle: { blur: 3, x: 0, y: 2 },
+      medium: { blur: 6, x: 0, y: 2 },
+      heavy: { blur: 12, x: 0, y: 3 }
+    };
+
+    function resolveShadowLevel(blur, x, y) {
+      const b = Number(blur);
+      const ox = Number(x);
+      const oy = Number(y);
+      for (const [key, preset] of Object.entries(SHADOW_LEVEL_PRESETS)) {
+        if (preset.blur === b && preset.x === ox && preset.y === oy) return key;
+      }
+      return 'custom';
+    }
+
+    function shadowColorToRgba(color, opacity) {
+      const alpha = Math.max(0, Math.min(1, Number.isFinite(Number(opacity)) ? Number(opacity) : 0.85));
+      const raw = String(color || '#000000').trim();
+      const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(raw);
+      if (hex) {
+        let h = hex[1];
+        if (h.length === 3) h = h.split('').map(c => c + c).join('');
+        const r = parseInt(h.slice(0, 2), 16);
+        const g = parseInt(h.slice(2, 4), 16);
+        const b = parseInt(h.slice(4, 6), 16);
+        return `rgba(${r},${g},${b},${alpha})`;
+      }
+      return /^rgba?\(/i.test(raw) ? raw : `rgba(0,0,0,${alpha})`;
+    }
+
+    function getShadowCss(which, opts = {}) {
+      const isRef = which === 'ref';
+      const enabled = isRef ? referenceShadowEnabled : verseShadowEnabled;
+      const property = opts.box ? 'box-shadow' : 'text-shadow';
+      if (!enabled) return `${property}:none;`;
+      const x = isRef ? referenceShadowOffsetX : verseShadowOffsetX;
+      const y = isRef ? referenceShadowOffsetY : verseShadowOffsetY;
+      const blur = isRef ? referenceShadowBlur : verseShadowBlur;
+      const color = isRef ? referenceShadowColor : verseShadowColor;
+      const opacity = isRef ? referenceShadowOpacity : verseShadowOpacity;
+      return `${property}:${Number(x) || 0}px ${Number(y) || 0}px ${Number(blur) || 0}px ${shadowColorToRgba(color, opacity)};`;
+    }
+
+    function syncShadowUi(which) {
+      const isRef = which === 'ref';
+      const prefix = isRef ? 'ref' : 'verse';
+      const enabled = isRef ? referenceShadowEnabled : verseShadowEnabled;
+      const blur = isRef ? referenceShadowBlur : verseShadowBlur;
+      const x = isRef ? referenceShadowOffsetX : verseShadowOffsetX;
+      const y = isRef ? referenceShadowOffsetY : verseShadowOffsetY;
+      const opacity = isRef ? referenceShadowOpacity : verseShadowOpacity;
+      const color = isRef ? referenceShadowColor : verseShadowColor;
+      const details = document.getElementById(`${prefix}-shadow-details`);
+      if (details) details.style.display = enabled ? 'flex' : 'none';
+      const activeLevel = resolveShadowLevel(blur, x, y);
+      ['subtle', 'medium', 'heavy'].forEach((key) => {
+        const btn = document.getElementById(`${prefix}-shadow-level-${key}`);
+        if (btn) btn.classList.toggle('active', activeLevel === key);
+      });
+      const blurEl = document.getElementById(`${prefix}-shadow-blur`);
+      if (blurEl) blurEl.value = String(Math.round(Number(blur) || 0));
+      const blurVal = document.getElementById(`${prefix}-shadow-blur-value`);
+      if (blurVal) blurVal.textContent = `${Math.round(Number(blur) || 0)}px`;
+      const opacityPct = Math.round((Number(opacity) || 0) * 100);
+      const opacityEl = document.getElementById(`${prefix}-shadow-opacity`);
+      if (opacityEl) opacityEl.value = String(opacityPct);
+      const opacityVal = document.getElementById(`${prefix}-shadow-opacity-value`);
+      if (opacityVal) opacityVal.textContent = `${opacityPct}%`;
+      const colorEl = document.getElementById(`${prefix}-shadow-color`);
+      if (colorEl) colorEl.value = color;
+      const hexEl = document.getElementById(`${prefix}-shadow-color-hex`);
+      if (hexEl) hexEl.value = String(color || '').toUpperCase();
+      if (typeof updateSliderFill === 'function') {
+        if (blurEl) updateSliderFill(blurEl);
+        if (opacityEl) updateSliderFill(opacityEl);
+      }
+    }
+
+    function applyShadowRuntimeSnapshot(next) {
+      if (!next || typeof next !== 'object') return;
+      if (next.referenceShadowLevel) referenceShadowLevel = next.referenceShadowLevel;
+      if (next.referenceShadowBlur != null) referenceShadowBlur = Number(next.referenceShadowBlur);
+      if (next.referenceShadowOffsetX != null) referenceShadowOffsetX = Number(next.referenceShadowOffsetX);
+      if (next.referenceShadowOffsetY != null) referenceShadowOffsetY = Number(next.referenceShadowOffsetY);
+      if (next.referenceShadowColor) referenceShadowColor = next.referenceShadowColor;
+      if (next.referenceShadowOpacity != null) referenceShadowOpacity = Number(next.referenceShadowOpacity);
+      if (next.verseShadowLevel) verseShadowLevel = next.verseShadowLevel;
+      if (next.verseShadowBlur != null) verseShadowBlur = Number(next.verseShadowBlur);
+      if (next.verseShadowOffsetX != null) verseShadowOffsetX = Number(next.verseShadowOffsetX);
+      if (next.verseShadowOffsetY != null) verseShadowOffsetY = Number(next.verseShadowOffsetY);
+      if (next.verseShadowColor) verseShadowColor = next.verseShadowColor;
+      if (next.verseShadowOpacity != null) verseShadowOpacity = Number(next.verseShadowOpacity);
+      const refPreset = SHADOW_LEVEL_PRESETS[referenceShadowLevel];
+      if (refPreset) {
+        if (next.referenceShadowBlur == null) referenceShadowBlur = refPreset.blur;
+        if (next.referenceShadowOffsetX == null) referenceShadowOffsetX = refPreset.x;
+        if (next.referenceShadowOffsetY == null) referenceShadowOffsetY = refPreset.y;
+      }
+      const versePreset = SHADOW_LEVEL_PRESETS[verseShadowLevel];
+      if (versePreset) {
+        if (next.verseShadowBlur == null) verseShadowBlur = versePreset.blur;
+        if (next.verseShadowOffsetX == null) verseShadowOffsetX = versePreset.x;
+        if (next.verseShadowOffsetY == null) verseShadowOffsetY = versePreset.y;
+      }
+      referenceShadowLevel = resolveShadowLevel(referenceShadowBlur, referenceShadowOffsetX, referenceShadowOffsetY);
+      verseShadowLevel = resolveShadowLevel(verseShadowBlur, verseShadowOffsetX, verseShadowOffsetY);
+    }
+
+    function applyShadowSettingsSnapshot(next) {
+      applyShadowRuntimeSnapshot(next);
+      syncShadowUi('ref');
+      syncShadowUi('verse');
+    }
+
     function setReferenceShadowEnabled(enabled, opts = {}) {
       referenceShadowEnabled = !!enabled;
       const onBtn = document.getElementById('ref-shadow-on');
       const offBtn = document.getElementById('ref-shadow-off');
       if (onBtn) onBtn.classList.toggle('active', referenceShadowEnabled);
       if (offBtn) offBtn.classList.toggle('active', !referenceShadowEnabled);
+      syncShadowUi('ref');
       if (!opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
     }
 
@@ -956,7 +1072,80 @@
       const offBtn = document.getElementById('verse-shadow-off');
       if (onBtn) onBtn.classList.toggle('active', verseShadowEnabled);
       if (offBtn) offBtn.classList.toggle('active', !verseShadowEnabled);
+      syncShadowUi('verse');
       if (!opts.silent && typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function setReferenceShadowLevel(level) {
+      const preset = SHADOW_LEVEL_PRESETS[level];
+      if (!preset) return;
+      referenceShadowLevel = level;
+      referenceShadowBlur = preset.blur;
+      referenceShadowOffsetX = preset.x;
+      referenceShadowOffsetY = preset.y;
+      syncShadowUi('ref');
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function setVerseShadowLevel(level) {
+      const preset = SHADOW_LEVEL_PRESETS[level];
+      if (!preset) return;
+      verseShadowLevel = level;
+      verseShadowBlur = preset.blur;
+      verseShadowOffsetX = preset.x;
+      verseShadowOffsetY = preset.y;
+      syncShadowUi('verse');
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function setReferenceShadowBlur(value) {
+      referenceShadowBlur = Math.max(0, Math.min(40, Number(value) || 0));
+      referenceShadowLevel = resolveShadowLevel(referenceShadowBlur, referenceShadowOffsetX, referenceShadowOffsetY);
+      syncShadowUi('ref');
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function setVerseShadowBlur(value) {
+      verseShadowBlur = Math.max(0, Math.min(40, Number(value) || 0));
+      verseShadowLevel = resolveShadowLevel(verseShadowBlur, verseShadowOffsetX, verseShadowOffsetY);
+      syncShadowUi('verse');
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function setReferenceShadowOpacity(value) {
+      referenceShadowOpacity = Math.max(0, Math.min(1, (Number(value) || 0) / 100));
+      syncShadowUi('ref');
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function setVerseShadowOpacity(value) {
+      verseShadowOpacity = Math.max(0, Math.min(1, (Number(value) || 0) / 100));
+      syncShadowUi('verse');
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
+    }
+
+    function syncShadowColorFromPicker(which) {
+      const prefix = which === 'ref' ? 'ref' : 'verse';
+      const picker = document.getElementById(`${prefix}-shadow-color`);
+      if (!picker) return;
+      const v = picker.value;
+      if (which === 'ref') referenceShadowColor = v;
+      else verseShadowColor = v;
+      const hex = document.getElementById(`${prefix}-shadow-color-hex`);
+      if (hex) hex.value = String(v).toUpperCase();
+    }
+
+    function syncShadowColorFromHex(which) {
+      const prefix = which === 'ref' ? 'ref' : 'verse';
+      const hex = document.getElementById(`${prefix}-shadow-color-hex`);
+      const picker = document.getElementById(`${prefix}-shadow-color`);
+      if (!hex || !picker) return;
+      const v = String(hex.value || '').trim();
+      if (/^#([0-9a-fA-F]{6})$/.test(v)) {
+        picker.value = v;
+        if (which === 'ref') referenceShadowColor = v;
+        else verseShadowColor = v;
+      }
     }
 
     function setReferenceCapitalized(enabled, opts = {}) {
@@ -1332,13 +1521,13 @@
       if (refBgEnabled && allowBackground) {
         styles.push(`background:${backgroundColor || '#000000'}`);
         styles.push(`padding:${paddingValue}`);
-        styles.push(referenceShadowEnabled ? 'box-shadow:0 10px 24px rgba(0,0,0,0.42);' : 'box-shadow:none;');
+        styles.push(getShadowCss('ref', { box: true }));
         styles.push('text-shadow:none;');
       } else {
         styles.push('background:transparent');
         styles.push('padding:0');
         styles.push('box-shadow:none;');
-        styles.push(referenceShadowEnabled ? 'text-shadow:0 10px 24px rgba(0,0,0,0.65);' : 'text-shadow:none;');
+        styles.push(getShadowCss('ref'));
       }
       /* The badge is the one element both surfaces put the reference in (inside
          the full screen card and inside the lower third's ref line), so it
