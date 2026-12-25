@@ -1161,10 +1161,13 @@
     }
 
     function setDualVersionSecondaryId(id, opts = {}) {
-      if (id && !(bibles && bibles[id])) noteRetiredBibleVersion(id);
-      const normalized = (id && bibles && bibles[id]) ? id : null;
+      const known = !!(id && bibles && bibles[id]);
+      const pending = !!(id && !known && typeof biblesStillLoading === 'function' && biblesStillLoading());
+      if (id && !known && !pending) noteRetiredBibleVersion(id);
+      const normalized = known ? id : null;
       dualVersionSecondaryId = normalized;
       if (normalized) dualVersionLastSecondaryId = normalized;
+      else if (pending) dualVersionLastSecondaryId = id;
       const select = document.getElementById('dual-version-secondary-select');
       if (select) {
         select.value = normalized || '';
@@ -1186,6 +1189,10 @@
         event.stopPropagation();
       }
       if (kind !== 'secondary') return;
+      if (Object.keys(bibles || {}).length < 2) {
+        showDualNeedsSecondVersionNotice();
+        return;
+      }
       const menu = document.getElementById('dual-version-secondary-menu');
       const btn = document.getElementById('dual-version-secondary-btn');
       if (!menu || !btn) return;
@@ -1415,6 +1422,18 @@
        chosen, not on a default. */
     function setDualVersionModeEnabled(enabled, opts = {}) {
       const hasMultipleVersions = Object.keys(bibles || {}).length > 1;
+      if (enabled && !hasMultipleVersions) {
+        if (typeof biblesStillLoading === 'function' && biblesStillLoading()) {
+          dualVersionModePending = true;
+          return;
+        }
+        dualVersionModePending = false;
+        dualVersionModeEnabled = false;
+        syncBibleToolIcon();
+        if (!opts.silent) showDualNeedsSecondVersionNotice();
+        return;
+      }
+      dualVersionModePending = false;
       dualVersionModeEnabled = !!enabled && hasMultipleVersions;
       if (dualVersionModeEnabled && !dualVersionSecondaryId) {
         setDualVersionSecondaryId(pickDualSecondaryVersion(), { silent: true });
@@ -1434,22 +1453,59 @@
 
     function updateDualVersionAvailability() {
       const hasMultipleVersions = Object.keys(bibles || {}).length > 1;
+      const stillLoading = typeof biblesStillLoading === 'function' && biblesStillLoading();
+      if (hasMultipleVersions && dualVersionModePending && !stillLoading) {
+        dualVersionModePending = false;
+        setDualVersionModeEnabled(true, { silent: true });
+        if (typeof scheduleLiveUpdate === 'function') scheduleLiveUpdate();
+      }
+      if (!hasMultipleVersions && dualVersionModePending && !stillLoading) {
+        dualVersionModePending = false;
+        showDualNeedsSecondVersionNotice();
+      }
       if (!hasMultipleVersions && dualVersionModeEnabled) {
         setDualVersionModeEnabled(false, { silent: true });
+        showDualNeedsSecondVersionNotice();
       }
       closeDualVersionMenus();
       syncBibleToolIcon();
     }
 
+    function showDualNeedsSecondVersionNotice() {
+      if (typeof showToast !== 'function') return;
+      const message = typeof t === 'function'
+        ? t('ui_dual_needs_second_version')
+        : 'Dual needs a second Bible version — import one in the Bible dock';
+      const label = typeof t === 'function' ? t('ui_dual_import_action') : 'Import Bible';
+      showToast(message, 6000, {
+        label,
+        onClick: () => {
+          if (typeof sidebarTab !== 'undefined' && sidebarTab !== 'bible' && typeof setSidebarTab === 'function') {
+            setSidebarTab('bible');
+          }
+          const input = document.getElementById('bible-import-file');
+          if (input) input.click();
+        }
+      });
+    }
+
     function toggleDualBibleMode() {
       if (Object.keys(bibles || {}).length < 2) {
-        showToast('Import a second Bible version to compare');
+        if (typeof biblesStillLoading === 'function' && biblesStillLoading()) {
+          dualVersionModePending = true;
+          return;
+        }
+        showDualNeedsSecondVersionNotice();
         return;
       }
       setDualVersionModeEnabled(!dualVersionModeEnabled);
     }
 
     function toggleDualBibleLayout() {
+      if (Object.keys(bibles || {}).length < 2) {
+        showDualNeedsSecondVersionNotice();
+        return;
+      }
       setDualLayout(dualLayout === 'vertical' ? 'horizontal' : 'vertical');
     }
 
@@ -1494,6 +1550,10 @@
     }
 
     function handleDualSecondarySelectChange() {
+      if (Object.keys(bibles || {}).length < 2) {
+        showDualNeedsSecondVersionNotice();
+        return;
+      }
       const select = document.getElementById('dual-version-secondary-select');
       if (!select) return;
       setDualVersionSecondaryId(select.value);

@@ -76,6 +76,9 @@
     function noteRetiredBibleVersion(id) {
       const versionId = String(id == null ? '' : id).trim();
       if (!versionId || (bibles && bibles[versionId])) return;
+      /* A version still arriving from the database is not retired; the bar
+         and the pickers are redrawn once the rest of the library is in. */
+      if (typeof biblesStillLoading === 'function' && biblesStillLoading()) return;
       if (!retiredBibleVersions.includes(versionId)) retiredBibleVersions.push(versionId);
     }
 
