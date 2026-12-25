@@ -83,6 +83,8 @@
       --lip-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
       --groove-bg: linear-gradient(135deg, #171412 0%, #0d0b0a 50%, #040303 100%);
       --groove-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.6), inset -1px -1px 1px rgba(255, 255, 255, 0.03);
+      --panel-bg: linear-gradient(135deg, #1c1917 0%, #151312 55%, #0e0c0b 100%);
+      --panel-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.45), inset -1px -1px 1px rgba(255, 255, 255, 0.03);
       --btn-bg: linear-gradient(135deg, #322c28 0%, #1e1b19 46%, #0d0b0a 100%);
       --btn-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.08), inset -1.5px -1.5px 3px rgba(0, 0, 0, 0.36), 0 4px 8px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.45);
       --pill-bg: linear-gradient(135deg, #2e2825 0%, #1e1b19 48%, #100e0d 100%);
@@ -105,6 +107,8 @@
       --fill-b: #ff5500;
       --glow: rgba(255, 122, 51, 0.45);
       --glow-soft: rgba(255, 122, 51, 0.3);
+      --hover-filter: brightness(1.08);
+      --press-filter: brightness(0.94);
     }
 
     /* Names the engine code paints with, kept pointing at the tokens above.
@@ -154,6 +158,8 @@
       --lip-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.9), 0 1px 2px rgba(60, 52, 44, 0.16);
       --groove-bg: linear-gradient(135deg, #c2beb8 0%, #d2cec9 50%, #e6e3df 100%);
       --groove-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.16), inset -1px -1px 1px rgba(255, 255, 255, 0.6);
+      --panel-bg: linear-gradient(135deg, #f7f6f4 0%, #efedea 55%, #e6e3df 100%);
+      --panel-shadow: inset 1px 1px 2px rgba(60, 52, 44, 0.12), inset -1px -1px 1px rgba(255, 255, 255, 0.7);
       --btn-bg: linear-gradient(135deg, #ffffff 0%, #f1efec 46%, #c9c5c0 100%);
       --btn-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.9), inset -1.5px -1.5px 3px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(60, 52, 44, 0.18), 0 1px 2px rgba(60, 52, 44, 0.14);
       --pill-bg: linear-gradient(135deg, #ffffff 0%, #f1efec 48%, #d5d1cc 100%);
@@ -176,6 +182,8 @@
       --fill-b: #c2410c;
       --glow: rgba(194, 65, 12, 0.35);
       --glow-soft: rgba(194, 65, 12, 0.22);
+      --hover-filter: brightness(0.97);
+      --press-filter: brightness(0.92);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -843,26 +851,27 @@
       position: absolute;
       right: 14px;
       top: 12px;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       display: grid;
       place-items: center;
       border-radius: 50%;
-      border: 1px solid var(--line);
-      background: transparent;
+      border: 0;
+      background: var(--btn-bg);
+      box-shadow: var(--btn-shadow);
       color: var(--ink-2);
       cursor: pointer;
       z-index: 2;
-      transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+      transition: filter 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
     }
-    .sheet-close:hover { background: var(--raised); color: var(--ink); }
-    .sheet-close:active { transform: scale(0.94); }
+    .sheet-close:hover { filter: var(--hover-filter); color: var(--ink); }
+    .sheet-close:active { transform: scale(0.94); filter: var(--press-filter); }
     .sheet-close svg { width: 14px; height: 14px; }
     .sheet-body {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
-      padding: 0 22px 22px;
+      padding: 0 22px 18px;
       scrollbar-width: thin;
       scrollbar-color: var(--line-strong) transparent;
     }
@@ -886,7 +895,7 @@
     .sheet #setup-block-value { display: none; }
     .sheet .block-header .studio-section-chevron { margin-left: auto; }
 
-    /* ---- Buttons and fields (inside the sheets) ---------------------- */
+    /* ---- Sheet controls: the card's materials, in pill form ---------- */
     button {
       font-family: inherit;
       font-size: 12px;
@@ -896,7 +905,7 @@
       border: 1px solid transparent;
       border-radius: var(--r);
       cursor: pointer;
-      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out), filter 140ms ease;
     }
     button:active:not(:disabled) { transform: scale(0.98); }
     button:disabled { opacity: 0.4; cursor: default; }
@@ -907,60 +916,78 @@
       opacity: 1;
     }
     button.primary {
-      background: var(--signal);
+      background: linear-gradient(135deg, var(--fill-a) 0%, var(--fill-b) 100%);
       color: var(--signal-ink);
-    }
-    button.primary:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--signal) 88%, #ffffff 12%);
     }
     button.danger {
       background: var(--fault-fill);
       color: var(--fault-ink);
     }
-    button.danger:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--fault-fill) 88%, #ffffff 12%);
-    }
-    button.ghost {
-      background: transparent;
-      color: var(--ink-2);
-      border-color: var(--line);
-    }
-    button.ghost:hover:not(:disabled) {
-      background: var(--raised);
-      color: var(--ink);
-    }
-    .compact {
+
+    /* Every control inside a sheet is a pill with the card's raised bevel:
+       the same material as the round transport buttons and the pill switch. */
+    .sheet button.compact,
+    .sheet button.ghost,
+    .sheet button.primary,
+    .sheet button.danger {
       flex: 0 0 auto;
-      min-height: 32px;
-      padding: 0 10px;
-      font-size: 11px;
-      font-weight: 500;
+      height: 42px;
+      min-height: 42px;
+      padding: 0 18px;
+      border-radius: var(--r-pill);
+      border: 1px solid transparent;
+      background: var(--btn-bg);
+      box-shadow: var(--btn-shadow);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1px;
       white-space: nowrap;
+      transition: filter 140ms ease, transform 140ms var(--ease-out), color 140ms ease, box-shadow 140ms ease;
     }
+    .sheet button.compact:hover:not(:disabled),
+    .sheet button.ghost:hover:not(:disabled) { filter: var(--hover-filter); color: var(--ink); }
+    .sheet button.compact:active:not(:disabled),
+    .sheet button.ghost:active:not(:disabled) { transform: scale(0.965); filter: var(--press-filter); }
+    .sheet button.primary {
+      background: linear-gradient(135deg, var(--fill-a) 0%, var(--fill-b) 100%);
+      color: var(--signal-ink);
+      box-shadow: var(--btn-shadow), 0 0 14px var(--glow-soft);
+    }
+    .sheet button.primary:hover:not(:disabled) { filter: var(--hover-filter); }
+    .sheet button.danger { background: var(--fault-fill); color: var(--fault-ink); }
+    .sheet button:disabled { opacity: 0.4; }
+
     .micro {
       min-height: 20px;
-      padding: 0 7px;
-      font-size: 10px;
-      font-weight: 500;
-      border-radius: 4px;
+      padding: 0 8px;
+      font-size: 9px;
+      font-weight: 600;
+      border-radius: var(--r-pill);
+      background: var(--raised);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
     }
-    .icon-btn {
+    .micro:hover:not(:disabled) { color: var(--ink); border-color: var(--line-strong); }
+
+    .sheet .icon-btn {
       flex: 0 0 auto;
-      width: 28px;
-      height: 28px;
+      width: 42px;
+      height: 42px;
       padding: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: transparent;
+      background: var(--btn-bg);
+      box-shadow: var(--btn-shadow);
       color: var(--ink-2);
-      border: 1px solid var(--line);
-      border-radius: var(--r);
+      border: 0;
+      border-radius: 50%;
       cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+      transition: filter 140ms ease, transform 140ms var(--ease-out), color 140ms ease;
     }
-    .icon-btn:hover { background: var(--raised); color: var(--ink); }
-    .icon-btn:active { transform: scale(0.96); }
+    .sheet .icon-btn:hover { filter: var(--hover-filter); color: var(--ink); }
+    .sheet .icon-btn:active { transform: scale(0.94); filter: var(--press-filter); }
     .icon-btn svg {
       width: 15px;
       height: 15px;
@@ -970,85 +997,102 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    .icon-btn.tall { width: 32px; height: 32px; }
     .icon-btn.tall svg { width: 16px; height: 16px; }
 
-    select,
-    input {
+    .sheet select,
+    .sheet input {
       flex: 1;
       min-width: 0;
-      min-height: 32px;
-      padding: 0 10px;
+      height: 42px;
+      min-height: 42px;
+      padding: 0 16px;
       font-family: var(--font-ui);
-      font-size: 12px;
+      font-size: 13px;
+      font-weight: 500;
       color: var(--ink);
-      background-color: var(--raised);
+      background-color: transparent;
       border: 1px solid var(--line);
-      border-radius: var(--r);
-      transition: border-color 140ms ease, background-color 140ms ease;
+      border-radius: var(--r-pill);
+      transition: border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease;
     }
-    select:hover,
-    input:hover { border-color: var(--line-strong); }
-    select:focus,
-    input:focus { border-color: var(--signal); }
-    select {
+    .sheet select {
       appearance: none;
-      padding-right: 28px;
-      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a69e97' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 10px center;
+      padding-right: 38px;
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.8 6 6.2l4.5-4.4' fill='none' stroke='%23b3aba4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), var(--btn-bg);
+      background-repeat: no-repeat, no-repeat;
+      background-position: right 16px center, 0 0;
+      background-size: 12px 8px, auto;
+      box-shadow: var(--btn-shadow);
+      cursor: pointer;
     }
-    body[data-theme="light"] select {
-      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236a6660' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    body[data-theme="light"] .sheet select {
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.8 6 6.2l4.5-4.4' fill='none' stroke='%2357534d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), var(--btn-bg);
     }
-    input::placeholder { color: var(--ink-3); }
+    .sheet input {
+      background: var(--groove-bg);
+      box-shadow: var(--groove-shadow);
+      font-weight: 400;
+    }
+    .sheet select:hover,
+    .sheet input:hover { border-color: var(--line-strong); }
+    .sheet select:hover { filter: var(--hover-filter); }
+    .sheet select:focus,
+    .sheet input:focus { border-color: var(--signal); }
+    .sheet select:focus-visible,
+    .sheet input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .sheet input::placeholder { color: var(--ink-3); }
 
-    .segmented {
+    .sheet .segmented {
       flex: 1;
       min-width: 0;
       display: grid;
       grid-auto-flow: column;
       grid-auto-columns: 1fr;
-      gap: 2px;
-      padding: 2px;
-      background: var(--track);
+      gap: 4px;
+      padding: 4px;
+      height: 44px;
+      background: var(--groove-bg);
       border: 1px solid var(--line);
-      border-radius: var(--r);
+      border-radius: var(--r-pill);
+      box-shadow: var(--groove-shadow);
     }
-    .segmented button {
-      min-height: 28px;
+    .sheet .segmented button {
+      min-height: 34px;
+      height: 34px;
       padding: 0 8px;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 500;
       color: var(--ink-2);
       background: transparent;
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--r-pill);
+      box-shadow: none;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out);
     }
-    .segmented button:hover:not(.active) { color: var(--ink); }
-    .segmented button.active {
-      background: var(--thumb);
-      color: var(--ink);
+    .sheet .segmented button:hover:not(.active) { color: var(--ink); background: var(--seg-hover); }
+    .sheet .segmented button.active {
+      background: var(--btn-bg);
+      color: var(--signal);
       font-weight: 600;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+      box-shadow: var(--btn-shadow);
     }
-    body[data-theme="light"] .segmented button.active {
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-    }
+    .sheet .segmented button:active { transform: scale(0.97); }
 
     .row {
       display: flex;
       align-items: center;
-      gap: var(--s2);
-      min-height: 34px;
+      gap: 10px;
+      min-height: 42px;
       min-width: 0;
     }
     .row > label {
       flex: 0 0 64px;
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
       color: var(--ink-2);
       white-space: nowrap;
     }
@@ -1062,13 +1106,13 @@
     .block-header {
       display: flex;
       align-items: center;
-      gap: var(--s2);
+      gap: 10px;
       width: 100%;
       min-height: 46px;
       padding: 4px 44px 4px 0;
       background: transparent;
       border: 0;
-      border-radius: 4px;
+      border-radius: 12px;
       color: var(--ink);
       font-family: inherit;
       font-size: 12px;
@@ -1099,20 +1143,24 @@
     .block-header:hover .block-value { color: var(--ink); }
     .studio-section-chevron {
       flex: 0 0 auto;
-      color: var(--ink-3);
-      transition: transform 0.2s ease;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--lip-bg);
+      box-shadow: var(--lip-shadow);
+      color: var(--ink-2);
+      transition: transform 0.2s ease, color 140ms ease;
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 16px;
-      height: 16px;
     }
+    .block-header:hover .studio-section-chevron { color: var(--ink); }
     .studio-section-chevron.open { transform: rotate(0deg); }
     .studio-section-chevron.closed { transform: rotate(-90deg); }
     .block-body {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 6px;
+      gap: 8px;
       padding-top: 8px;
       min-width: 0;
     }
@@ -1138,30 +1186,40 @@
     .mode-note {
       flex: 0 0 auto;
       font-size: 10px;
+      font-weight: 500;
       color: var(--ink-3);
       white-space: nowrap;
     }
 
+    #local-model-row { flex-wrap: wrap; }
+    #local-model-download { flex: 1 1 100%; }
+
     #local-status-row {
       flex-direction: column;
       align-items: stretch;
-      gap: var(--s2);
-      padding-left: 72px;
+      gap: 8px;
+      min-height: 0;
+      padding: 12px 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--panel-shadow);
     }
     #local-model-status {
-      font-size: 11px;
+      font-size: 12px;
       line-height: 1.4;
       color: var(--ink-2);
     }
     #local-model-progress {
-      height: 3px;
+      height: 4px;
       border-radius: var(--r-pill);
-      background: var(--line);
+      background: var(--track-bg);
+      box-shadow: var(--track-shadow);
       overflow: hidden;
     }
     #local-model-progress-fill {
       height: 100%;
-      background: var(--signal);
+      background: linear-gradient(90deg, var(--fill-a) 0%, var(--fill-b) 100%);
       border-radius: var(--r-pill);
       transition: width 200ms linear;
     }
@@ -1177,33 +1235,24 @@
 
     /* ---- Remote connect --------------------------------------------- */
     .remote-block { margin-top: 0; padding-top: 0; border-top: 0; }
-    .remote-head-chips {
+    .remote-block .block-body { gap: 8px; }
+    .remote-status-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-left: auto;
-    }
-    .remote-block .block-body { gap: var(--s2); }
-    .remote-body {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--s3);
-      align-items: start;
-    }
-    .remote-detail {
-      display: grid;
-      gap: 6px;
-      min-width: 0;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .chip {
       display: inline-flex;
       align-items: center;
-      padding: 3px 7px;
+      height: 24px;
+      padding: 0 10px;
       border: 1px solid var(--line);
       border-radius: var(--r-pill);
+      background: var(--raised);
       font-family: var(--font-signal);
-      font-size: 10px;
-      line-height: 1.2;
+      font-size: 9.5px;
+      line-height: 1;
       color: var(--ink-2);
       white-space: nowrap;
       transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
@@ -1219,47 +1268,53 @@
       color: var(--ink-3);
       overflow-wrap: anywhere;
     }
+    .remote-tabs { flex: 0 0 auto; width: 100%; }
+    .qr-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      background: var(--lip-bg);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      box-shadow: var(--lip-shadow);
+    }
+    .qr-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 220px;
+      height: 220px;
+      border-radius: 12px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+    }
+    .qr-wrap img {
+      display: block;
+      width: 220px;
+      height: 220px;
+      object-fit: contain;
+    }
     .url-row {
       display: grid;
-      grid-template-columns: 1fr auto;
-      gap: var(--s2);
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
       align-items: center;
     }
     .url-row input {
       font-family: var(--font-signal);
       font-size: 10px;
       color: var(--ink-2);
-      min-height: 32px;
+      height: 42px;
+      min-height: 42px;
+      padding: 0 16px;
       text-overflow: ellipsis;
     }
-    .url-row .compact { min-height: 32px; }
-    .qr-row {
-      display: flex;
-      align-items: center;
-      gap: var(--s2);
-    }
-    .qr-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3px;
-      background: var(--raised);
-      border: 1px solid var(--line);
-      border-radius: var(--r);
-    }
-    .qr-wrap[hidden] { display: none; }
-    .qr-wrap img {
-      display: block;
-      width: 64px;
-      height: 64px;
-      padding: 4px;
-      border-radius: 3px;
-      background: #ffffff;
-      object-fit: contain;
-    }
+    .url-row .compact { height: 42px; min-height: 42px; padding: 0 16px; }
     .hint {
-      font-size: 11px;
-      line-height: 1.5;
+      font-size: 10.5px;
+      line-height: 1.45;
       color: var(--ink-3);
     }
 
@@ -1268,7 +1323,11 @@
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
-      padding: 4px 0 0;
+      padding: 12px 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--panel-shadow);
       font-family: var(--font-signal);
       font-size: 11px;
       line-height: 1.6;
@@ -1584,10 +1643,6 @@
             <div class="block remote-block" id="remote-block">
               <button type="button" class="block-header" id="remote-block-toggle" aria-expanded="true" aria-controls="remote-block-reveal">
                 <span class="block-title" id="remote-block-title">Remote Connect</span>
-                <span class="remote-head-chips">
-                  <span class="chip" id="remote-devices-chip">Devices: 0</span>
-                  <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
-                </span>
                 <span class="studio-section-chevron open" aria-hidden="true">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="6 9 12 15 18 9" />
@@ -1597,25 +1652,24 @@
               <div class="studio-reveal open" id="remote-block-reveal">
                 <div class="studio-reveal-clip">
                   <div class="block-body">
-                    <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
-                    <div class="remote-body">
-                      <div class="remote-detail">
-                        <div class="segmented">
-                          <button type="button" id="mobile-target-control" class="active">Control</button>
-                          <button type="button" id="mobile-target-display">Display</button>
-                          <button type="button" id="mobile-target-remote">Helper Remote</button>
-                        </div>
-                        <div class="url-row">
-                          <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
-                          <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
-                        </div>
-                        <div class="qr-row">
-                          <button type="button" class="ghost compact" id="mobile-qr-toggle" aria-expanded="false" aria-controls="mobile-qr-wrap">Show QR</button>
-                          <div class="qr-wrap" id="mobile-qr-wrap" hidden><img id="mobile-qr" alt="QR code for the selected remote target"></div>
-                        </div>
-                        <p class="hint">Copy the URL to a computer, or show the QR to scan with a phone or tablet on the same Wi-Fi.</p>
-                      </div>
+                    <div class="remote-status-row">
+                      <span class="chip" id="remote-devices-chip">Devices: 0</span>
+                      <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
                     </div>
+                    <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
+                    <div class="segmented remote-tabs">
+                      <button type="button" id="mobile-target-control" class="active">Control</button>
+                      <button type="button" id="mobile-target-display">Display</button>
+                      <button type="button" id="mobile-target-remote">Helper Remote</button>
+                    </div>
+                    <div class="qr-panel">
+                      <div class="qr-wrap" id="mobile-qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
+                    </div>
+                    <div class="url-row">
+                      <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
+                      <button type="button" class="compact" id="mobile-copy">Copy</button>
+                    </div>
+                    <p class="hint">Scan the code with a phone or tablet on the same Wi-Fi, or copy the URL to another computer.</p>
                   </div>
                 </div>
               </div>
@@ -1691,7 +1745,6 @@
       mobileUrl: document.getElementById('mobile-url'),
       mobileCopy: document.getElementById('mobile-copy'),
       mobileQr: document.getElementById('mobile-qr'),
-      mobileQrToggle: document.getElementById('mobile-qr-toggle'),
       mobileQrWrap: document.getElementById('mobile-qr-wrap'),
       mobileTargetControl: document.getElementById('mobile-target-control'),
       mobileTargetDisplay: document.getElementById('mobile-target-display'),
@@ -1961,28 +2014,27 @@
       els.mobileTargetRemote.classList.toggle('active', mobileTarget === 'remote');
       const url = mobileUrls[mobileTarget] || '';
       els.mobileUrl.value = url;
+      if (els.mobileQr) {
+        const label = mobileTarget === 'display' ? 'display' : mobileTarget === 'remote' ? 'helper remote' : 'control panel';
+        els.mobileQr.alt = `QR code for the ${label} link`;
+      }
       renderMobileQr();
     }
 
-    /* The QR is fetched only once someone asks to see it, so opening the window
-       no longer reaches out to the image service for a code nobody looked at. */
+    /* The QR is always on show in the Remote sheet, so it is fetched when that
+       sheet opens (and again when the target changes) rather than at startup.
+       It is requested at 440 px with a 3-module quiet zone and shown at 220 px,
+       which keeps the 41-module code crisp on a 2x display. */
     function renderMobileQr() {
       if (!els.mobileQr || !els.mobileQrWrap) return;
-      if (els.mobileQrWrap.hasAttribute('hidden')) return;
+      if (activeSheet !== 'remote') return;
       const url = mobileUrls[mobileTarget] || '';
-      const qrUrl = url ? `https://quickchart.io/qr?size=220&margin=1&text=${encodeURIComponent(url)}` : '';
-      if (qrUrl) els.mobileQr.src = qrUrl;
-      else els.mobileQr.removeAttribute('src');
-    }
-
-    function toggleMobileQr() {
-      if (!els.mobileQrWrap || !els.mobileQrToggle) return;
-      const open = els.mobileQrWrap.hasAttribute('hidden');
-      if (open) els.mobileQrWrap.removeAttribute('hidden');
-      else els.mobileQrWrap.setAttribute('hidden', '');
-      els.mobileQrToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      els.mobileQrToggle.textContent = open ? 'Hide QR' : 'Show QR';
-      if (open) renderMobileQr();
+      const qrUrl = url ? `https://quickchart.io/qr?size=440&margin=3&text=${encodeURIComponent(url)}` : '';
+      if (qrUrl) {
+        if (els.mobileQr.getAttribute('src') !== qrUrl) els.mobileQr.src = qrUrl;
+      } else {
+        els.mobileQr.removeAttribute('src');
+      }
     }
 
     async function copyMobileUrl() {
@@ -2565,6 +2617,7 @@
       if (els.transcriptOpen) els.transcriptOpen.setAttribute('aria-expanded', next === 'transcript' ? 'true' : 'false');
       if (els.controls) els.controls.inert = open;
       if (open) {
+        if (next === 'remote') renderMobileQr();
         if (next === 'transcript' && els.log) els.log.scrollTop = els.log.scrollHeight;
         if (els.sheetClose) {
           try { els.sheetClose.focus({ preventScroll: true }); } catch (_) {}
@@ -3602,7 +3655,6 @@
       else publishHelperState('clearLog');
     });
     els.mobileCopy.addEventListener('click', copyMobileUrl);
-    if (els.mobileQrToggle) els.mobileQrToggle.addEventListener('click', toggleMobileQr);
     els.mobileTargetControl.addEventListener('click', () => setMobileTarget('control'));
     els.mobileTargetDisplay.addEventListener('click', () => setMobileTarget('display'));
     els.mobileTargetRemote.addEventListener('click', () => setMobileTarget('remote'));
