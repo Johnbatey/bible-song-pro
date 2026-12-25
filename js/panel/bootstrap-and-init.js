@@ -1041,6 +1041,9 @@
         document.getElementById('ref-color').value = ui.refColor;
         document.getElementById('ref-color-hex').value = ui.refColor.toUpperCase();
       }
+      if (Object.prototype.hasOwnProperty.call(ui, 'savedRefColor')) savedRefColor = ui.savedRefColor || null;
+      if (ui.syncRefColor != null) syncRefColor = !!ui.syncRefColor;
+      if (typeof syncRefColorMatchUi === 'function') syncRefColorMatchUi();
       if (ui.linesPerPage != null) linesPerPage = ui.linesPerPage;
       if (ui.activeRatio) activeRatio = ui.activeRatio;
       if (activeRatio === 'custom') activeRatio = 'full';
@@ -1511,25 +1514,70 @@
     function syncTextColorFromPicker() {
       const v = document.getElementById('text-color').value;
       document.getElementById('text-color-hex').value = v.toUpperCase();
+      if (syncRefColor) syncRefColorMatchUi();
     }
     
     function syncTextColorFromHex() {
       const v = (document.getElementById('text-color-hex').value || "").trim();
       if (/^#([0-9a-fA-F]{6})$/.test(v)) {
         document.getElementById('text-color').value = v;
+        if (syncRefColor) syncRefColorMatchUi();
       }
     }
     
     function syncRefColorFromPicker() {
       const v = document.getElementById('ref-color').value;
       document.getElementById('ref-color-hex').value = v.toUpperCase();
+      if (!syncRefColor) savedRefColor = v;
     }
     
     function syncRefColorFromHex() {
       const v = (document.getElementById('ref-color-hex').value || "").trim();
       if (/^#([0-9a-fA-F]{6})$/.test(v)) {
         document.getElementById('ref-color').value = v;
+        if (!syncRefColor) savedRefColor = v;
       }
+    }
+
+    function syncRefColorMatchUi() {
+      const toggle = document.getElementById('ref-color-match');
+      const picker = document.getElementById('ref-color');
+      const hex = document.getElementById('ref-color-hex');
+      const field = document.getElementById('ref-color-field');
+      if (toggle) toggle.checked = !!syncRefColor;
+      if (field) field.classList.toggle('is-synced', !!syncRefColor);
+      if (picker) picker.disabled = !!syncRefColor;
+      if (hex) hex.disabled = !!syncRefColor;
+      if (syncRefColor) {
+        const textPicker = document.getElementById('text-color');
+        const textHex = document.getElementById('text-color-hex');
+        const v = (textPicker && textPicker.value) || (textHex && textHex.value) || '#ffffff';
+        if (picker) picker.value = v;
+        if (hex) hex.value = String(v).toUpperCase();
+      }
+    }
+
+    function handleRefColorMatchChange() {
+      const toggle = document.getElementById('ref-color-match');
+      const picker = document.getElementById('ref-color');
+      const textPicker = document.getElementById('text-color');
+      const checked = !!(toggle && toggle.checked);
+      const textColorValue = (textPicker && textPicker.value) || '#ffffff';
+      if (checked) {
+        const currentRef = picker ? picker.value : (savedRefColor || '#FF5500');
+        savedRefColor = currentRef && currentRef !== textColorValue
+          ? currentRef
+          : (savedRefColor || currentRef || '#FF5500');
+        syncRefColor = true;
+      } else {
+        const remembered = savedRefColor || (picker && picker.value) || '#FF5500';
+        syncRefColor = false;
+        if (picker) picker.value = remembered;
+        const hex = document.getElementById('ref-color-hex');
+        if (hex) hex.value = String(remembered).toUpperCase();
+      }
+      syncRefColorMatchUi();
+      onAnyControlChange();
     }
 
     function syncRefBgColorFromPicker() {
