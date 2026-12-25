@@ -1633,7 +1633,10 @@
         elements.txt.style.display = 'flex';
       }
       elements.txt.style.color = d.textColor || '#ffffff';
-      elements.txt.style.fontWeight = d.fontWeight || '700';
+      const modeFontWeight = mode === 'full'
+        ? (d.fontWeightFull || d.fontWeight)
+        : (mode === 'lt' ? (d.fontWeightLT || d.fontWeight) : (d.fontWeight || d.fontWeightFull || d.fontWeightLT));
+      elements.txt.style.fontWeight = modeFontWeight || '700';
       
       // Handle different modes
       if (mode === 'custom' && useCustomStyle) {

@@ -758,7 +758,10 @@
 
       function setTypography(data, target) {
         target.style.fontFamily = data.fontFamily || "'Segoe UI',sans-serif";
-        target.style.fontWeight = String(data.fontWeight || '700');
+        var modeWeight = data.mode === 'full'
+          ? (data.fontWeightFull || data.fontWeight)
+          : (data.mode === 'lt' ? (data.fontWeightLT || data.fontWeight) : (data.fontWeight || data.fontWeightFull || data.fontWeightLT));
+        target.style.fontWeight = String(modeWeight || '700');
         target.style.lineHeight = String(data.mode === 'full' ? (data.lineHeightFull || 1.1) : (data.lineHeightLT || 1.1));
         target.style.color = data.textColor || '#ffffff';
       }
