@@ -27,7 +27,10 @@ const SETTINGS_DEFAULTS = {
   theme: 'dark',
   inputMode: 'remote',
   autoStopSilenceSec: 180,
-  sessionCapMin: 0
+  sessionCapMin: 0,
+  volume: 100,
+  noise: 52.7,
+  monitor: false
 };
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'helper-settings.json');
 let settingsCache = null;
@@ -105,6 +108,17 @@ function getParakeet() {
     parakeetService = createParakeetService({ app, downloadState: () => parakeetDownload.progress() });
   }
   return parakeetService;
+}
+
+/* In development the helper runs as `electron helper-app/main.js`, where the
+   app path has no package.json and app.getVersion() reports Electron's own
+   version. The repo's package.json is the app's version in both layouts. */
+function helperAppVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    if (pkg && pkg.version) return String(pkg.version);
+  } catch (_) {}
+  return app.getVersion();
 }
 
 function sendHelperUpdateStatus(payload) {
@@ -534,6 +548,7 @@ app.whenReady().then(() => {
   ipcMain.on('helper:focus', () => focusWindow());
   ipcMain.handle('helper:get-local-server-info', () => getLocalServerInfo());
   ipcMain.handle('helper:get-settings', () => readSettings());
+  ipcMain.handle('helper:get-version', () => helperAppVersion());
   ipcMain.handle('helper:save-settings', (_event, patch) => saveSettings(patch));
   /* The verse-embedding matrix, built a chunk at a time. Each chunk is appended
      and the count is written beside it, so a kill or a guard trip costs the

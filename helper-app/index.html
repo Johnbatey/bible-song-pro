@@ -65,6 +65,46 @@
 
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+      /* Card materials — the reference's geometry and finish, painted in the
+         Bible Song Pro warm-dark palette. */
+      --ground-bg:
+        radial-gradient(120% 26% at 100% 100%, #1a1715 0%, rgba(26, 23, 21, 0) 100%),
+        linear-gradient(180deg, #141211 0%, #141211 14%, rgba(20, 18, 17, 0) 30%),
+        linear-gradient(90deg, #12100f 0%, #12100f 55%, #0c0b0b 96%);
+      --card-bg: linear-gradient(145deg, #322c28 0%, #2a2522 9%, #221e1c 20%, #1b1816 34%, #151312 52%, #151312 100%);
+      --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.4);
+      --disc-bg: linear-gradient(135deg, #322c28 0%, #1e1b19 46%, #0d0b0a 100%);
+      --disc-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.07), inset -2px -2px 4px rgba(0, 0, 0, 0.4), 0 8px 16px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.5);
+      --knob-well-bg: linear-gradient(135deg, #1c1816 0%, #14110f 35%, #0c0a09 65%, #040303 100%);
+      --knob-well-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 5px 7px 16px rgba(0, 0, 0, 0.55), inset 1px 1px 1px rgba(255, 255, 255, 0.04), inset -2px -2px 4px rgba(0, 0, 0, 0.5);
+      --lip-bg: linear-gradient(135deg, #2b2623 0%, #1c1917 45%, #0e0c0b 100%);
+      --lip-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+      --groove-bg: linear-gradient(135deg, #171412 0%, #0d0b0a 50%, #040303 100%);
+      --groove-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.6), inset -1px -1px 1px rgba(255, 255, 255, 0.03);
+      --btn-bg: linear-gradient(135deg, #322c28 0%, #1e1b19 46%, #0d0b0a 100%);
+      --btn-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.08), inset -1.5px -1.5px 3px rgba(0, 0, 0, 0.36), 0 4px 8px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.45);
+      --pill-bg: linear-gradient(135deg, #2e2825 0%, #1e1b19 48%, #100e0d 100%);
+      --pill-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.08), inset -1px -2px 3px rgba(0, 0, 0, 0.4), 0 10px 18px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.45);
+      --track-bg: #1e1b19;
+      --track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.03);
+      --thumb-bg: linear-gradient(180deg, #2e2825 0%, #1e1b19 55%, #191614 100%);
+      --thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 1px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.45);
+      --home-bg: #3a3531;
+      --divider: rgba(0, 0, 0, 0.45);
+      --seg-off: rgba(6, 5, 4, 0.5);
+      --seg-hover: rgba(244, 241, 238, 0.05);
+      --seg-active: rgba(255, 85, 0, 0.14);
+      --tick-base: rgba(244, 241, 238, 0.09);
+      --badge-bg: radial-gradient(circle at 35% 28%, #322c28 0%, #1e1b19 55%, #12100f 100%);
+      --badge-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.08), inset -2px -2px 4px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
+      --sheet-bg: #1e1b19;
+      --sheet-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --fill-a: #ff9a4d;
+      --fill-b: #ff5500;
+      --glow: rgba(255, 122, 51, 0.45);
+      --glow-soft: rgba(255, 122, 51, 0.3);
     }
 
     /* Names the engine code paints with, kept pointing at the tokens above.
@@ -99,6 +139,43 @@
       --fault-ink: #ffffff;
       --ok: #146c34;
       --focus: #c2410c;
+
+      --ground-bg:
+        radial-gradient(120% 26% at 100% 100%, #e2dfdb 0%, rgba(226, 223, 219, 0) 100%),
+        linear-gradient(180deg, #f6f5f3 0%, #f6f5f3 14%, rgba(246, 245, 243, 0) 30%),
+        linear-gradient(90deg, #f1f0ee 0%, #f1f0ee 55%, #e4e1dd 96%);
+      --card-bg: linear-gradient(145deg, #ffffff 0%, #faf9f8 12%, #f4f2f0 28%, #edeae7 48%, #e8e5e1 70%, #e4e1dd 100%);
+      --card-shadow: 0 24px 60px rgba(60, 52, 44, 0.2), 0 4px 14px rgba(60, 52, 44, 0.12);
+      --disc-bg: linear-gradient(135deg, #ffffff 0%, #f1efec 46%, #c9c5c0 100%);
+      --disc-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.9), inset -2px -2px 4px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(60, 52, 44, 0.2), 0 2px 4px rgba(60, 52, 44, 0.14);
+      --knob-well-bg: linear-gradient(135deg, #c9c5c0 0%, #d6d2cd 45%, #e9e7e3 100%);
+      --knob-well-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 5px 7px 16px rgba(60, 52, 44, 0.14), inset 1px 1px 1px rgba(0, 0, 0, 0.1), inset -2px -2px 4px rgba(255, 255, 255, 0.6);
+      --lip-bg: linear-gradient(135deg, #ffffff 0%, #efedea 45%, #c9c5c0 100%);
+      --lip-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.9), 0 1px 2px rgba(60, 52, 44, 0.16);
+      --groove-bg: linear-gradient(135deg, #c2beb8 0%, #d2cec9 50%, #e6e3df 100%);
+      --groove-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.16), inset -1px -1px 1px rgba(255, 255, 255, 0.6);
+      --btn-bg: linear-gradient(135deg, #ffffff 0%, #f1efec 46%, #c9c5c0 100%);
+      --btn-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.9), inset -1.5px -1.5px 3px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(60, 52, 44, 0.18), 0 1px 2px rgba(60, 52, 44, 0.14);
+      --pill-bg: linear-gradient(135deg, #ffffff 0%, #f1efec 48%, #d5d1cc 100%);
+      --pill-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.9), inset -1px -2px 3px rgba(0, 0, 0, 0.1), 0 10px 18px rgba(60, 52, 44, 0.18), 0 2px 4px rgba(60, 52, 44, 0.12);
+      --track-bg: #d5d1cc;
+      --track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, 0.6);
+      --thumb-bg: linear-gradient(180deg, #ffffff 0%, #f1efec 55%, #dcd9d4 100%);
+      --thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(60, 52, 44, 0.2), 0 1px 2px rgba(60, 52, 44, 0.14);
+      --home-bg: #c9c5c0;
+      --divider: rgba(0, 0, 0, 0.14);
+      --seg-off: rgba(60, 52, 44, 0.09);
+      --seg-hover: rgba(255, 255, 255, 0.5);
+      --seg-active: rgba(194, 65, 12, 0.1);
+      --tick-base: rgba(60, 52, 44, 0.14);
+      --badge-bg: radial-gradient(circle at 35% 28%, #ffffff 0%, #f1efec 55%, #d5d1cc 100%);
+      --badge-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.9), inset -2px -2px 4px rgba(0, 0, 0, 0.08), 0 6px 14px rgba(60, 52, 44, 0.2), 0 1px 3px rgba(60, 52, 44, 0.14);
+      --sheet-bg: #f6f5f3;
+      --sheet-shadow: 0 18px 40px rgba(60, 52, 44, 0.18), 0 2px 8px rgba(60, 52, 44, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --fill-a: #f08a4b;
+      --fill-b: #c2410c;
+      --glow: rgba(194, 65, 12, 0.35);
+      --glow-soft: rgba(194, 65, 12, 0.22);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -106,8 +183,6 @@
 
     body {
       margin: 0;
-      display: flex;
-      flex-direction: column;
       overflow: hidden;
       background: var(--ground);
       color: var(--ink);
@@ -137,73 +212,738 @@
     }
     button:focus:not(:focus-visible),
     select:focus:not(:focus-visible),
-    input:focus:not(:focus-visible) {
+    input:focus:not(:focus-visible),
+    [tabindex]:focus:not(:focus-visible) {
       outline: none;
     }
 
-    /* ---- Title bar -------------------------------------------------- */
-    .titlebar {
-      flex: 0 0 auto;
-      display: flex;
-      align-items: center;
-      gap: var(--s2);
-      height: 44px;
-      padding: 0 var(--s3) 0 14px;
-      border-bottom: 1px solid var(--line);
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: var(--s2);
-      min-width: 0;
-      margin-right: auto;
-    }
-    .brand-logo {
-      width: 22px;
-      height: 22px;
-      color: var(--ink);
-      flex: 0 0 auto;
-    }
-    .brand-title {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: -0.005em;
-      white-space: nowrap;
+    /* ---- Stage and card --------------------------------------------- */
+    .stage {
+      position: fixed;
+      inset: 0;
       overflow: hidden;
-      text-overflow: ellipsis;
+      background: var(--ground-bg);
     }
-    .brand-title .full { display: inline; }
-    .brand-title .short { display: none; }
-    @media (max-width: 760px) {
-      .brand-title .full { display: none; }
-      .brand-title .short { display: inline; }
+    .frame {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 389px;
+      height: 843px;
+      transform-origin: 0 0;
     }
+    .card {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 389px;
+      height: 843px;
+      border-radius: 40px;
+      background: var(--card-bg);
+      box-shadow: var(--card-shadow);
+      overflow: hidden;
+      transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+    }
+    .mini {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 389px;
+      height: 196px;
+      border-radius: 40px;
+      background: var(--card-bg);
+      box-shadow: var(--card-shadow);
+      overflow: hidden;
+      opacity: 0;
+      transform: scale(0.97) translateY(6px);
+      pointer-events: none;
+      transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+    }
+    .frame.is-collapsed .card { opacity: 0; transform: scale(0.97) translateY(6px); pointer-events: none; }
+    .frame.is-collapsed .mini { opacity: 1; transform: none; pointer-events: auto; }
 
-    .connection-status {
+    /* ---- Header: back, state line, badge ----------------------------- */
+    .back {
+      position: absolute;
+      left: 36px;
+      top: 37px;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: var(--ink-3);
+      background: transparent;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition: color 160ms ease, transform 140ms var(--ease-out);
+    }
+    .back:hover { color: var(--ink); }
+    .back:active { transform: scale(0.92); }
+    .back svg { display: block; width: 23px; height: 16px; }
+    .mini .back svg { transform: rotate(180deg); }
+
+    .state-block {
+      position: absolute;
+      left: 43px;
+      top: 101px;
+      max-width: 240px;
+    }
+    .state-word {
+      font-size: 36px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--ink);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .subtitle {
       display: inline-flex;
       align-items: center;
+      gap: 5px;
+      max-width: 240px;
+      margin-top: 11px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      font-family: inherit;
+      font-size: 15.5px;
+      line-height: 1.1;
+      font-weight: 400;
+      letter-spacing: 0.1px;
+      color: var(--ink-2);
+      text-align: left;
+      cursor: pointer;
+      transition: color 160ms ease;
+    }
+    .subtitle:hover { color: var(--ink); }
+    .subtitle-text {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .subtitle-chevron {
+      flex: 0 0 auto;
+      width: 11px;
+      height: 11px;
+      color: var(--ink-3);
+      transition: transform 220ms var(--ease-out), color 160ms ease;
+    }
+    .subtitle[aria-expanded="true"] .subtitle-chevron { transform: rotate(180deg); color: var(--signal); }
+    .mini .subtitle { cursor: inherit; }
+    .mini .subtitle-chevron { display: none; }
+
+    .badge {
+      position: absolute;
+      left: 295.5px;
+      top: 100px;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--badge-bg);
+      box-shadow: var(--badge-shadow);
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+    }
+    .badge svg { display: block; width: 34px; height: 34px; }
+
+    /* ---- Controls: knob, monitor, slider, transport ------------------- */
+    .controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .controls > * { pointer-events: auto; }
+    .controls[inert] { pointer-events: none; }
+    .controls[inert] > * { pointer-events: none; }
+
+    .knob {
+      position: absolute;
+      left: 45.5px;
+      top: 181px;
+      width: 300px;
+      height: 300px;
+      cursor: grab;
+      touch-action: none;
+      border-radius: 50%;
+    }
+    .knob.is-dragging { cursor: grabbing; }
+    .knob-well {
+      position: absolute;
+      left: 48px;
+      top: 48px;
+      width: 204px;
+      height: 204px;
+      border-radius: 50%;
+      background: var(--knob-well-bg);
+      box-shadow: var(--knob-well-shadow);
+    }
+    .ticks { position: absolute; left: 0; top: 0; width: 300px; height: 300px; overflow: visible; pointer-events: none; }
+    .ticks line { stroke-linecap: round; }
+    .ticks .tick-base { stroke: var(--tick-base); stroke-width: 2.6; }
+    .ticks .tick-lit { stroke-width: 2.6; }
+    .ticks .tick-boost { stroke-width: 3; filter: drop-shadow(0 0 5px var(--glow)); }
+    .knob-glow {
+      position: absolute;
+      left: 58px;
+      top: 58px;
+      width: 184px;
+      height: 184px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 122, 51, 0) 58%, var(--glow-soft) 100%);
+      box-shadow: 0 0 30px 5px var(--glow);
+      opacity: 0;
+      transition: opacity 180ms ease;
+      pointer-events: none;
+    }
+    .knob-disc {
+      position: absolute;
+      left: 60px;
+      top: 60px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: var(--disc-bg);
+      box-shadow: var(--disc-shadow);
+      pointer-events: none;
+    }
+    .knob-disc::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 34%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.2) 100%);
+      -webkit-mask: radial-gradient(circle, transparent 0 85%, #000 87% 100%);
+      mask: radial-gradient(circle, transparent 0 85%, #000 87% 100%);
+    }
+    .knob-disc::after {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      box-shadow: inset 1.5px 1.5px 3px rgba(0, 0, 0, 0.13), inset -1px -1px 2px rgba(255, 255, 255, 0.025);
+    }
+    .knob-value {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 63px;
+      text-align: center;
+      font-size: 36px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .knob-label {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 108px;
+      text-align: center;
+      font-size: 16px;
+      line-height: 1;
+      font-weight: 400;
+      letter-spacing: 0.1px;
+      color: var(--ink-2);
+    }
+
+    .monitor {
+      position: absolute;
+      left: 337px;
+      top: 314px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--lip-bg);
+      box-shadow: var(--lip-shadow);
+      display: grid;
+      place-items: center;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-out);
+    }
+    .monitor:active { transform: scale(0.94); }
+    .monitor-disc {
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      background: var(--btn-bg);
+      box-shadow: var(--btn-shadow);
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      transition: color 180ms ease;
+    }
+    .monitor svg { display: block; width: 17px; height: 17px; }
+    .monitor-ring {
+      position: absolute;
+      inset: -1px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1.5px var(--focus), 0 0 14px var(--glow);
+      opacity: 0;
+      transition: opacity 180ms ease;
+      pointer-events: none;
+    }
+    .monitor[aria-pressed="true"] .monitor-ring { opacity: 1; }
+    .monitor[aria-pressed="true"] .monitor-disc { color: var(--ink); }
+
+    .slider-labels {
+      position: absolute;
+      left: 45px;
+      top: 502px;
+      width: 299px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      line-height: 1;
+      font-weight: 400;
+      letter-spacing: 0.1px;
+      color: var(--ink-3);
+      pointer-events: none;
+    }
+    .track {
+      position: absolute;
+      left: 48px;
+      top: 528px;
+      width: 297px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--track-bg);
+      box-shadow: var(--track-shadow);
+      cursor: pointer;
+      touch-action: none;
+    }
+    .track::before { content: ""; position: absolute; left: -8px; right: -8px; top: -18px; bottom: -18px; }
+    .track:focus-visible { outline-offset: 8px; border-radius: 3px; }
+    .fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 6px;
+      width: 0;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--fill-a) 0%, var(--fill-b) 100%);
+      box-shadow: 0 0 8px var(--glow-soft);
+      pointer-events: none;
+    }
+    .thumb {
+      position: absolute;
+      left: -21px;
+      top: -12.5px;
+      width: 42px;
+      height: 31px;
+      border-radius: 11px;
+      background: var(--thumb-bg);
+      box-shadow: var(--thumb-shadow);
+      will-change: transform;
+      pointer-events: none;
+    }
+    .thumb-bar {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 3.5px;
+      height: 13px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, var(--fill-a) 0%, var(--fill-b) 100%);
+      transform: translate(1.75px, -50%);
+    }
+    .track.is-dragging .thumb { box-shadow: var(--thumb-shadow), 0 0 0 1px var(--glow); }
+
+    .btn {
+      position: absolute;
+      border-radius: 50%;
+      background: var(--lip-bg);
+      box-shadow: var(--lip-shadow);
+      display: grid;
+      place-items: center;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    .btn::before {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: var(--groove-bg);
+      box-shadow: var(--groove-shadow);
+    }
+    .btn.small { width: 84px; height: 84px; }
+    .btn.big { width: 120px; height: 120px; }
+    .btn.small::before { inset: 4px; }
+    .btn.big::before { inset: 5px; }
+    #clear-btn { left: 45px; top: 588px; }
+    #transport-btn { left: 134.5px; top: 570px; }
+    #theme-toggle { left: 260px; top: 588px; }
+    .btn-disc {
+      position: absolute;
+      border-radius: 50%;
+      background: var(--btn-bg);
+      box-shadow: var(--btn-shadow);
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      transition: transform 140ms var(--ease-out);
+    }
+    .btn.small .btn-disc { inset: 11px; }
+    .btn.big .btn-disc { inset: 13.5px; }
+    .btn:active .btn-disc { transform: scale(0.955); }
+    .btn-shine {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 62%);
+      opacity: 0;
+      transition: opacity 160ms ease;
+      pointer-events: none;
+    }
+    .btn.small .btn-shine { inset: 11px; }
+    .btn.big .btn-shine { inset: 13.5px; }
+    .btn:hover .btn-shine { opacity: 1; }
+    .btn svg { display: block; }
+    #clear-btn svg { width: 15px; height: 16px; }
+    #theme-toggle svg { width: 18px; height: 18px; }
+    .icon-play, .icon-pause { position: absolute; left: 50%; top: 50%; transition: opacity 160ms ease, transform 180ms var(--ease-out); }
+    .icon-play { width: 33px; height: 33px; opacity: 1; transform: translate(calc(-50% + 1px), -50%) scale(1); }
+    .icon-pause { width: 24px; height: 24px; opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+    #transport-btn[aria-pressed="true"] .icon-play { opacity: 0; transform: translate(calc(-50% + 1px), -50%) scale(0.8); }
+    #transport-btn[aria-pressed="true"] .icon-pause { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .pulse {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1.5px var(--glow), 0 0 18px var(--glow);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #transport-btn[aria-pressed="true"] .pulse { animation: pulse 2.2s ease-out infinite; }
+    @keyframes pulse {
+      0% { opacity: 0.85; transform: scale(0.94); }
+      70% { opacity: 0; transform: scale(1.12); }
+      100% { opacity: 0; transform: scale(1.12); }
+    }
+    .icon-sun, .icon-moon { transition: opacity 180ms ease, transform 220ms var(--ease-out); }
+    .icon-moon { position: absolute; opacity: 0; transform: rotate(-30deg) scale(0.8); }
+    body[data-theme="light"] .icon-sun { opacity: 0; transform: rotate(30deg) scale(0.8); }
+    body[data-theme="light"] .icon-moon { opacity: 1; transform: none; }
+
+    /* ---- Pill: Engine / Remote switches ------------------------------ */
+    .pill {
+      position: absolute;
+      left: 53px;
+      top: 718px;
+      width: 284px;
+      height: 58px;
+      border-radius: 29px;
+      background: var(--pill-bg);
+      box-shadow: var(--pill-shadow);
+      display: flex;
+      overflow: hidden;
+      z-index: 5;
+    }
+    .pill::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 1px;
+      bottom: 1px;
+      width: 1px;
+      background: var(--divider);
+      pointer-events: none;
+    }
+    .seg {
+      position: relative;
+      flex: 1 1 50%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      cursor: pointer;
+      transition: color 180ms ease;
+    }
+    .seg:first-child { border-radius: 29px 0 0 29px; }
+    .seg:last-child { border-radius: 0 29px 29px 0; }
+    .seg-inner { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; transition: transform 140ms var(--ease-out); }
+    .seg:active .seg-inner { transform: scale(0.95); }
+    .seg svg { display: block; width: 18px; height: 18px; }
+    .seg-off, .seg-hover, .seg-active { position: absolute; inset: 0; pointer-events: none; transition: opacity 180ms ease; }
+    .seg-off { background: var(--seg-off); opacity: 0; }
+    .seg-hover { background: var(--seg-hover); opacity: 0; }
+    .seg-active { background: var(--seg-active); opacity: 0; }
+    .seg[aria-expanded="true"] { color: var(--signal); }
+    .seg[aria-expanded="true"] .seg-active { opacity: 1; }
+    .seg:hover .seg-hover { opacity: 1; }
+    .seg:focus-visible { outline-offset: -4px; border-radius: 29px; }
+
+    /* ---- Status line, updates, home indicator ------------------------ */
+    .statusline {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      top: 790px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 6px;
-      padding: 3px 8px 3px 7px;
+      font-size: 9px;
+      color: var(--ink-3);
+      z-index: 6;
+      white-space: nowrap;
+    }
+    .status-left, .status-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .status-left { flex: 0 1 auto; }
+    .status-right { flex: 0 1 auto; justify-content: flex-end; }
+    .live-chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
       border: 1px solid var(--line);
       border-radius: var(--r-pill);
       font-family: var(--font-signal);
-      font-size: 10px;
-      color: var(--ink-2);
+      font-size: 8px;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+      background: transparent;
+      transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+    }
+    .live-chip.on {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+    .connection-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-signal);
+      font-size: 9px;
+      color: var(--ink-3);
       white-space: nowrap;
-      flex: 0 0 auto;
     }
     .connection-status .dot {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: var(--r-pill);
       background: var(--fault);
       transition: background-color 200ms ease, box-shadow 200ms ease;
     }
     .connection-status .dot.on {
       background: var(--ok);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 16%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 16%, transparent);
+    }
+    .engine-state {
+      flex: 0 0 auto;
+      font-family: var(--font-signal);
+      font-size: 9px;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .version {
+      font-family: var(--font-signal);
+      font-size: 9px;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+    .author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; color: var(--ink-3); }
+    .author a {
+      color: var(--ink-2);
+      text-decoration: none;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .author a:hover { color: var(--ink); }
+    .updates {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      top: 696px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9px;
+      color: var(--ink-3);
+      z-index: 6;
+    }
+    .updates[hidden] { display: none; }
+    #helper-update-status { font-size: 9px; color: var(--ink-3); white-space: nowrap; }
+    #helper-update-notes {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      top: 668px;
+      max-height: 24px;
+      overflow: auto;
+      padding: 5px 7px;
+      background: var(--raised);
+      border-radius: 4px;
+      font-size: 9px;
+      line-height: 1.4;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      z-index: 6;
+    }
+    .home {
+      position: absolute;
+      left: 126.5px;
+      top: 812px;
+      width: 138px;
+      height: 5.5px;
+      border-radius: 3px;
+      background: var(--home-bg);
+      z-index: 6;
     }
 
+    /* ---- Sheet: Engine, Remote, Transcript --------------------------- */
+    .sheet {
+      position: absolute;
+      left: 0;
+      top: 176px;
+      width: 389px;
+      height: 524px;
+      border-radius: 28px;
+      background: var(--sheet-bg);
+      border: 1px solid var(--line);
+      box-shadow: var(--sheet-shadow);
+      transform: translateY(calc(100% + 160px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 320ms var(--ease-drawer), opacity 200ms ease;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet.is-open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .sheet-grab {
+      flex: 0 0 auto;
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--line-strong);
+      margin: 10px auto 0;
+    }
+    .sheet-close {
+      position: absolute;
+      right: 14px;
+      top: 12px;
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+      z-index: 2;
+      transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+    }
+    .sheet-close:hover { background: var(--raised); color: var(--ink); }
+    .sheet-close:active { transform: scale(0.94); }
+    .sheet-close svg { width: 14px; height: 14px; }
+    .sheet-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0 22px 22px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+    .sheet-body.is-transcript { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 16px; }
+    .sheet-pane[hidden] { display: none; }
+    .sheet-pane#sheet-transcript { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .sheet-pane#sheet-transcript[hidden] { display: none; }
+    .sheet-title-row {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      min-height: 46px;
+      padding-right: 44px;
+    }
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      color: var(--ink);
+    }
+    .sheet #setup-block-value { display: none; }
+    .sheet .block-header .studio-section-chevron { margin-left: auto; }
+
+    /* ---- Buttons and fields (inside the sheets) ---------------------- */
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--raised);
+      border: 1px solid transparent;
+      border-radius: var(--r);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.danger:disabled,
+    button.primary:disabled {
+      background: var(--raised);
+      color: var(--ink-3);
+      opacity: 1;
+    }
+    button.primary {
+      background: var(--signal);
+      color: var(--signal-ink);
+    }
+    button.primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--signal) 88%, #ffffff 12%);
+    }
+    button.danger {
+      background: var(--fault-fill);
+      color: var(--fault-ink);
+    }
+    button.danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--fault-fill) 88%, #ffffff 12%);
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--ink-2);
+      border-color: var(--line);
+    }
+    button.ghost:hover:not(:disabled) {
+      background: var(--raised);
+      color: var(--ink);
+    }
+    .compact {
+      flex: 0 0 auto;
+      min-height: 32px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .micro {
+      min-height: 20px;
+      padding: 0 7px;
+      font-size: 10px;
+      font-weight: 500;
+      border-radius: 4px;
+    }
     .icon-btn {
       flex: 0 0 auto;
       width: 28px;
@@ -232,136 +972,6 @@
     }
     .icon-btn.tall { width: 32px; height: 32px; }
     .icon-btn.tall svg { width: 16px; height: 16px; }
-
-    .theme-toggle .icon-sun,
-    .theme-toggle .icon-moon { display: none; }
-    body[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
-    body[data-theme="light"] .theme-toggle .icon-moon { display: block; }
-
-    /* ---- Console: the state, the tally, the transport ---------------- */
-    .console {
-      flex: 0 0 auto;
-      display: grid;
-      gap: 12px;
-      padding: 16px var(--s4) 14px;
-    }
-    .state-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--s3);
-    }
-    .state-word {
-      font-family: var(--font-voice);
-      font-size: 34px;
-      font-weight: 400;
-      line-height: 1.05;
-      letter-spacing: -0.015em;
-      color: var(--ink);
-    }
-    .live-chip {
-      flex: 0 0 auto;
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 9px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-pill);
-      font-family: var(--font-signal);
-      font-size: 10px;
-      letter-spacing: 0.04em;
-      color: var(--ink-3);
-      background: transparent;
-      transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
-    }
-    .live-chip.on {
-      background: var(--signal);
-      border-color: var(--signal);
-      color: var(--signal-ink);
-    }
-
-    .state-rule {
-      height: 2px;
-      border-radius: 1px;
-      background: var(--line);
-      transition: background-color 240ms ease;
-    }
-    body.is-live .state-rule {
-      background: var(--signal);
-      animation: breathe 2.6s var(--ease-in-out) infinite;
-    }
-    @keyframes breathe {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
-    }
-
-    .transport {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: var(--s2);
-    }
-
-    /* ---- Buttons and fields ----------------------------------------- */
-    button {
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink);
-      background: var(--raised);
-      border: 1px solid transparent;
-      border-radius: var(--r);
-      cursor: pointer;
-      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
-    }
-    button:active:not(:disabled) { transform: scale(0.98); }
-    button:disabled { opacity: 0.4; cursor: default; }
-    button.danger:disabled,
-    button.primary:disabled {
-      background: var(--raised);
-      color: var(--ink-3);
-      opacity: 1;
-    }
-
-    .transport button { min-height: 38px; }
-    button.primary {
-      background: var(--signal);
-      color: var(--signal-ink);
-    }
-    button.primary:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--signal) 88%, #ffffff 12%);
-    }
-    button.danger {
-      background: var(--fault-fill);
-      color: var(--fault-ink);
-    }
-    button.danger:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--fault-fill) 88%, #ffffff 12%);
-    }
-    button.ghost {
-      background: transparent;
-      color: var(--ink-2);
-      border-color: var(--line);
-    }
-    button.ghost:hover:not(:disabled) {
-      background: var(--raised);
-      color: var(--ink);
-    }
-    .transport button.ghost { padding: 0 14px; }
-
-    .compact {
-      flex: 0 0 auto;
-      min-height: 32px;
-      padding: 0 10px;
-      font-size: 11px;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-    .micro {
-      min-height: 20px;
-      padding: 0 7px;
-      font-size: 10px;
-      font-weight: 500;
-      border-radius: 4px;
-    }
 
     select,
     input {
@@ -429,101 +1039,12 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
 
-    /* ---- Tape: what it heard ---------------------------------------- */
-    .tape {
-      flex: 1 1 auto;
-      min-height: 120px;
-      display: flex;
-      overflow: hidden;
-      border-top: 1px solid var(--line);
-    }
-    .log {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-      padding: var(--s3) var(--s4);
-      font-family: var(--font-signal);
-      font-size: 11px;
-      line-height: 1.55;
-      scrollbar-width: thin;
-      scrollbar-color: var(--line-strong) transparent;
-    }
-    /* A zero-height spacer with an auto margin keeps the newest line against
-       the drawer while the tape is short, and collapses to nothing once the
-       transcript overflows, so nothing is ever clipped out of reach. */
-    .log::before {
-      content: "";
-      margin-top: auto;
-    }
-    .log:empty::after {
-      content: "Nothing heard yet.\A The helper listens to the microphone and sends the scripture it recognises to the panel.\A Press Start to listen.";
-      margin-bottom: auto;
-      max-width: 42ch;
-      white-space: pre-line;
-      font-family: var(--font-ui);
-      font-size: 12px;
-      line-height: 1.85;
-      color: var(--ink-3);
-    }
-    .log .entry {
-      flex: 0 0 auto;
-      display: grid;
-      grid-template-columns: 54px 1fr;
-      gap: var(--s2);
-      padding: 1px 0;
-    }
-    .log .entry .ts {
-      color: var(--ink-3);
-      font-variant-numeric: tabular-nums;
-    }
-    .log .entry .text {
-      color: var(--ink-2);
-      overflow-wrap: anywhere;
-    }
-    .log .entry.scripture .text {
-      color: var(--signal);
-      font-weight: 500;
-    }
-    .log .entry.error .text { color: var(--fault); }
-    .log .entry.info .text { color: var(--ink-3); }
-
-    /* ---- Drawer: everything you set up ------------------------------ */
-    /* The drawer hugs its content against the footer, so the tape takes the
-       height the blocks do not use. The max-height keeps the 120px tape floor
-       intact when the drawer is fully expanded: 44 titlebar + 132 console +
-       29 footer + 120 tape minimum = 325. */
-    .drawer {
-      flex: 0 0 auto;
-      min-height: 0;
-      max-height: calc(100vh - 325px);
-      overflow-y: auto;
-      display: grid;
-      gap: 6px;
-      align-content: start;
-      padding: 10px var(--s4) 12px;
-      background: var(--surface);
-      border-top: 1px solid var(--line);
-      scrollbar-width: thin;
-      scrollbar-color: var(--line-strong) transparent;
-    }
-    .log::-webkit-scrollbar,
-    .drawer::-webkit-scrollbar { width: 10px; }
-    .log::-webkit-scrollbar-thumb,
-    .drawer::-webkit-scrollbar-thumb {
-      background: var(--line-strong);
-      background-clip: content-box;
-      border: 3px solid transparent;
-      border-radius: var(--r-pill);
-    }
-    .log::-webkit-scrollbar-track,
-    .drawer::-webkit-scrollbar-track { background: transparent; }
-
     .row {
       display: flex;
       align-items: center;
       gap: var(--s2);
-      min-height: 32px;
+      min-height: 34px;
+      min-width: 0;
     }
     .row > label {
       flex: 0 0 64px;
@@ -543,8 +1064,8 @@
       align-items: center;
       gap: var(--s2);
       width: 100%;
-      min-height: 28px;
-      padding: 4px 0;
+      min-height: 46px;
+      padding: 4px 44px 4px 0;
       background: transparent;
       border: 0;
       border-radius: 4px;
@@ -560,7 +1081,7 @@
     .block-title {
       flex: 0 0 auto;
       color: var(--ink);
-      font-size: 12px;
+      font-size: 15px;
       font-weight: 600;
       letter-spacing: -0.005em;
     }
@@ -590,13 +1111,16 @@
     .studio-section-chevron.closed { transform: rotate(-90deg); }
     .block-body {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 6px;
       padding-top: 8px;
+      min-width: 0;
     }
     /* The reveal is Studio's own: the ground grows while the controls fade
        in, and the content stays mounted so closing plays it backwards. */
     .studio-reveal {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 0fr;
       opacity: 0;
       transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out;
@@ -608,6 +1132,7 @@
     .studio-reveal-clip {
       overflow: hidden;
       min-height: 0;
+      min-width: 0;
     }
 
     .mode-note {
@@ -651,20 +1176,14 @@
     #local-model-licence:empty { display: none; }
 
     /* ---- Remote connect --------------------------------------------- */
-    .remote-block {
-      margin-top: 2px;
-      padding-top: 12px;
-      border-top: 1px solid var(--line);
-    }
+    .remote-block { margin-top: 0; padding-top: 0; border-top: 0; }
     .remote-head-chips {
       display: flex;
       align-items: center;
       gap: 6px;
       margin-left: auto;
     }
-    .remote-block .block-body {
-      gap: var(--s2);
-    }
+    .remote-block .block-body { gap: var(--s2); }
     .remote-body {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -714,9 +1233,6 @@
       text-overflow: ellipsis;
     }
     .url-row .compact { min-height: 32px; }
-    /* The QR is a setup-time object in a during-service window, so it stays
-       behind a disclosure and small: 72px of tile, not a 124px white square
-       pulling the eye off the state word. */
     .qr-row {
       display: flex;
       align-items: center;
@@ -747,254 +1263,373 @@
       color: var(--ink-3);
     }
 
-    /* ---- Status bar -------------------------------------------------- */
-    .statusbar {
-      flex: 0 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 2px var(--s3);
-      padding: 6px var(--s4) 8px;
-      border-top: 1px solid var(--line);
-      font-size: 10px;
-      color: var(--ink-3);
-    }
-    .engine-state {
+    /* ---- Transcript (inside the sheet) ------------------------------- */
+    .log {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 4px 0 0;
       font-family: var(--font-signal);
-      font-size: 10px;
-      color: var(--ink-2);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 11px;
+      line-height: 1.6;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
     }
-    .updates {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    /* The update check is background housekeeping; it only earns a place in the
-       status bar when there is an update to act on. */
-    .updates[hidden] { display: none; }
-    #helper-update-status {
-      font-size: 10px;
+    .log:empty::after {
+      content: "Nothing heard yet.\A The helper listens to the microphone and sends the scripture it recognises to the panel.\A Press Start to listen.";
+      display: block;
+      max-width: 42ch;
+      white-space: pre-line;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      line-height: 1.85;
       color: var(--ink-3);
-      white-space: nowrap;
     }
-    #helper-update-notes {
-      flex: 1 0 100%;
-      max-height: 54px;
-      overflow: auto;
-      padding: 6px 8px;
-      margin-top: 4px;
-      background: var(--raised);
-      border-radius: 4px;
-      font-size: 10px;
-      line-height: 1.4;
+    .log .entry {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: var(--s2);
+      padding: 1px 0;
+    }
+    .log .entry .ts {
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .log .entry .text {
       color: var(--ink-2);
-      white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
-    .author { white-space: nowrap; }
-    .author a {
-      color: var(--ink-2);
-      text-decoration: none;
-      border-bottom: 1px solid var(--line-strong);
+    .log .entry.scripture .text {
+      color: var(--signal);
+      font-weight: 500;
     }
-    .author a:hover { color: var(--ink); }
+    .log .entry.error .text { color: var(--fault); }
+    .log .entry.info .text { color: var(--ink-3); }
+    .log::-webkit-scrollbar,
+    .sheet-body::-webkit-scrollbar { width: 10px; }
+    .log::-webkit-scrollbar-thumb,
+    .sheet-body::-webkit-scrollbar-thumb {
+      background: var(--line-strong);
+      background-clip: content-box;
+      border: 3px solid transparent;
+      border-radius: var(--r-pill);
+    }
+    .log::-webkit-scrollbar-track,
+    .sheet-body::-webkit-scrollbar-track { background: transparent; }
 
     @media (prefers-reduced-motion: reduce) {
       body.is-live .state-rule { animation: none; }
-      button,
-      .icon-btn,
-      .live-chip,
-      .chip,
-      .connection-status .dot,
-      select,
-      input,
-      .state-rule,
-      #local-model-progress-fill,
-      .studio-reveal,
-      .studio-section-chevron {
-        transition-duration: 1ms;
+      #transport-btn[aria-pressed="true"] .pulse { animation: none; opacity: 0.7; }
+      .card, .mini, .sheet, .knob-glow, .monitor-ring, .seg-off, .seg-hover, .seg-active,
+      .icon-play, .icon-pause, .icon-sun, .icon-moon, .subtitle-chevron, .btn-disc,
+      .btn-shine, .back, .monitor, .live-chip, .chip, .connection-status .dot,
+      select, input, #local-model-progress-fill, .studio-reveal, .studio-section-chevron,
+      button, .seg-inner, .thumb, .fill {
+        transition-duration: 1ms !important;
       }
       button:active:not(:disabled),
-      .icon-btn:active { transform: none; }
+      .back:active,
+      .monitor:active,
+      .btn:active .btn-disc,
+      .seg:active .seg-inner { transform: none; }
     }
   </style>
 </head>
 <body data-theme="dark">
-  <header class="titlebar">
-    <div class="brand">
-      <svg class="brand-logo" viewBox="0 0 32 32" width="22" height="22" role="img" aria-label="Bible Song Pro AI Helper">
-        <rect x="4" y="11" width="2.5" height="10" fill="currentColor"/>
-        <rect x="8.5" y="5" width="2.5" height="22" fill="currentColor"/>
-        <rect x="13" y="9.5" width="2.5" height="13" fill="currentColor"/>
-        <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="currentColor"/>
-        <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="var(--signal)"/>
-        <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
-      </svg>
-      <h1 class="brand-title"><span class="full">Bible Song Pro AI Helper</span><span class="short">BSP Helper</span></h1>
-    </div>
-    <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Relay offline</span></span>
-    <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
-      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="4"></circle>
-        <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"></path>
-      </svg>
-      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M20 15.2A8.5 8.5 0 1 1 8.8 4 6.8 6.8 0 0 0 20 15.2z"></path>
-      </svg>
-      <span class="sr-only">Toggle theme</span>
-    </button>
-  </header>
+  <div class="stage" id="stage">
+    <div class="frame" id="frame">
+      <section class="card" id="card" aria-label="Helper controls">
+        <button class="back" id="back" type="button" aria-label="Collapse panel" title="Collapse">
+          <svg viewBox="0 0 23 16" fill="none" aria-hidden="true"><path d="M21.5 8H2M8.6 1.6 2.2 8l6.4 6.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
 
-  <section class="console">
-    <div class="state-row">
-      <h2 class="state-word" id="state-word" aria-live="polite">Idle</h2>
-      <span class="live-chip" id="live-chip">STANDBY</span>
-    </div>
-    <div class="state-rule" aria-hidden="true"></div>
-    <div class="transport">
-      <button id="transport-btn" class="primary" type="button" aria-label="Start listening">Start</button>
-      <button id="clear-btn" class="ghost" type="button">Clear</button>
-    </div>
-  </section>
+        <div class="state-block">
+          <h1 class="state-word" id="state-word" aria-live="polite">Idle</h1>
+          <button class="subtitle" id="transcript-open" type="button" aria-expanded="false" aria-controls="sheet-transcript" title="Open transcript">
+            <span class="subtitle-text" id="subtitle-text">Local · Moonshine Base</span>
+            <svg class="subtitle-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
 
-  <section class="tape" aria-label="Transcript">
-    <div class="log" id="log"></div>
-  </section>
-
-  <section class="drawer">
-    <div class="block" id="setup-block">
-      <button type="button" class="block-header" id="setup-block-toggle" aria-expanded="true" aria-controls="setup-block-reveal">
-        <span class="block-title">Engine · Model · Mic</span>
-        <span class="block-value" id="setup-block-value">Local · Moonshine Base · Default microphone</span>
-        <span class="studio-section-chevron open" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9" />
+        <div class="badge" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="4" y="11" width="2.5" height="10" fill="currentColor"/>
+            <rect x="8.5" y="5" width="2.5" height="22" fill="currentColor"/>
+            <rect x="13" y="9.5" width="2.5" height="13" fill="currentColor"/>
+            <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="currentColor"/>
+            <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="var(--signal)"/>
+            <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
           </svg>
-        </span>
-      </button>
-      <div class="studio-reveal open" id="setup-block-reveal">
-        <div class="studio-reveal-clip">
-          <div class="block-body">
-            <div class="row">
-              <label for="engine-select">Engine</label>
-              <select id="engine-select">
-                <option value="local">Local (this computer)</option>
-                <option value="deepgram">Cloud (Deepgram)</option>
-                <option value="stub">Stub (demo)</option>
-              </select>
-            </div>
+        </div>
 
-            <div class="row" id="input-mode-row">
-              <label>Input</label>
-              <div class="segmented">
-                <button id="input-mode-remote" type="button" class="active">This Device</button>
-                <button id="input-mode-desktop" type="button">Desktop App</button>
-              </div>
-              <span class="mode-note" id="input-mode-note">Local mic</span>
+        <div class="controls" id="controls">
+          <div class="knob" id="knob" role="slider" tabindex="0" aria-label="Input volume" aria-valuemin="0" aria-valuemax="200" aria-valuenow="100" aria-valuetext="100 percent">
+            <div class="knob-well"></div>
+            <svg class="ticks" id="ticks" viewBox="0 0 300 300" aria-hidden="true"></svg>
+            <div class="knob-glow" id="knob-glow"></div>
+            <div class="knob-disc">
+              <div class="knob-value" id="knob-value">100%</div>
+              <div class="knob-label">Input</div>
             </div>
+          </div>
 
-            <div class="row hidden" id="apikey-row">
-              <label for="api-key">API key</label>
-              <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
-            </div>
+          <button class="monitor" id="monitor" type="button" aria-pressed="false" aria-label="Monitor audio" title="Monitor audio">
+            <span class="monitor-disc">
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="M3.1 12.2v-1.4a5.9 5.9 0 0 1 11.8 0v1.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                <rect x="1.6" y="11.2" width="4" height="5.6" rx="2" fill="currentColor"/>
+                <rect x="12.4" y="11.2" width="4" height="5.6" rx="2" fill="currentColor"/>
+              </svg>
+            </span>
+            <span class="monitor-ring"></span>
+          </button>
 
-            <div class="row hidden" id="local-model-row">
-              <label for="local-model-select">Model</label>
-              <select id="local-model-select">
-                <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
-                <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
-                <option value="Xenova/whisper-tiny.en">Whisper Tiny (English) · 42MB download</option>
-                <option value="Xenova/whisper-tiny">Whisper Tiny (multilingual) · 43MB download</option>
-                <option value="Xenova/whisper-base">Whisper Base (multilingual) · 78MB download</option>
-                <option value="nvidia/parakeet-tdt-0.6b-v3">Parakeet TDT 0.6B v3 · 466MB download</option>
-              </select>
-              <button id="local-model-download" type="button" class="ghost compact">Download</button>
-            </div>
+          <div class="slider-labels" aria-hidden="true"><span>Off</span><span>Max</span></div>
+          <div class="track" id="track" role="slider" tabindex="0" aria-label="Noise remover level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="53" aria-valuetext="53 percent">
+            <div class="fill" id="fill"></div>
+            <div class="thumb" id="thumb"><span class="thumb-bar"></span></div>
+          </div>
 
-            <div class="row hidden" id="cloud-model-row">
-              <label for="cloud-model-select">Model</label>
-              <select id="cloud-model-select">
-                <option value="nova-2" selected>Nova 2 (recommended)</option>
-                <option value="nova-3">Nova 3</option>
-              </select>
-            </div>
+          <button class="btn small" id="clear-btn" type="button" aria-label="Clear transcript" title="Clear transcript">
+            <span class="btn-disc">
+              <svg viewBox="0 0 15 16" fill="currentColor" aria-hidden="true">
+                <rect x="0.6" y="1.4" width="2.4" height="13.2" rx="1.2"/>
+                <path d="M14.2 2.5c0-.9-1-1.5-1.8-1L4.6 6.9c-.8.5-.8 1.7 0 2.2l7.8 5.4c.8.5 1.8-.1 1.8-1V2.5z"/>
+              </svg>
+            </span>
+            <span class="btn-shine"></span>
+          </button>
 
-            <div class="row" id="local-status-row" style="display:none">
-              <div id="local-model-status">Bundled model loads when you press Start.</div>
-              <div id="local-model-progress" style="display:none">
-                <div id="local-model-progress-fill" style="width:0"></div>
-              </div>
-              <div id="local-model-licence"></div>
-            </div>
+          <button class="btn big" id="transport-btn" type="button" aria-pressed="false" aria-label="Start listening" title="Start / Stop">
+            <span class="btn-disc">
+              <svg class="icon-play" viewBox="0 0 27 27" fill="currentColor" aria-hidden="true">
+                <path d="M8.4 4.9c0-1.2 1.3-1.9 2.3-1.3l12.1 7.6c1 .6 1 2 0 2.6L10.7 21.4c-1 .6-2.3-.1-2.3-1.3V4.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="5.2" y="3.4" width="5.2" height="17.2" rx="2.2"/>
+                <rect x="13.6" y="3.4" width="5.2" height="17.2" rx="2.2"/>
+              </svg>
+            </span>
+            <span class="pulse"></span>
+            <span class="btn-shine"></span>
+          </button>
 
-            <div class="row hidden" id="mic-row">
-              <label for="mic-select">Mic</label>
-              <select id="mic-select"><option value="">Default microphone</option></select>
-              <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+          <button class="btn small" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Theme">
+            <span class="btn-disc">
+              <svg class="icon-sun" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="3.1" fill="currentColor"/>
+                <path d="M9 1.3v1.9M9 14.8v1.9M1.3 9h1.9M14.8 9h1.9M3.55 3.55l1.35 1.35M13.1 13.1l1.35 1.35M14.45 3.55 13.1 4.9M4.9 13.1l-1.35 1.35" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <svg class="icon-moon" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+                <path d="M14.9 11.2A6.6 6.6 0 0 1 6.8 3.1a6.6 6.6 0 1 0 8.1 8.1z"/>
+              </svg>
+            </span>
+            <span class="btn-shine"></span>
+          </button>
+        </div>
+
+        <div class="pill" role="group" aria-label="Switches">
+          <button class="seg" id="seg-engine" type="button" aria-expanded="false" aria-controls="sheet-engine" title="Engine, model and microphone">
+            <span class="seg-off"></span><span class="seg-hover"></span><span class="seg-active"></span>
+            <span class="seg-inner">
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <rect x="6.3" y="1.4" width="5.4" height="9" rx="2.7" fill="currentColor"/>
+                <path d="M3.7 8.4a5.3 5.3 0 0 0 10.6 0M9 13.7v2.9M6.1 16.6h5.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>Engine</span>
+            </span>
+          </button>
+          <button class="seg" id="seg-remote" type="button" aria-expanded="false" aria-controls="sheet-remote" title="Remote control">
+            <span class="seg-off"></span><span class="seg-hover"></span><span class="seg-active"></span>
+            <span class="seg-inner">
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="1.9" fill="currentColor"/>
+                <path d="M5.9 5.9a4.4 4.4 0 0 0 0 6.2M12.1 5.9a4.4 4.4 0 0 1 0 6.2M3.4 3.4a7.9 7.9 0 0 0 0 11.2M14.6 3.4a7.9 7.9 0 0 1 0 11.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>Remote</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="updates" id="helper-updates" hidden>
+          <span id="helper-update-status">Updates: idle</span>
+          <button id="helper-update-check" class="ghost micro" type="button">Check</button>
+          <button id="helper-update-download" class="ghost micro" type="button" style="display:none">Download</button>
+          <button id="helper-update-install" class="ghost micro" type="button" style="display:none">Install</button>
+        </div>
+        <span id="helper-update-notes" style="display:none"></span>
+
+        <div class="statusline">
+          <div class="status-left">
+            <span class="live-chip" id="live-chip">STANDBY</span>
+            <span class="connection-status"><span class="dot" id="ws-dot"></span><span id="ws-label">Relay offline</span></span>
+            <span class="engine-state" id="engine-label">Local</span>
+          </div>
+          <div class="status-right">
+            <span class="version" id="app-version" hidden></span>
+            <span class="author">Author: <a href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a></span>
+          </div>
+        </div>
+
+        <div class="home" aria-hidden="true"></div>
+      </section>
+
+      <section class="mini" id="mini" aria-label="Collapsed helper">
+        <button class="back" id="back-mini" type="button" aria-label="Expand panel" title="Expand">
+          <svg viewBox="0 0 23 16" fill="none" aria-hidden="true"><path d="M21.5 8H2M8.6 1.6 2.2 8l6.4 6.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="state-block">
+          <h1 class="state-word" id="state-word-mini">Idle</h1>
+          <p class="subtitle"><span class="subtitle-text" id="subtitle-text-mini">Local · Moonshine Base</span></p>
+        </div>
+        <div class="badge" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="4" y="11" width="2.5" height="10" fill="currentColor"/>
+            <rect x="8.5" y="5" width="2.5" height="22" fill="currentColor"/>
+            <rect x="13" y="9.5" width="2.5" height="13" fill="currentColor"/>
+            <rect x="17.5" y="8.5" width="10.5" height="2.5" fill="currentColor"/>
+            <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="var(--signal)"/>
+            <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+      </section>
+
+      <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-hidden="true">
+        <div class="sheet-grab" aria-hidden="true"></div>
+        <button class="sheet-close" id="sheet-close" type="button" aria-label="Close panel">
+          <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <div class="sheet-body" id="sheet-body">
+          <div class="sheet-pane" id="sheet-engine" hidden>
+            <div class="block" id="setup-block">
+              <button type="button" class="block-header" id="setup-block-toggle" aria-expanded="true" aria-controls="setup-block-reveal">
+                <span class="block-title" id="setup-block-title">Engine · Model · Mic</span>
+                <span class="block-value" id="setup-block-value">Local · Moonshine Base · Default microphone</span>
+                <span class="studio-section-chevron open" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </span>
               </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+              <div class="studio-reveal open" id="setup-block-reveal">
+                <div class="studio-reveal-clip">
+                  <div class="block-body">
+                    <div class="row">
+                      <label for="engine-select">Engine</label>
+                      <select id="engine-select">
+                        <option value="local">Local (this computer)</option>
+                        <option value="deepgram">Cloud (Deepgram)</option>
+                        <option value="stub">Stub (demo)</option>
+                      </select>
+                    </div>
 
-    <div class="block remote-block" id="remote-block">
-      <button type="button" class="block-header" id="remote-block-toggle" aria-expanded="true" aria-controls="remote-block-reveal">
-        <span class="block-title">Remote Connect</span>
-        <span class="remote-head-chips">
-          <span class="chip" id="remote-devices-chip">Devices: 0</span>
-          <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
-        </span>
-        <span class="studio-section-chevron open" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </span>
-      </button>
-      <div class="studio-reveal open" id="remote-block-reveal">
-        <div class="studio-reveal-clip">
-          <div class="block-body">
-            <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
-            <div class="remote-body">
-              <div class="remote-detail">
-                <div class="segmented">
-                  <button type="button" id="mobile-target-control" class="active">Control</button>
-                  <button type="button" id="mobile-target-display">Display</button>
-                  <button type="button" id="mobile-target-remote">Helper Remote</button>
+                    <div class="row" id="input-mode-row">
+                      <label>Input</label>
+                      <div class="segmented">
+                        <button id="input-mode-remote" type="button" class="active">This Device</button>
+                        <button id="input-mode-desktop" type="button">Desktop App</button>
+                      </div>
+                      <span class="mode-note" id="input-mode-note">Local mic</span>
+                    </div>
+
+                    <div class="row hidden" id="apikey-row">
+                      <label for="api-key">API key</label>
+                      <input type="password" id="api-key" placeholder="Paste your Deepgram key" autocomplete="off">
+                    </div>
+
+                    <div class="row hidden" id="local-model-row">
+                      <label for="local-model-select">Model</label>
+                      <select id="local-model-select">
+                        <option value="onnx-community/moonshine-base-ONNX" selected>Moonshine Base · bundled</option>
+                        <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny · 50MB download</option>
+                        <option value="Xenova/whisper-tiny.en">Whisper Tiny (English) · 42MB download</option>
+                        <option value="Xenova/whisper-tiny">Whisper Tiny (multilingual) · 43MB download</option>
+                        <option value="Xenova/whisper-base">Whisper Base (multilingual) · 78MB download</option>
+                        <option value="nvidia/parakeet-tdt-0.6b-v3">Parakeet TDT 0.6B v3 · 466MB download</option>
+                      </select>
+                      <button id="local-model-download" type="button" class="ghost compact">Download</button>
+                    </div>
+
+                    <div class="row hidden" id="cloud-model-row">
+                      <label for="cloud-model-select">Model</label>
+                      <select id="cloud-model-select">
+                        <option value="nova-2" selected>Nova 2 (recommended)</option>
+                        <option value="nova-3">Nova 3</option>
+                      </select>
+                    </div>
+
+                    <div class="row" id="local-status-row" style="display:none">
+                      <div id="local-model-status">Bundled model loads when you press Start.</div>
+                      <div id="local-model-progress" style="display:none">
+                        <div id="local-model-progress-fill" style="width:0"></div>
+                      </div>
+                      <div id="local-model-licence"></div>
+                    </div>
+
+                    <div class="row hidden" id="mic-row">
+                      <label for="mic-select">Mic</label>
+                      <select id="mic-select"><option value="">Default microphone</option></select>
+                      <button class="icon-btn tall" id="refresh-mics" type="button" title="Refresh device list" aria-label="Refresh device list">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div class="url-row">
-                  <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
-                  <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
-                </div>
-                <div class="qr-row">
-                  <button type="button" class="ghost compact" id="mobile-qr-toggle" aria-expanded="false" aria-controls="mobile-qr-wrap">Show QR</button>
-                  <div class="qr-wrap" id="mobile-qr-wrap" hidden><img id="mobile-qr" alt="QR code for the selected remote target"></div>
-                </div>
-                <p class="hint">Copy the URL to a computer, or show the QR to scan with a phone or tablet on the same Wi-Fi.</p>
               </div>
             </div>
           </div>
+
+          <div class="sheet-pane" id="sheet-remote" hidden>
+            <div class="block remote-block" id="remote-block">
+              <button type="button" class="block-header" id="remote-block-toggle" aria-expanded="true" aria-controls="remote-block-reveal">
+                <span class="block-title" id="remote-block-title">Remote Connect</span>
+                <span class="remote-head-chips">
+                  <span class="chip" id="remote-devices-chip">Devices: 0</span>
+                  <span class="chip" id="remote-mic-chip">Remote Mic: Off</span>
+                </span>
+                <span class="studio-section-chevron open" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </span>
+              </button>
+              <div class="studio-reveal open" id="remote-block-reveal">
+                <div class="studio-reveal-clip">
+                  <div class="block-body">
+                    <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
+                    <div class="remote-body">
+                      <div class="remote-detail">
+                        <div class="segmented">
+                          <button type="button" id="mobile-target-control" class="active">Control</button>
+                          <button type="button" id="mobile-target-display">Display</button>
+                          <button type="button" id="mobile-target-remote">Helper Remote</button>
+                        </div>
+                        <div class="url-row">
+                          <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
+                          <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
+                        </div>
+                        <div class="qr-row">
+                          <button type="button" class="ghost compact" id="mobile-qr-toggle" aria-expanded="false" aria-controls="mobile-qr-wrap">Show QR</button>
+                          <div class="qr-wrap" id="mobile-qr-wrap" hidden><img id="mobile-qr" alt="QR code for the selected remote target"></div>
+                        </div>
+                        <p class="hint">Copy the URL to a computer, or show the QR to scan with a phone or tablet on the same Wi-Fi.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-pane" id="sheet-transcript" hidden>
+            <div class="sheet-title-row"><h2 class="sheet-title" id="sheet-title-transcript">Transcript</h2></div>
+            <div class="log" id="log"></div>
+          </div>
         </div>
       </div>
     </div>
-  </section>
-
-  <footer class="statusbar">
-    <span class="engine-state" id="engine-label">Local</span>
-    <div class="updates" id="helper-updates" hidden>
-      <span id="helper-update-status">Updates: idle</span>
-      <button id="helper-update-check" class="ghost micro" type="button">Check</button>
-      <button id="helper-update-download" class="ghost micro" type="button" style="display:none">Download</button>
-      <button id="helper-update-install" class="ghost micro" type="button" style="display:none">Install</button>
-    </div>
-    <span id="helper-update-notes" style="display:none"></span>
-    <span class="author">Author: <a href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a></span>
-  </footer>
+  </div>
 
 <script src="../js/panel/bible-reference.js"></script>
   <script src="../js/shared/bible-book-translations.js"></script>
@@ -1005,11 +1640,13 @@
   <script src="./engine-stub.js"></script>
   <script src="./engine-deepgram.js"></script>
     <script src="./engine-local.js"></script>
+  <script src="./audio-chain.js"></script>
   <script>
     const RelayClient = window.BSPRelayClient;
     const StubEngine = window.BSPStubEngine;
     const DeepgramEngine = window.BSPDeepgramEngine;
       const LocalEngine = window.BSPLocalEngine;
+    const AudioChain = window.BSPAudioChain;
     const runtimeParams = new URLSearchParams(window.location.search);
     function getRelayUrlFromLocation() {
       const relay = runtimeParams.get('relay');
@@ -1029,7 +1666,10 @@
       localModelId: 'bsp-helper-local-model-id',
       cloudModelId: 'bsp-helper-cloud-model-id',
       inputMode:    'bsp-helper-input-mode',
-      language:     'bsp-helper-language'
+      language:     'bsp-helper-language',
+      volume:       'bsp-helper-volume',
+      noise:        'bsp-helper-noise',
+      monitor:      'bsp-helper-monitor'
     };
 
     const els = {
@@ -1079,7 +1719,35 @@
       updateNotes: document.getElementById('helper-update-notes'),
       updateCheckBtn: document.getElementById('helper-update-check'),
       updateDownloadBtn: document.getElementById('helper-update-download'),
-      updateInstallBtn: document.getElementById('helper-update-install')
+      updateInstallBtn: document.getElementById('helper-update-install'),
+      stage: document.getElementById('stage'),
+      frame: document.getElementById('frame'),
+      card: document.getElementById('card'),
+      mini: document.getElementById('mini'),
+      back: document.getElementById('back'),
+      backMini: document.getElementById('back-mini'),
+      stateWordMini: document.getElementById('state-word-mini'),
+      subtitleText: document.getElementById('subtitle-text'),
+      subtitleTextMini: document.getElementById('subtitle-text-mini'),
+      transcriptOpen: document.getElementById('transcript-open'),
+      knob: document.getElementById('knob'),
+      knobValue: document.getElementById('knob-value'),
+      knobGlow: document.getElementById('knob-glow'),
+      ticks: document.getElementById('ticks'),
+      monitor: document.getElementById('monitor'),
+      track: document.getElementById('track'),
+      fill: document.getElementById('fill'),
+      thumb: document.getElementById('thumb'),
+      controls: document.getElementById('controls'),
+      sheet: document.getElementById('sheet'),
+      sheetBody: document.getElementById('sheet-body'),
+      sheetClose: document.getElementById('sheet-close'),
+      sheetEngine: document.getElementById('sheet-engine'),
+      sheetRemote: document.getElementById('sheet-remote'),
+      sheetTranscript: document.getElementById('sheet-transcript'),
+      segEngine: document.getElementById('seg-engine'),
+      segRemote: document.getElementById('seg-remote'),
+      appVersion: document.getElementById('app-version')
     };
 
     function setHelperUpdateUi(payload) {
@@ -1145,6 +1813,12 @@
     let sermonLanguage = 'en';
     let settingsReady = false;
     let modelStatePublishedAt = 0;
+    let audioSettings = AudioChain ? AudioChain.normalize(AudioChain.DEFAULTS) : { volume: 100, noise: 52.7, monitor: false };
+    let lastTranscriptLine = '';
+    let audioCommitTimer = 0;
+    let collapsed = false;
+    let activeSheet = '';
+    let lastSheetTrigger = null;
     const remoteClientId = (() => {
       const fallback = `helper-${Math.random().toString(36).slice(2, 10)}`;
       try {
@@ -1271,6 +1945,7 @@
     function applyTheme(mode) {
       themeMode = (mode === 'light') ? 'light' : 'dark';
       document.body.setAttribute('data-theme', themeMode);
+      refreshTickPalette();
       if (els.themeToggle) els.themeToggle.setAttribute('aria-label', themeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
       try { localStorage.setItem(STORAGE.theme, themeMode); } catch (_) {}
     }
@@ -1504,10 +2179,16 @@
       els.log.appendChild(node);
       els.log.scrollTop = els.log.scrollHeight;
       while (els.log.children.length > 200) els.log.removeChild(els.log.firstChild);
+      if (!kind && text) {
+        lastTranscriptLine = String(text);
+        updateSubtitle();
+      }
     }
 
     function clearLog() {
       els.log.innerHTML = '';
+      lastTranscriptLine = '';
+      updateSubtitle();
     }
 
     const ENGINE_LABELS = { local: 'Local', deepgram: 'Cloud', stub: 'Stub' };
@@ -1539,6 +2220,7 @@
 
     function updateBlockValues() {
       if (els.setupBlockValue) els.setupBlockValue.textContent = setupValueText();
+      updateSubtitle();
     }
 
     function setBlockOpen(block, open) {
@@ -1572,6 +2254,402 @@
       });
     }
 
+    /* ---- Subtitle: last heard line, or the engine summary ------ */
+    function subtitleSummaryText() {
+      const kind = els.engineSelect.value;
+      const engine = engineLabelFor(kind);
+      let model = 'Not used';
+      if (usesDesktopControlMode()) {
+        model = 'Desktop managed';
+      } else if (kind === 'deepgram') {
+        const opt = els.cloudModelSelect.selectedOptions[0];
+        model = opt ? String(opt.textContent || '').replace(/\s*\(recommended\)\s*$/i, '').trim() || '—' : '—';
+      } else if (kind === 'local') {
+        const opt = els.localModelSelect.selectedOptions[0];
+        model = opt ? String(opt.textContent || '').split(' · ')[0].trim() || '—' : '—';
+      }
+      return `${engine} · ${model}`;
+    }
+
+    function updateSubtitle() {
+      const text = lastTranscriptLine || subtitleSummaryText();
+      if (els.subtitleText && els.subtitleText.textContent !== text) els.subtitleText.textContent = text;
+      if (els.subtitleTextMini && els.subtitleTextMini.textContent !== text) els.subtitleTextMini.textContent = text;
+    }
+
+    /* ---- Audio controls: knob, noise remover, monitor ---------- */
+    const TICKS = 38, TICK_SPAN = 266.4, TICK_R0 = 119.5, TICK_R1 = 138.5, TICK_CX = 150, TICK_CY = 150;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const tickLit = [];
+    const tickBoost = [];
+    let tickPalette = { a: [255, 154, 77], b: [255, 85, 0] };
+
+    function parseHexColor(value) {
+      const raw = String(value || '').trim();
+      const match = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if (!match) return null;
+      let hex = match[1];
+      if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
+      return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    }
+
+    function readTickPalette() {
+      try {
+        const cs = getComputedStyle(document.body);
+        const a = parseHexColor(cs.getPropertyValue('--fill-a'));
+        const b = parseHexColor(cs.getPropertyValue('--fill-b'));
+        if (a && b) tickPalette = { a, b };
+      } catch (_) {}
+    }
+
+    function tickColorAt(i) {
+      const t = TICKS > 1 ? i / (TICKS - 1) : 0;
+      const k = Math.max(0, Math.min(1, (t - 0.35) / 0.3));
+      const c = [0, 1, 2].map((j) => Math.round(tickPalette.a[j] + (tickPalette.b[j] - tickPalette.a[j]) * k));
+      return `rgb(${c.join(',')})`;
+    }
+
+    function boostColorAt(i) {
+      const t = TICKS > 1 ? i / (TICKS - 1) : 0;
+      const k = Math.max(0, Math.min(1, (t - 0.35) / 0.3));
+      const base = [0, 1, 2].map((j) => tickPalette.a[j] + (tickPalette.b[j] - tickPalette.a[j]) * k);
+      const c = base.map((v) => Math.round(v + (255 - v) * 0.42));
+      return `rgb(${c.join(',')})`;
+    }
+
+    function refreshTickPalette() {
+      readTickPalette();
+      tickLit.forEach((line, i) => { line.setAttribute('stroke', tickColorAt(i)); });
+      tickBoost.forEach((line, i) => { line.setAttribute('stroke', boostColorAt(i)); });
+    }
+
+    function buildTicks() {
+      if (!els.ticks || els.ticks.childNodes.length) return;
+      const gBase = document.createElementNS(SVG_NS, 'g');
+      const gLit = document.createElementNS(SVG_NS, 'g');
+      const gBoost = document.createElementNS(SVG_NS, 'g');
+      for (let i = 0; i < TICKS; i++) {
+        const a = (i * TICK_SPAN / (TICKS - 1)) * Math.PI / 180;
+        const s = Math.sin(a), c = Math.cos(a);
+        const x1 = (TICK_CX + s * TICK_R0).toFixed(2), y1 = (TICK_CY - c * TICK_R0).toFixed(2);
+        const x2 = (TICK_CX + s * TICK_R1).toFixed(2), y2 = (TICK_CY - c * TICK_R1).toFixed(2);
+        const make = (cls, stroke) => {
+          const l = document.createElementNS(SVG_NS, 'line');
+          l.setAttribute('x1', x1); l.setAttribute('y1', y1);
+          l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+          l.setAttribute('class', cls);
+          l.setAttribute('stroke', stroke);
+          return l;
+        };
+        gBase.appendChild(make('tick-base', 'currentColor'));
+        const lit = make('tick-lit', 'currentColor');
+        gLit.appendChild(lit); tickLit.push(lit);
+        const boost = make('tick-boost', 'currentColor');
+        boost.style.opacity = '0';
+        gBoost.appendChild(boost); tickBoost.push(boost);
+      }
+      els.ticks.appendChild(gBase);
+      els.ticks.appendChild(gLit);
+      els.ticks.appendChild(gBoost);
+      refreshTickPalette();
+    }
+
+    function clampNumber(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+    function renderAudioUi() {
+      const volume = audioSettings.volume;
+      const lit = clampNumber(volume / 100, 0, 1) * TICKS;
+      for (let i = 0; i < TICKS; i++) {
+        if (tickLit[i]) tickLit[i].style.opacity = clampNumber(lit - i, 0, 1).toFixed(3);
+      }
+      const boost = clampNumber((volume - 100) / 100, 0, 1);
+      for (let j = 0; j < TICKS; j++) {
+        if (tickBoost[j]) tickBoost[j].style.opacity = boost.toFixed(3);
+      }
+      if (els.knobGlow) els.knobGlow.style.opacity = (boost * 0.95).toFixed(3);
+      const label = Math.round(volume) + '%';
+      if (els.knobValue && els.knobValue.textContent !== label) els.knobValue.textContent = label;
+      if (els.knob) {
+        els.knob.setAttribute('aria-valuenow', String(Math.round(volume)));
+        els.knob.setAttribute('aria-valuetext', Math.round(volume) + ' percent');
+      }
+      const p = clampNumber(audioSettings.noise / 100, 0, 1);
+      const w = p * 297;
+      if (els.fill) els.fill.style.width = w.toFixed(2) + 'px';
+      if (els.thumb) els.thumb.style.transform = 'translateX(' + w.toFixed(2) + 'px)';
+      if (els.track) {
+        els.track.setAttribute('aria-valuenow', String(Math.round(audioSettings.noise)));
+        els.track.setAttribute('aria-valuetext', Math.round(audioSettings.noise) + ' percent');
+      }
+      if (els.monitor) els.monitor.setAttribute('aria-pressed', audioSettings.monitor ? 'true' : 'false');
+    }
+
+    function commitAudioSettings() {
+      if (audioCommitTimer) clearTimeout(audioCommitTimer);
+      audioCommitTimer = setTimeout(() => {
+        audioCommitTimer = 0;
+        persistSetting({ volume: audioSettings.volume, noise: audioSettings.noise, monitor: audioSettings.monitor });
+        if (usesDesktopControlMode()) {
+          sendRemoteHelperControl('setAudio', { audio: { volume: audioSettings.volume, noise: audioSettings.noise, monitor: audioSettings.monitor } });
+        } else {
+          publishHelperState('audio');
+        }
+      }, 140);
+    }
+
+    function applyAudioSettings(patch, { commit = true } = {}) {
+      const next = AudioChain
+        ? AudioChain.normalize(Object.assign({}, audioSettings, patch || {}))
+        : Object.assign({}, audioSettings, patch || {});
+      audioSettings = next;
+      renderAudioUi();
+      if (engine && typeof engine.setAudioSettings === 'function') {
+        try { engine.setAudioSettings(audioSettings); } catch (_) {}
+      }
+      if (commit) commitAudioSettings();
+    }
+
+    function initAudioUi() {
+      buildTicks();
+      renderAudioUi();
+      if (!els.knob || !els.track) return;
+
+      let drag = null;
+      const knobCenter = () => {
+        const r = els.knob.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, scale: r.width / 300 };
+      };
+      const angleAt = (cx, cy, x, y) => Math.atan2(x - cx, -(y - cy)) * 180 / Math.PI;
+      let lastKnobTap = { t: 0, x: 0, y: 0 };
+      els.knob.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        els.knob.focus({ preventScroll: true });
+        const now = performance.now();
+        if (now - lastKnobTap.t < 320 && Math.hypot(e.clientX - lastKnobTap.x, e.clientY - lastKnobTap.y) < 8) {
+          lastKnobTap.t = 0;
+          applyAudioSettings({ volume: 100 });
+          return;
+        }
+        lastKnobTap = { t: now, x: e.clientX, y: e.clientY };
+        const c = knobCenter();
+        const dist = Math.hypot(e.clientX - c.x, e.clientY - c.y) / c.scale;
+        const mode = dist <= 102 ? 'vertical' : 'angular';
+        drag = { mode, id: e.pointerId, startY: e.clientY, startValue: audioSettings.volume, lastAngle: angleAt(c.x, c.y, e.clientX, e.clientY), accum: 0, scale: c.scale };
+        try { els.knob.setPointerCapture(e.pointerId); } catch (_) {}
+        els.knob.classList.add('is-dragging');
+      });
+      els.knob.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        let next;
+        if (drag.mode === 'angular') {
+          const c = knobCenter();
+          const a = angleAt(c.x, c.y, e.clientX, e.clientY);
+          let d = a - drag.lastAngle;
+          if (d > 180) d -= 360;
+          if (d < -180) d += 360;
+          drag.accum += d;
+          drag.lastAngle = a;
+          next = drag.startValue + drag.accum / 360 * 200;
+        } else {
+          const dy = (drag.startY - e.clientY) / drag.scale;
+          const gain = e.shiftKey ? 0.25 : 1;
+          next = drag.startValue + dy / 180 * 100 * gain;
+        }
+        applyAudioSettings({ volume: clampNumber(next, 0, 200) });
+      });
+      const endKnobDrag = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        drag = null;
+        els.knob.classList.remove('is-dragging');
+      };
+      els.knob.addEventListener('pointerup', endKnobDrag);
+      els.knob.addEventListener('pointercancel', endKnobDrag);
+      els.knob.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const step = e.shiftKey ? 1 : 5;
+        applyAudioSettings({ volume: clampNumber(audioSettings.volume + (e.deltaY < 0 ? step : -step), 0, 200) });
+      }, { passive: false });
+      els.knob.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 1 : 5;
+        let v = audioSettings.volume, handled = true;
+        switch (e.key) {
+          case 'ArrowUp': case 'ArrowRight': v += step; break;
+          case 'ArrowDown': case 'ArrowLeft': v -= step; break;
+          case 'PageUp': v += 10; break;
+          case 'PageDown': v -= 10; break;
+          case 'Home': v = 0; break;
+          case 'End': v = 200; break;
+          default: handled = false;
+        }
+        if (handled) { e.preventDefault(); applyAudioSettings({ volume: clampNumber(v, 0, 200) }); }
+      });
+
+      let sdrag = null;
+      const noiseFromX = (clientX) => {
+        const r = els.track.getBoundingClientRect();
+        const p = clampNumber((clientX - r.left) / r.width, 0, 1);
+        applyAudioSettings({ noise: p * 100 });
+      };
+      let lastTrackTap = { t: 0, x: 0, y: 0 };
+      els.track.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        els.track.focus({ preventScroll: true });
+        const now = performance.now();
+        if (now - lastTrackTap.t < 320 && Math.hypot(e.clientX - lastTrackTap.x, e.clientY - lastTrackTap.y) < 8) {
+          lastTrackTap.t = 0;
+          applyAudioSettings({ noise: 52.7 });
+          return;
+        }
+        lastTrackTap = { t: now, x: e.clientX, y: e.clientY };
+        sdrag = e.pointerId;
+        try { els.track.setPointerCapture(e.pointerId); } catch (_) {}
+        els.track.classList.add('is-dragging');
+        noiseFromX(e.clientX);
+      });
+      els.track.addEventListener('pointermove', (e) => {
+        if (sdrag !== e.pointerId) return;
+        noiseFromX(e.clientX);
+      });
+      const endSlider = (e) => {
+        if (sdrag !== e.pointerId) return;
+        sdrag = null;
+        els.track.classList.remove('is-dragging');
+      };
+      els.track.addEventListener('pointerup', endSlider);
+      els.track.addEventListener('pointercancel', endSlider);
+      els.track.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 1 : 2;
+        let v = audioSettings.noise, handled = true;
+        switch (e.key) {
+          case 'ArrowUp': case 'ArrowRight': v += step; break;
+          case 'ArrowDown': case 'ArrowLeft': v -= step; break;
+          case 'PageUp': v += 10; break;
+          case 'PageDown': v -= 10; break;
+          case 'Home': v = 0; break;
+          case 'End': v = 100; break;
+          default: handled = false;
+        }
+        if (handled) { e.preventDefault(); applyAudioSettings({ noise: clampNumber(v, 0, 100) }); }
+      });
+
+      if (els.monitor) {
+        els.monitor.addEventListener('click', () => {
+          applyAudioSettings({ monitor: !audioSettings.monitor });
+        });
+      }
+    }
+
+    /* ---- Sheets: Engine, Remote, Transcript -------------------- */
+    const SHEET_PANES = { engine: 'sheet-engine', remote: 'sheet-remote', transcript: 'sheet-transcript' };
+    const SHEET_LABELS = { engine: 'setup-block-title', remote: 'remote-block-title', transcript: 'sheet-title-transcript' };
+
+    function setSheet(name) {
+      const next = SHEET_PANES[name] ? name : '';
+      activeSheet = next;
+      const open = !!next;
+      if (els.sheet) {
+        els.sheet.classList.toggle('is-open', open);
+        els.sheet.setAttribute('aria-hidden', open ? 'false' : 'true');
+        els.sheet.inert = !open;
+        if (open) els.sheet.setAttribute('aria-labelledby', SHEET_LABELS[next]);
+      }
+      Object.keys(SHEET_PANES).forEach((key) => {
+        const pane = document.getElementById(SHEET_PANES[key]);
+        if (pane) pane.hidden = key !== next;
+      });
+      if (els.sheetBody) els.sheetBody.classList.toggle('is-transcript', next === 'transcript');
+      if (els.segEngine) els.segEngine.setAttribute('aria-expanded', next === 'engine' ? 'true' : 'false');
+      if (els.segRemote) els.segRemote.setAttribute('aria-expanded', next === 'remote' ? 'true' : 'false');
+      if (els.transcriptOpen) els.transcriptOpen.setAttribute('aria-expanded', next === 'transcript' ? 'true' : 'false');
+      if (els.controls) els.controls.inert = open;
+      if (open) {
+        if (next === 'transcript' && els.log) els.log.scrollTop = els.log.scrollHeight;
+        if (els.sheetClose) {
+          try { els.sheetClose.focus({ preventScroll: true }); } catch (_) {}
+        }
+      } else if (lastSheetTrigger) {
+        try { lastSheetTrigger.focus({ preventScroll: true }); } catch (_) {}
+        lastSheetTrigger = null;
+      }
+    }
+
+    function toggleSheet(name, trigger) {
+      if (activeSheet === name) {
+        setSheet('');
+        return;
+      }
+      lastSheetTrigger = trigger || null;
+      setSheet(name);
+    }
+
+    function initSheetUi() {
+      if (els.segEngine) els.segEngine.addEventListener('click', () => toggleSheet('engine', els.segEngine));
+      if (els.segRemote) els.segRemote.addEventListener('click', () => toggleSheet('remote', els.segRemote));
+      if (els.transcriptOpen) els.transcriptOpen.addEventListener('click', () => toggleSheet('transcript', els.transcriptOpen));
+      if (els.stateWord) els.stateWord.addEventListener('click', () => toggleSheet('transcript', els.transcriptOpen || els.stateWord));
+      if (els.sheetClose) els.sheetClose.addEventListener('click', () => setSheet(''));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && activeSheet) {
+          e.preventDefault();
+          setSheet('');
+        }
+      });
+      setSheet('');
+    }
+
+    /* ---- Collapse to the mini card ----------------------------- */
+    function setCollapsed(value) {
+      collapsed = !!value;
+      if (els.frame) els.frame.classList.toggle('is-collapsed', collapsed);
+      if (els.card) els.card.inert = collapsed;
+      if (els.mini) els.mini.inert = !collapsed;
+      if (els.back) els.back.setAttribute('aria-label', collapsed ? 'Expand panel' : 'Collapse panel');
+      if (collapsed && activeSheet) setSheet('');
+      if (collapsed && els.backMini) {
+        try { els.backMini.focus({ preventScroll: true }); } catch (_) {}
+      } else if (!collapsed && els.back) {
+        try { els.back.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
+
+    function initCollapseUi() {
+      if (els.mini) els.mini.inert = true;
+      if (els.back) els.back.addEventListener('click', () => setCollapsed(true));
+      if (els.backMini) els.backMini.addEventListener('click', (e) => { e.stopPropagation(); setCollapsed(false); });
+      if (els.mini) els.mini.addEventListener('click', () => setCollapsed(false));
+    }
+
+    /* ---- Layout: fit the 389x843 card into the window ---------- */
+    function layoutStage() {
+      if (!els.frame) return;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const margin = 10;
+      let scale = Math.min(1, (vw - margin * 2) / 389, (vh - margin * 2) / 843);
+      if (!Number.isFinite(scale) || scale < 0.2) scale = 0.2;
+      const x = (vw - 389 * scale) / 2;
+      const y = (vh - 843 * scale) / 2;
+      els.frame.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(5)})`;
+      els.frame.dataset.scale = scale.toFixed(5);
+    }
+
+    function initLayout() {
+      layoutStage();
+      window.addEventListener('resize', layoutStage);
+    }
+
+    async function loadAppVersion() {
+      if (!els.appVersion) return;
+      try {
+        const version = window.HelperBridge?.getAppVersion ? await window.HelperBridge.getAppVersion() : '';
+        const text = String(version || '').trim();
+        if (!text) return;
+        els.appVersion.textContent = `v${text.replace(/^v/i, '')}`;
+        els.appVersion.hidden = false;
+      } catch (_) {}
+    }
+
     function setRunningUi(value) {
       running = !!value;
       if (running) {
@@ -1579,15 +2657,14 @@
       } else {
         engineStartedAt = 0;
       }
-      els.transportBtn.textContent = running ? 'Stop' : 'Start';
-      els.transportBtn.classList.toggle('primary', !running);
-      els.transportBtn.classList.toggle('danger', running);
+      els.transportBtn.setAttribute('aria-pressed', running ? 'true' : 'false');
       els.transportBtn.setAttribute('aria-label', running ? 'Stop listening' : 'Start listening');
       if (els.liveChip) {
         els.liveChip.textContent = running ? 'LIVE' : 'STANDBY';
         els.liveChip.classList.toggle('on', running);
       }
       if (els.stateWord) els.stateWord.textContent = running ? 'Listening' : 'Idle';
+      if (els.stateWordMini) els.stateWordMini.textContent = running ? 'Listening' : 'Idle';
       document.body.classList.toggle('is-live', running);
       if (settingsReady) publishHelperState(running ? 'running' : 'stopped');
     }
@@ -1648,7 +2725,8 @@
           lastTranscriptAt: lastTranscriptAt,
           autoStopSilenceSec: autoStopSilenceSec,
           sessionCapMin: sessionCapMin,
-          autoStopReason: autoStopReason
+          autoStopReason: autoStopReason,
+          audio: { volume: audioSettings.volume, noise: audioSettings.noise, monitor: audioSettings.monitor }
         }
       });
     }
@@ -1668,6 +2746,9 @@
       try {
         if ((state.theme === 'light' || state.theme === 'dark') && state.theme !== themeMode) {
           applyTheme(state.theme);
+        }
+        if (state.audio && typeof state.audio === 'object') {
+          applyAudioSettings(state.audio, { commit: false });
         }
         const incomingEngine = String(state.engine || '').trim();
         if (incomingEngine) {
@@ -1735,6 +2816,13 @@
           applyTheme(value);
           publishHelperState('setTheme');
         }
+        return;
+      }
+      if (action === 'setAudio') {
+        const audio = msg && msg.audio ? msg.audio : msg;
+        applyAudioSettings(audio, { commit: false });
+        persistSetting({ volume: audioSettings.volume, noise: audioSettings.noise, monitor: audioSettings.monitor });
+        publishHelperState('setAudio');
         return;
       }
       if (action === 'setApiKey') {
@@ -1988,6 +3076,18 @@
           const cap = Number(rawCap);
           if (Number.isFinite(cap)) legacy.sessionCapMin = Math.max(0, cap);
         }
+        const rawVolume = localStorage.getItem(STORAGE.volume);
+        if (rawVolume !== null && rawVolume !== '') {
+          const volume = Number(rawVolume);
+          if (Number.isFinite(volume)) legacy.volume = Math.max(0, Math.min(200, volume));
+        }
+        const rawNoise = localStorage.getItem(STORAGE.noise);
+        if (rawNoise !== null && rawNoise !== '') {
+          const noise = Number(rawNoise);
+          if (Number.isFinite(noise)) legacy.noise = Math.max(0, Math.min(100, noise));
+        }
+        const rawMonitor = localStorage.getItem(STORAGE.monitor);
+        if (rawMonitor === 'true' || rawMonitor === 'false') legacy.monitor = rawMonitor === 'true';
       } catch (_) {}
       return legacy;
     }
@@ -2008,6 +3108,9 @@
         if (typeof patch.inputMode === 'string') localStorage.setItem(STORAGE.inputMode, patch.inputMode);
         if (typeof patch.autoStopSilenceSec === 'number') localStorage.setItem('bsp-helper-autostop-silence', String(patch.autoStopSilenceSec));
         if (typeof patch.sessionCapMin === 'number') localStorage.setItem('bsp-helper-session-cap', String(patch.sessionCapMin));
+        if (typeof patch.volume === 'number') localStorage.setItem(STORAGE.volume, String(patch.volume));
+        if (typeof patch.noise === 'number') localStorage.setItem(STORAGE.noise, String(patch.noise));
+        if (typeof patch.monitor === 'boolean') localStorage.setItem(STORAGE.monitor, String(patch.monitor));
       } catch (_) {}
     }
 
@@ -2035,6 +3138,16 @@
       if (REMOTE_CONTROL_MODE) {
         const mode = String(stored.inputMode || '');
         if (mode === 'remote' || mode === 'desktop') inputMode = mode;
+      }
+      const storedAudio = {};
+      if (typeof stored.volume === 'number' && Number.isFinite(stored.volume)) storedAudio.volume = stored.volume;
+      if (typeof stored.noise === 'number' && Number.isFinite(stored.noise)) storedAudio.noise = stored.noise;
+      if (typeof stored.monitor === 'boolean') storedAudio.monitor = stored.monitor;
+      if (Object.keys(storedAudio).length) {
+        audioSettings = AudioChain
+          ? AudioChain.normalize(Object.assign({}, audioSettings, storedAudio))
+          : Object.assign({}, audioSettings, storedAudio);
+        renderAudioUi();
       }
       updateBlockValues();
     }
@@ -2331,6 +3444,11 @@
     if (els.inputModeDesktop) els.inputModeDesktop.addEventListener('click', () => setInputMode('desktop'));
     initBlocks();
     refreshEngineRows();
+    initAudioUi();
+    initSheetUi();
+    initCollapseUi();
+    initLayout();
+    loadAppVersion();
 
     // ---- Mic device enumeration --------------------------------
     async function refreshMics() {
@@ -2377,13 +3495,14 @@
         if (error) logEntry(`engine error: ${error}`, 'error');
         relay.send({ type: 'ai:status', running, engine: name, error: error || null });
       };
-      if (kind === 'stub') return new StubEngine({ onTranscript, onStatus });
+      const audio = Object.assign({}, audioSettings);
+      if (kind === 'stub') return new StubEngine({ onTranscript, onStatus, audioSettings: audio });
       if (kind === 'deepgram') {
         const apiKey = els.apiKey.value.trim();
         if (!apiKey) throw new Error('Enter your Deepgram API key');
         const deviceId = els.micSelect.value || null;
         const modelId = els.cloudModelSelect.value || window.BSP_DEEPGRAM_DEFAULT_MODEL;
-        return new DeepgramEngine({ apiKey, deviceId, modelId, language: sermonLanguage, onTranscript, onStatus });
+        return new DeepgramEngine({ apiKey, deviceId, modelId, language: sermonLanguage, onTranscript, onStatus, audioSettings: audio });
       }
       if (kind === 'local') {
         const modelId  = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
@@ -2391,7 +3510,7 @@
         const onModelState = ({ state, progress, message, level }) => {
           if (els.engineSelect.value === 'local') updateLocalModelUi(state, progress, message, level);
         };
-        return new LocalEngine({ modelId, deviceId, language: sermonLanguage, onTranscript, onStatus, onModelState });
+        return new LocalEngine({ modelId, deviceId, language: sermonLanguage, onTranscript, onStatus, onModelState, audioSettings: audio });
       }
       throw new Error(`Unknown engine: ${kind}`);
     }
