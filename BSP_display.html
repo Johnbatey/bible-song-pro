@@ -1815,8 +1815,19 @@
       windowIndices: [],
       pagesSignature: '',
       htmlSignature: '',
-      pendingAnimate: false,
-      animateTimer: 0
+      durationMs: 800,
+      slidePending: false,
+      animating: false,
+      reflowPending: false,
+      animations: [],
+      targetTransform: '',
+      targetOffset: 0,
+      settleTimer: 0,
+      slideToken: 0,
+      queuedUpdate: null,
+      ghost: null,
+      lastSlideStartedAt: 0,
+      lastSlideDurationMs: 0
     };
 
     function isCarouselPayload(d, mode, wordStudy) {
@@ -1849,6 +1860,10 @@
       return pages.map((page) => page.html).join('\u0001');
     }
 
+    function carouselDurationMs(d) {
+      return Math.round(clamp(Number(d && d.transitionDuration || 0.8), 0.1, 10) * 1000);
+    }
+
     /* Only the previous, current and next pages belong in the column. */
     function carouselWindow(pages, activeIndex) {
       const start = Math.max(0, activeIndex - 1);
@@ -1858,35 +1873,23 @@
       return { start, end, indices };
     }
 
-    function buildCarouselRowHtml(page, pageIndex, active, extraClass) {
-      return `<div class="carousel-row${active ? ' is-active' : ''}${extraClass ? ' ' + extraClass : ''}" data-page-index="${pageIndex}" data-active="${active ? 'true' : 'false'}">${page.html}</div>`;
+    function buildCarouselRowHtml(page, pageIndex, active) {
+      return `<div class="carousel-row${active ? ' is-active' : ''}" data-page-index="${pageIndex}" data-active="${active ? 'true' : 'false'}">${page.html}</div>`;
     }
 
-    function buildCarouselMarkup(d, pages, windowInfo, activeIndex, rowClasses) {
-      const rows = windowInfo.indices.map((pageIndex) => {
-        const extra = rowClasses && rowClasses[pageIndex] ? rowClasses[pageIndex] : '';
-        return buildCarouselRowHtml(pages[pageIndex], pageIndex, pageIndex === activeIndex, extra);
-      }).join('');
+    function buildCarouselMarkup(d, pages, windowInfo, activeIndex) {
+      const rows = windowInfo.indices.map((pageIndex) => buildCarouselRowHtml(pages[pageIndex], pageIndex, pageIndex === activeIndex)).join('');
       const key = escapeWordStudyHtml((d.carousel && d.carousel.key) || '');
       return `<div class="text-anim-content carousel-content" data-carousel-key="${key}"><div class="carousel-viewport"><div class="carousel-track">${rows}</div></div></div>`;
     }
 
-    function clearCarouselAnimateTimer() {
-      if (carouselState.animateTimer) {
-        clearTimeout(carouselState.animateTimer);
-        carouselState.animateTimer = 0;
-      }
-    }
-
-    function resetCarouselState() {
-      clearCarouselAnimateTimer();
-      carouselState.key = null;
-      carouselState.pageIndex = null;
-      carouselState.windowStart = null;
-      carouselState.windowIndices = [];
-      carouselState.pagesSignature = '';
-      carouselState.htmlSignature = '';
-      carouselState.pendingAnimate = false;
+    function createCarouselRow(page, pageIndex, active) {
+      const row = document.createElement('div');
+      row.className = `carousel-row${active ? ' is-active' : ''}`;
+      row.dataset.pageIndex = String(pageIndex);
+      row.dataset.active = active ? 'true' : 'false';
+      row.innerHTML = page.html;
+      return row;
     }
 
     function carouselOffsetForRow(viewport, rows, rowPos) {
@@ -1898,17 +1901,180 @@
       return offset;
     }
 
-    function setCarouselTransform(track, offset, animate) {
-      const transform = `translate3d(0, ${-offset}px, 0)`;
-      if (animate) {
-        track.classList.remove('carousel-no-transition');
-        track.style.transform = transform;
-      } else {
-        track.classList.add('carousel-no-transition');
-        track.style.transform = transform;
-        void track.offsetHeight;
-        track.classList.remove('carousel-no-transition');
+    function cancelCarouselAnimations() {
+      if (carouselState.settleTimer) {
+        clearTimeout(carouselState.settleTimer);
+        carouselState.settleTimer = 0;
       }
+      const anims = carouselState.animations || [];
+      carouselState.animations = [];
+      anims.forEach((anim) => { try { anim.cancel(); } catch (_) {} });
+      carouselState.animating = false;
+      carouselState.slidePending = false;
+    }
+
+    function resetCarouselState() {
+      cancelCarouselAnimations();
+      if (carouselState.ghost) {
+        carouselState.ghost.remove();
+        carouselState.ghost = null;
+      }
+      carouselState.slideToken += 1;
+      carouselState.queuedUpdate = null;
+      carouselState.key = null;
+      carouselState.pageIndex = null;
+      carouselState.windowStart = null;
+      carouselState.windowIndices = [];
+      carouselState.pagesSignature = '';
+      carouselState.htmlSignature = '';
+      carouselState.reflowPending = false;
+      carouselState.targetTransform = '';
+      carouselState.targetOffset = 0;
+    }
+
+    function positionCarousel() {
+      const content = elements.txt.querySelector('.carousel-content');
+      if (!content) return;
+      const viewport = content.querySelector('.carousel-viewport');
+      const track = content.querySelector('.carousel-track');
+      if (!viewport || !track) return;
+      const rows = Array.from(track.querySelectorAll('.carousel-row'));
+      if (!rows.length) return;
+      let activePos = rows.findIndex((row) => row.classList.contains('is-active'));
+      if (activePos < 0) activePos = 0;
+      const offset = carouselOffsetForRow(viewport, rows, activePos);
+      track.style.transform = `translate3d(0, ${-offset}px, 0)`;
+      viewport.classList.toggle('carousel-masked', rows.length > 1);
+    }
+
+    function finalizeCarouselSlide(token) {
+      if (token !== carouselState.slideToken) return;
+      if (carouselState.settleTimer) {
+        clearTimeout(carouselState.settleTimer);
+        carouselState.settleTimer = 0;
+      }
+      const content = elements.txt.querySelector('.carousel-content');
+      if (!content) {
+        carouselState.animating = false;
+        carouselState.slidePending = false;
+        return;
+      }
+      const viewport = content.querySelector('.carousel-viewport');
+      const track = content.querySelector('.carousel-track');
+      if (!viewport || !track) {
+        carouselState.animating = false;
+        carouselState.slidePending = false;
+        return;
+      }
+      const anims = carouselState.animations || [];
+      carouselState.animations = [];
+      if (carouselState.targetTransform) track.style.transform = carouselState.targetTransform;
+      anims.forEach((anim) => { try { anim.cancel(); } catch (_) {} });
+      if (carouselState.ghost) {
+        carouselState.ghost.remove();
+        carouselState.ghost = null;
+      }
+      const keep = new Set(carouselState.windowIndices);
+      Array.from(track.querySelectorAll('.carousel-row')).forEach((row) => {
+        if (!keep.has(Number(row.dataset.pageIndex))) row.remove();
+      });
+      const rows = Array.from(track.querySelectorAll('.carousel-row'));
+      const activePos = rows.findIndex((row) => row.classList.contains('is-active'));
+      if (activePos >= 0) {
+        const offset = carouselOffsetForRow(viewport, rows, activePos);
+        track.style.transform = `translate3d(0, ${-offset}px, 0)`;
+      }
+      viewport.classList.toggle('carousel-masked', rows.length > 1);
+      carouselState.animating = false;
+      carouselState.slidePending = false;
+      if (carouselState.reflowPending) {
+        carouselState.reflowPending = false;
+        positionCarousel();
+      }
+      const queued = carouselState.queuedUpdate;
+      carouselState.queuedUpdate = null;
+      if (queued) setTimeout(() => handleUpdate(queued), 0);
+    }
+
+    function finishCarouselSlideImmediately() {
+      if (!carouselState.animating && !carouselState.slidePending) return;
+      finalizeCarouselSlide(carouselState.slideToken);
+    }
+
+    function startCarouselSlide(d, result) {
+      const content = elements.txt.querySelector('.carousel-content');
+      if (!content) {
+        carouselState.slidePending = false;
+        return;
+      }
+      const viewport = content.querySelector('.carousel-viewport');
+      const track = content.querySelector('.carousel-track');
+      if (!viewport || !track) {
+        carouselState.slidePending = false;
+        return;
+      }
+      const rows = Array.from(track.querySelectorAll('.carousel-row'));
+      const oldPos = rows.indexOf(result.oldActiveRow);
+      const newPos = rows.indexOf(result.newActiveRow);
+      if (oldPos < 0 || newPos < 0) {
+        carouselState.slidePending = false;
+        positionCarousel();
+        return;
+      }
+      const startOffset = carouselOffsetForRow(viewport, rows, oldPos);
+      const endOffset = carouselOffsetForRow(viewport, rows, newPos);
+      const durationMs = carouselDurationMs(d);
+      carouselState.durationMs = durationMs;
+      carouselState.lastSlideStartedAt = performance.now();
+      carouselState.lastSlideDurationMs = durationMs;
+      carouselState.slidePending = false;
+      elements.txt.style.setProperty('--carousel-duration', `${durationMs}ms`);
+      track.style.transform = `translate3d(0, ${-startOffset}px, 0)`;
+      viewport.classList.toggle('carousel-masked', rows.length > 1);
+      const token = ++carouselState.slideToken;
+      carouselState.targetTransform = `translate3d(0, ${-endOffset}px, 0)`;
+      carouselState.targetOffset = endOffset;
+      if (prefersReducedMotion()) {
+        track.style.transform = carouselState.targetTransform;
+        finalizeCarouselSlide(token);
+        return;
+      }
+      cancelCarouselAnimations();
+      const easing = 'cubic-bezier(0.16, 1, 0.3, 1)';
+      const animations = [];
+      animations.push(track.animate(
+        [{ transform: `translate3d(0, ${-startOffset}px, 0)` }, { transform: `translate3d(0, ${-endOffset}px, 0)` }],
+        { duration: durationMs, easing, fill: 'both' }
+      ));
+      const animateRow = (row, fromOpacity, fromScale, toOpacity, toScale) => {
+        if (!row) return;
+        animations.push(row.animate(
+          [{ opacity: fromOpacity, transform: `scale(${fromScale})` }, { opacity: toOpacity, transform: `scale(${toScale})` }],
+          { duration: durationMs, easing, fill: 'both' }
+        ));
+      };
+      animateRow(result.oldActiveRow, 1, 1, 0.42, 0.86);
+      animateRow(result.newActiveRow, 0.42, 0.86, 1, 1);
+      if (result.newRow && result.newRow !== result.oldActiveRow && result.newRow !== result.newActiveRow) {
+        animateRow(result.newRow, 0, 0.86, 0.42, 0.86);
+      }
+      const ghost = carouselState.ghost;
+      if (ghost) {
+        const ghostHeight = ghost.offsetHeight || 0;
+        const dir = Number(ghost.dataset.ghostDir) || -1;
+        animations.push(ghost.animate(
+          [
+            { transform: 'translate3d(0, 0, 0) scale(0.86)', opacity: 0.42 },
+            { transform: `translate3d(0, ${dir * ghostHeight}px, 0) scale(0.86)`, opacity: 0 }
+          ],
+          { duration: durationMs, easing, fill: 'both' }
+        ));
+      }
+      carouselState.animations = animations;
+      carouselState.animating = true;
+      const finalize = () => finalizeCarouselSlide(token);
+      Promise.all(animations.map((anim) => anim.finished)).then(finalize).catch(() => {});
+      carouselState.settleTimer = setTimeout(finalize, durationMs + 60);
     }
 
     function renderCarousel(d) {
@@ -1927,78 +2093,104 @@
       let indexChanged = false;
       let slide = false;
       let enter = false;
+      let oldActiveRow = null;
+      let newActiveRow = null;
+      let newRow = null;
+
+      finishCarouselSlideImmediately();
 
       if (keyChanged) {
-        clearCarouselAnimateTimer();
-        elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, null);
+        elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex);
         carouselState.key = key;
         carouselState.pageIndex = activeIndex;
         carouselState.windowStart = windowInfo.start;
         carouselState.windowIndices = windowInfo.indices.slice();
         carouselState.pagesSignature = plainSig;
         carouselState.htmlSignature = htmlSig;
-        carouselState.pendingAnimate = false;
         rebuilt = true;
         enter = true;
       } else if (contentChanged) {
-        clearCarouselAnimateTimer();
-        elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, null);
+        elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex);
         carouselState.pageIndex = activeIndex;
         carouselState.windowStart = windowInfo.start;
         carouselState.windowIndices = windowInfo.indices.slice();
         carouselState.pagesSignature = plainSig;
         carouselState.htmlSignature = htmlSig;
-        carouselState.pendingAnimate = false;
         rebuilt = true;
         indexChanged = activeIndex !== oldPageIndex;
       } else if (activeIndex !== oldPageIndex) {
-        clearCarouselAnimateTimer();
         const step = Math.abs(activeIndex - oldPageIndex) === 1;
         const oldActiveInNewWindow = windowInfo.indices.includes(oldPageIndex);
         if (step && oldActiveInNewWindow) {
-          const oldPos = windowInfo.indices.indexOf(oldPageIndex);
-          const newPos = windowInfo.indices.indexOf(activeIndex);
-          const rowClasses = {};
+          const track = existing.querySelector('.carousel-track');
+          const viewport = existing.querySelector('.carousel-viewport');
+          const rows = Array.from(track.querySelectorAll('.carousel-row'));
+          oldActiveRow = rows.find((row) => Number(row.dataset.pageIndex) === oldPageIndex) || null;
+          /* The far-end neighbour leaves the window. It is lifted into a
+             viewport-level ghost so the track keeps exactly the new three
+             rows while the ghost moves out and fades, instead of the track
+             re-basing after a row is removed at the end of the slide. */
+          const oldFarEndIndex = oldWindow.find((idx) => !windowInfo.indices.includes(idx));
+          if (oldFarEndIndex != null) {
+            const farRow = rows.find((row) => Number(row.dataset.pageIndex) === oldFarEndIndex);
+            if (farRow) {
+              const trackRect = track.getBoundingClientRect();
+              const viewportRect = viewport.getBoundingClientRect();
+              const ghost = document.createElement('div');
+              ghost.className = 'carousel-row-ghost';
+              ghost.innerHTML = farRow.innerHTML;
+              ghost.style.top = `${trackRect.top - viewportRect.top + farRow.offsetTop}px`;
+              ghost.style.left = `${trackRect.left - viewportRect.left}px`;
+              ghost.style.width = `${farRow.offsetWidth}px`;
+              ghost.style.height = `${farRow.offsetHeight}px`;
+              ghost.dataset.pageIndex = String(oldFarEndIndex);
+              ghost.dataset.ghostDir = oldFarEndIndex < activeIndex ? '-1' : '1';
+              viewport.appendChild(ghost);
+              carouselState.ghost = ghost;
+              farRow.remove();
+              rows.splice(rows.indexOf(farRow), 1);
+            }
+          }
           windowInfo.indices.forEach((pageIndex) => {
-            if (pageIndex === oldPageIndex) rowClasses[pageIndex] = 'carousel-row-was-active';
-            else if (pageIndex === activeIndex) rowClasses[pageIndex] = 'carousel-row-was-neighbour';
-            else if (!oldWindow.includes(pageIndex)) rowClasses[pageIndex] = 'carousel-row-enter';
+            if (!rows.some((row) => Number(row.dataset.pageIndex) === pageIndex)) {
+              const row = createCarouselRow(pages[pageIndex], pageIndex, false);
+              const nextRow = rows.find((r) => Number(r.dataset.pageIndex) > pageIndex);
+              if (nextRow) track.insertBefore(row, nextRow);
+              else track.appendChild(row);
+              rows.push(row);
+              if (pageIndex === activeIndex) newRow = row;
+            }
           });
-          elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, rowClasses);
+          rows.sort((a, b) => Number(a.dataset.pageIndex) - Number(b.dataset.pageIndex));
+          rows.forEach((row) => {
+            const pageIndex = Number(row.dataset.pageIndex);
+            const active = pageIndex === activeIndex;
+            row.classList.toggle('is-active', active);
+            row.dataset.active = active ? 'true' : 'false';
+            if (active) newActiveRow = row;
+          });
           carouselState.pageIndex = activeIndex;
           carouselState.windowStart = windowInfo.start;
           carouselState.windowIndices = windowInfo.indices.slice();
           carouselState.pagesSignature = plainSig;
           carouselState.htmlSignature = htmlSig;
-          carouselState.pendingAnimate = true;
+          carouselState.slidePending = true;
           rebuilt = true;
           indexChanged = true;
           slide = true;
-          const content = elements.txt.querySelector('.carousel-content');
-          const viewport = content.querySelector('.carousel-viewport');
-          const track = content.querySelector('.carousel-track');
-          const rows = Array.from(track.querySelectorAll('.carousel-row'));
-          const oldOffset = carouselOffsetForRow(viewport, rows, oldPos);
-          const newOffset = carouselOffsetForRow(viewport, rows, newPos);
-          track.classList.add('carousel-no-transition');
-          track.style.transform = `translate3d(0, ${-oldOffset}px, 0)`;
-          void track.offsetHeight;
-          rows.forEach((row) => row.classList.remove('carousel-row-was-active', 'carousel-row-was-neighbour', 'carousel-row-enter'));
-          track.classList.remove('carousel-no-transition');
-          track.style.transform = `translate3d(0, ${-newOffset}px, 0)`;
+          const startPos = rows.indexOf(oldActiveRow);
+          if (startPos >= 0) {
+            const startOffset = carouselOffsetForRow(viewport, rows, startPos);
+            track.style.transform = `translate3d(0, ${-startOffset}px, 0)`;
+          }
           viewport.classList.toggle('carousel-masked', rows.length > 1);
-          carouselState.animateTimer = setTimeout(() => {
-            carouselState.animateTimer = 0;
-            carouselState.pendingAnimate = false;
-          }, 700);
         } else {
-          elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, null);
+          elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex);
           carouselState.pageIndex = activeIndex;
           carouselState.windowStart = windowInfo.start;
           carouselState.windowIndices = windowInfo.indices.slice();
           carouselState.pagesSignature = plainSig;
           carouselState.htmlSignature = htmlSig;
-          carouselState.pendingAnimate = false;
           rebuilt = true;
           indexChanged = true;
           enter = true;
@@ -2012,24 +2204,8 @@
           });
           carouselState.htmlSignature = htmlSig;
         }
-        carouselState.pendingAnimate = false;
       }
-      return { rebuilt, keyChanged, indexChanged, slide, enter };
-    }
-
-    function positionCarousel(animate) {
-      const content = elements.txt.querySelector('.carousel-content');
-      if (!content) return;
-      const viewport = content.querySelector('.carousel-viewport');
-      const track = content.querySelector('.carousel-track');
-      if (!viewport || !track) return;
-      const rows = Array.from(track.querySelectorAll('.carousel-row'));
-      if (!rows.length) return;
-      let activePos = rows.findIndex((row) => row.classList.contains('is-active'));
-      if (activePos < 0) activePos = 0;
-      const offset = carouselOffsetForRow(viewport, rows, activePos);
-      viewport.classList.toggle('carousel-masked', rows.length > 1);
-      setCarouselTransform(track, offset, animate);
+      return { rebuilt, keyChanged, indexChanged, slide, enter, oldPageIndex, newPageIndex: activeIndex, oldActiveRow, newActiveRow, newRow };
     }
 
     function prefersReducedMotion() {
@@ -2040,28 +2216,35 @@
       const content = elements.txt.querySelector('.carousel-content');
       if (!content) return;
       if (prefersReducedMotion()) return;
-      const t = String(d.transitionType || 'fade').toLowerCase();
-      const animClass = (t === 'zoom' || t === 'zoom-type') ? 'anim-zoom' : 'anim-fade';
-      const duration = clamp(Number(d.transitionDuration || 0.8), 0.1, 10);
-      content.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
-      content.style.animation = 'none';
-      void content.offsetWidth;
-      content.style.animation = '';
-      content.style.animationDuration = `${duration}s`;
-      content.style.animationDelay = '0s';
-      content.classList.add('transition-anim', animClass);
-      settleTextAnimation(content, duration);
+      const durationMs = carouselDurationMs(d);
+      const anim = content.animate(
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: durationMs, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' }
+      );
+      anim.finished.then(() => { try { anim.cancel(); } catch (_) {} }).catch(() => {});
     }
 
     window.bspCarouselReflow = function () {
       if (!isCarouselActive()) return;
-      positionCarousel(!!carouselState.pendingAnimate);
+      if (carouselState.slidePending || carouselState.animating) {
+        carouselState.reflowPending = true;
+        return;
+      }
+      positionCarousel();
     };
 
     // ===== RENDERER =====
     // Handle update with proper sequencing
     function handleUpdate(d) {
       cancelPendingClear();
+      if (carouselState.animating) {
+        const incomingCarousel = d && String(d.transitionType || '').toLowerCase() === 'carousel' && d.carousel && d.carousel.enabled;
+        if (incomingCarousel) {
+          carouselState.queuedUpdate = d;
+          return;
+        }
+        finishCarouselSlideImmediately();
+      }
       // Store current state
       currentState = { ...currentState, ...d };
       
@@ -2139,8 +2322,13 @@
       elements.txt.style.color = wordStudy
         ? ((d.wordStudyTheme && d.wordStudyTheme.text) || d.textColor || '#ffffff')
         : carouselInk;
-      if (carouselActive) elements.txt.style.setProperty('--carousel-ink', carouselInk);
-      else elements.txt.style.removeProperty('--carousel-ink');
+      if (carouselActive) {
+        elements.txt.style.setProperty('--carousel-ink', carouselInk);
+        elements.txt.style.setProperty('--carousel-duration', `${carouselDurationMs(d)}ms`);
+      } else {
+        elements.txt.style.removeProperty('--carousel-ink');
+        elements.txt.style.removeProperty('--carousel-duration');
+      }
       const modeFontWeight = mode === 'full'
         ? (d.fontWeightFull || d.fontWeight)
         : (mode === 'lt' ? (d.fontWeightLT || d.fontWeight) : (d.fontWeight || d.fontWeightFull || d.fontWeightLT));
@@ -2163,9 +2351,13 @@
       // The carousel owns its own motion: advancing slides the column, and a
       // new item fades in at its active row instead of sliding from the old one.
       if (carouselActive) {
-        if (!(carouselResult && carouselResult.slide)) positionCarousel(false);
+        if (carouselResult && carouselResult.slide) {
+          startCarouselSlide(d, carouselResult);
+        } else {
+          positionCarousel();
+          if (carouselResult && carouselResult.enter) applyCarouselEnterTransition(d);
+        }
         clearTypeTimers();
-        if (carouselResult && carouselResult.enter) applyCarouselEnterTransition(d);
       } else if (wordsUnchanged) {
         clearTypeTimers();
       } else {
@@ -3600,6 +3792,7 @@
       elements.txt.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write', 'slide-up', 'scale-in', 'word-study-mode', 'carousel-mode');
       elements.cont.classList.remove('word-study-mode', 'carousel-mode');
       elements.txt.style.removeProperty('--carousel-ink');
+      elements.txt.style.removeProperty('--carousel-duration');
       resetCarouselState();
       delete elements.txt.dataset.bspWordStudyScaled;
       elements.customMainBar.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');

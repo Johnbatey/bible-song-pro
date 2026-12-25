@@ -364,11 +364,10 @@
      duration of the search and the fitted size lands in one frame. */
   function withoutTransitions(run) {
     const guard = document.createElement('style');
-    /* The carousel track's slide is a transform, not a layout change, so the
-       fit does not need to stop it; stopping it here would snap a slide that
-       is in flight whenever a second fit lands (the lower third re-lays out on
-       the next frame). */
-    guard.textContent = '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; } .carousel-track { transition: transform var(--carousel-duration, 500ms) var(--carousel-ease, cubic-bezier(0.16, 1, 0.3, 1)) !important; }';
+    /* The carousel's slide is a Web Animations API animation on transform and
+       opacity, so this guard (which only stops CSS transitions and CSS
+       animations) does not touch it. */
+    guard.textContent = '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }';
     document.head.appendChild(guard);
     void element.offsetHeight;
     try {
