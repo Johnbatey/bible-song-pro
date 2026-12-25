@@ -327,7 +327,7 @@
         bgMode: activeBackground.bgMode,
         backgroundLinked,
         backgroundByRatio,
-        bgType: next.bgType === 'image' || next.bgType === 'video' ? next.bgType : 'color',
+        bgType: ['image', 'video', 'gradient', 'transparent'].includes(next.bgType) ? next.bgType : 'color',
         songTransitionType: String(next.songTransitionType || base.songTransitionType || 'fade'),
         songTransitionDuration: String(next.songTransitionDuration || base.songTransitionDuration || '0.8'),
         animateBgTransitions: next.animateBgTransitions == null ? base.animateBgTransitions : !!next.animateBgTransitions,

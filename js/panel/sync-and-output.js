@@ -1679,7 +1679,7 @@
       const bgColor = liveBgState.bgColor || '#111CB0';
       bgGradientShadow = liveBgState.bgGradientShadow || '#AD0000';
       bgGradientHighlight = liveBgState.bgGradientHighlight || '#000000';
-      const bgModeValue = liveBgState.bgMode || bgMode;
+      const bgModeValue = bgType === 'gradient' ? 'gradient' : (bgType === 'color' ? (liveBgState.bgMode || bgMode) : 'solid');
       const bgImage = liveBgState.bgImage || null;
       const bgVideo = liveBgState.bgVideo || null;
       const bgVideoLoop = !!liveBgState.bgVideoLoop;

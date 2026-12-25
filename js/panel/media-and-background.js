@@ -57,6 +57,16 @@
 
     function setBgMode(mode, opts = {}) {
       bgMode = (mode === 'gradient') ? 'gradient' : 'solid';
+      const typeSel = document.getElementById('bg-type');
+      if (typeSel) {
+        if (bgMode === 'gradient' && typeSel.value !== 'gradient') {
+          typeSel.value = 'gradient';
+          handleBgTypeChange();
+        } else if (bgMode === 'solid' && typeSel.value === 'gradient') {
+          typeSel.value = 'color';
+          handleBgTypeChange();
+        }
+      }
       updateBgModeUi();
       if (!opts.silent) onAnyControlChange();
     }
@@ -79,8 +89,12 @@
         bgToggle.checked = true;
         if (sidebarTab === 'songs' && activeRatio === '16-9') songBgUserOn = true;
       }
-      setBgMode(mode);
+      const typeSel = document.getElementById('bg-type');
+      if (typeSel) typeSel.value = (mode === 'gradient') ? 'gradient' : 'color';
+      bgMode = (mode === 'gradient') ? 'gradient' : 'solid';
+      handleBgTypeChange();
       updateBgModePicker();
+      onAnyControlChange();
     }
 
     function toggleBgOnOff(on) {
@@ -109,12 +123,23 @@
 
 
     function handleBgTypeChange() {
-      const t = document.getElementById('bg-type').value;
-      document.getElementById('bg-image-settings').style.display = (t === 'image') ? 'block' : 'none';
-      document.getElementById('bg-video-settings').style.display = (t === 'video') ? 'block' : 'none';
-      document.getElementById('bg-media-effects').style.display = (t === 'image' || t === 'video') ? 'block' : 'none';
+      const sel = document.getElementById('bg-type');
+      if (!sel) return;
+      const t = sel.value;
+      const gradientSettings = document.getElementById('bg-gradient-settings');
+      const transparentHint = document.getElementById('bg-transparent-hint');
+      const imageSettings = document.getElementById('bg-image-settings');
+      const videoSettings = document.getElementById('bg-video-settings');
+      const mediaEffects = document.getElementById('bg-media-effects');
+      if (gradientSettings) gradientSettings.style.display = (t === 'gradient') ? 'block' : 'none';
+      if (transparentHint) transparentHint.style.display = (t === 'transparent') ? 'block' : 'none';
+      if (imageSettings) imageSettings.style.display = (t === 'image') ? 'block' : 'none';
+      if (videoSettings) videoSettings.style.display = (t === 'video') ? 'block' : 'none';
+      if (mediaEffects) mediaEffects.style.display = (t === 'image' || t === 'video') ? 'block' : 'none';
+      bgMode = (t === 'gradient') ? 'gradient' : 'solid';
       if (t === 'image') handleBgImageSourceChange();
       if (t === 'video') handleBgVideoSourceChange();
+      updateBgModeUi();
       updateBgTypePicker();
     }
 
@@ -128,10 +153,66 @@
     }
 
     function updateBgTypePicker() {
-      const val = document.getElementById('bg-type').value;
-      document.getElementById('bgtype-color').classList.toggle('active', val === 'color');
-      document.getElementById('bgtype-image').classList.toggle('active', val === 'image');
-      document.getElementById('bgtype-video').classList.toggle('active', val === 'video');
+      const sel = document.getElementById('bg-type');
+      if (!sel) return;
+      const val = sel.value;
+      const colorBtn = document.getElementById('bgtype-color');
+      const imageBtn = document.getElementById('bgtype-image');
+      const videoBtn = document.getElementById('bgtype-video');
+      if (colorBtn) colorBtn.classList.toggle('active', val === 'color');
+      if (imageBtn) imageBtn.classList.toggle('active', val === 'image');
+      if (videoBtn) videoBtn.classList.toggle('active', val === 'video');
+    }
+
+    function syncBgGradientColorInputs() {
+      const start = document.getElementById('bg-gradient-start');
+      const startHex = document.getElementById('bg-gradient-start-hex');
+      const end = document.getElementById('bg-gradient-end');
+      const endHex = document.getElementById('bg-gradient-end-hex');
+      if (start) start.value = bgGradientShadow;
+      if (startHex) startHex.value = String(bgGradientShadow || '').toUpperCase();
+      if (end) end.value = bgGradientHighlight;
+      if (endHex) endHex.value = String(bgGradientHighlight || '').toUpperCase();
+      const quickStart = document.getElementById('bg-color-shadow');
+      const quickEnd = document.getElementById('bg-color-highlight');
+      if (quickStart) quickStart.value = bgGradientShadow;
+      if (quickEnd) quickEnd.value = bgGradientHighlight;
+    }
+
+    function syncBgGradientFromQuick(which) {
+      if (which === 'end') {
+        const quickEnd = document.getElementById('bg-color-highlight');
+        if (quickEnd) bgGradientHighlight = quickEnd.value;
+      } else {
+        const quickStart = document.getElementById('bg-color-shadow');
+        if (quickStart) bgGradientShadow = quickStart.value;
+      }
+      syncBgGradientColorInputs();
+    }
+
+    function syncBgGradientColorFromPicker(which) {
+      const isEnd = which === 'end';
+      const picker = document.getElementById(isEnd ? 'bg-gradient-end' : 'bg-gradient-start');
+      const hex = document.getElementById(isEnd ? 'bg-gradient-end-hex' : 'bg-gradient-start-hex');
+      if (!picker) return;
+      if (hex) hex.value = picker.value.toUpperCase();
+      if (isEnd) bgGradientHighlight = picker.value;
+      else bgGradientShadow = picker.value;
+      syncBgGradientColorInputs();
+    }
+
+    function syncBgGradientColorFromHex(which) {
+      const isEnd = which === 'end';
+      const hex = document.getElementById(isEnd ? 'bg-gradient-end-hex' : 'bg-gradient-start-hex');
+      const picker = document.getElementById(isEnd ? 'bg-gradient-end' : 'bg-gradient-start');
+      if (!hex || !picker) return;
+      const v = String(hex.value || '').trim();
+      if (/^#([0-9a-fA-F]{6})$/.test(v)) {
+        picker.value = v;
+        if (isEnd) bgGradientHighlight = v;
+        else bgGradientShadow = v;
+        syncBgGradientColorInputs();
+      }
     }
     
     function handleBgImageSourceChange() {

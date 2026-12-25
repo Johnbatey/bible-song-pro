@@ -703,16 +703,17 @@
       function setBackground(data) {
         const enabled = !!data.bgEnabled;
         const bgType = String(data.bgType || 'color');
+        const transparent = bgType === 'transparent';
         const opacity = Math.max(0, Math.min(1, Number(data.bgOpacity == null ? 1 : data.bgOpacity)));
         const blurPx = Math.max(0, Math.min(40, Number(data.bgBlur || 0)));
         // Only a full-screen verse has the stage behind it. A lower third carries
         // its own single background, so the stage stays clear there.
         const isFullMode = String(data.mode || 'full') === 'full';
-        bg.style.opacity = (enabled && isFullMode) ? String(opacity) : '0';
+        bg.style.opacity = (enabled && isFullMode && !transparent) ? String(opacity) : '0';
         bg.style.filter = blurPx > 0 ? 'blur(' + blurPx + 'px)' : 'none';
 
-        if (!enabled) {
-          bg.style.background = '#000';
+        if (!enabled || transparent) {
+          bg.style.background = 'transparent';
           bg.style.backgroundImage = 'none';
           bgVideo.pause();
           bgVideo.removeAttribute('src');
@@ -743,7 +744,7 @@
           return;
         }
 
-        const mode = String(data.bgMode || 'solid');
+        const mode = bgType === 'gradient' ? 'gradient' : String(data.bgMode || 'solid');
         const angle = Number(data.bgGradientAngle || 135);
         const shadow = data.bgGradientShadow || '#111111';
         const highlight = data.bgGradientHighlight || '#000000';
@@ -807,17 +808,18 @@
           const ltBgType = String(data.bgType || 'color');
           const ltPickerFill = (function () {
             if (!data.bgEnabled) return '';
-            if (String(data.bgMode || 'solid') === 'gradient') {
+            if (ltBgType === 'transparent') return 'transparent';
+            if (ltBgType === 'gradient' || String(data.bgMode || 'solid') === 'gradient') {
               return 'linear-gradient(' + Number(data.bgGradientAngle || 135) + 'deg, '
                 + (data.bgGradientShadow || '#111111') + ', ' + (data.bgGradientHighlight || '#000000') + ')';
             }
             return data.bgColor || '#000000';
           })();
-          ltWrap.style.background = (ltBgType === 'image' || ltBgType === 'video')
+          ltWrap.style.background = (ltBgType === 'image' || ltBgType === 'video' || ltBgType === 'transparent')
             ? 'transparent'
             : (ltPickerFill || 'linear-gradient(135deg, rgba(10, 18, 32, 0.94), rgba(37, 52, 78, 0.94))');
-          ltWrap.style.boxShadow = '0 20px 60px rgba(0, 0, 0, 0.36)';
-          ltWrap.style.backdropFilter = 'blur(14px)';
+          ltWrap.style.boxShadow = ltBgType === 'transparent' ? 'none' : '0 20px 60px rgba(0, 0, 0, 0.36)';
+          ltWrap.style.backdropFilter = ltBgType === 'transparent' ? 'none' : 'blur(14px)';
           ltWrap.style.alignItems = mapVAlign(vAlign);
           ltWrap.style.justifyContent = (hAlign === 'left') ? 'flex-start' : (hAlign === 'right') ? 'flex-end' : 'center';
           ltText.style.textAlign = (hAlign === 'justify') ? 'left' : hAlign;
