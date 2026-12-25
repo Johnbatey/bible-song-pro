@@ -1659,6 +1659,7 @@
       if (pendingSongSnapshot) livePointer.pageSnapshot = pendingSongSnapshot;
       const livePageSnapshot = livePointer.pageSnapshot || null;
       const passageSnapshot = livePointer.passageSnapshot || null;
+      const wordStudy = livePointer.wordStudy || null;
       const pages = passageSnapshot
         ? [passageSnapshot]
         : (livePageSnapshot
@@ -1752,7 +1753,7 @@
       const globalDualActive = dualVersionModeEnabled && !!dualVersionSecondaryId && !useCustomStyle &&
         livePointer.kind === 'bible';
       const isStoredDualActive = !!storedDualSnapshot;
-      const dualActive = isStoredDualActive || globalDualActive || !!passageDualSnapshot;
+      const dualActive = !wordStudy && (isStoredDualActive || globalDualActive || !!passageDualSnapshot);
       const ltRefSize = ltRefFontSize || refFontSize;
       const allowLtRefBg = true;
       const ltRefAlignValue = (ltHAlignBible === 'justify')
@@ -1777,6 +1778,9 @@
       let bibleVer = '';
       let songTextPair = null;
       if (livePointer.kind === 'bible') {
+        if (wordStudy) {
+          outHtml = '';
+        } else {
         let bibleRef = getBibleRefForPage(liveItem, p.raw, p.verseCount);
         /* A passage names its own reference: a chapter range or a span across
            the chapter break cannot be read off one chapter's title. */
@@ -1830,6 +1834,7 @@
           });
         }
         outHtml = primarySegment;
+        }
       } else {
         songTextPair = livePointer.pageSnapshot
           ? { primaryHtml: verseHtml, secondaryHtml: '', bilingualEnabled: false, renderMode: 'ai-line' }
@@ -1997,9 +2002,11 @@
         transitionDuration,
         animateBgTransitions,
         textColor,
-        bibleRef: livePointer.kind === 'bible'
-          ? (p.referenceLabel || getBibleRefForPage(liveItem, p.raw, p.verseCount))
-          : '',
+        bibleRef: wordStudy
+          ? (livePointer.wordStudySourceRef || '')
+          : (livePointer.kind === 'bible'
+            ? (p.referenceLabel || getBibleRefForPage(liveItem, p.raw, p.verseCount))
+            : ''),
         bibleVersion: (showVersion && livePointer.kind === 'bible') ? bibleVer : '',
         verseCount: p.verseCount || 0,
         lineCount: (p.raw || "").split('\n').length,
@@ -2019,7 +2026,11 @@
         bilingualEnabled: livePointer.kind === 'songs' && !!(songTextPair &&
           songTextPair.bilingualEnabled),
         translatedText: livePointer.kind === 'songs' ? ((songTextPair && songTextPair.secondaryHtml) || '') : '',
-        secondaryFontScale: getSongBilingualSettings().secondaryFontScale
+        secondaryFontScale: getSongBilingualSettings().secondaryFontScale,
+        wordStudy: wordStudy || null,
+        wordStudyTheme: wordStudy
+          ? ((typeof getWordStudyThemeTokens === 'function') ? getWordStudyThemeTokens() : null)
+          : null
       };
       postUpdate(payload);
       return true;

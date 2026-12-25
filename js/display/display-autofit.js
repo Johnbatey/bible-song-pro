@@ -50,6 +50,7 @@
   function mode() {
     const box = container();
     const classes = box ? String(box.className || '') : '';
+    if (classes.indexOf('word-study-mode') !== -1) return 'word-study';
     if (classes.indexOf('mode-lt') !== -1) return 'lt';
     if (classes.indexOf('mode-custom') !== -1) return 'custom';
     return 'full';
@@ -325,6 +326,7 @@
   }
 
   function fitNow() {
+    if (mode() === 'word-study') return scale;
     if (mode() === 'custom') return fitCustomHost();
     if (!measurable()) {
       retryFit();

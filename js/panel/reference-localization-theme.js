@@ -8207,4 +8207,5 @@ isiSembulo
         themeChannel.close();
       } catch(_) {}
       saveToStorageDebounced();
+      if (typeof scheduleLiveUpdate === 'function') scheduleLiveUpdate();
     }
