@@ -3625,6 +3625,27 @@
       queueRelayStatePush();
     }
 
+    /* A verse taken or cleared is a discrete live action: the display already
+       has the UPDATE, and the other panel must learn the new selection before
+       its own debounced save can push the old one back. Save and push now,
+       and remember when the action happened so a state push already in flight
+       cannot undo it. */
+    function saveLiveStateNow() {
+      localLiveActionAt = Date.now();
+      if (!stateReady || isRestoringBackup) {
+        pendingPersist = true;
+        return;
+      }
+      saveToStorage();
+      if (relayStateTimer) {
+        clearTimeout(relayStateTimer);
+        relayStateTimer = null;
+      }
+      if (typeof sendRelayStatePush === 'function' && !sendRelayStatePush({ bumpUpdatedAt: false })) {
+        if (typeof queueRelayStatePush === 'function') queueRelayStatePush();
+      }
+    }
+
     function recoverLiveBiblePointerFromCurrentItem() {
       if (!currentItem || !getIsBibleItem(currentItem)) return false;
       const version = currentItem.version;

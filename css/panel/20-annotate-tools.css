@@ -380,14 +380,25 @@
 
 .hl-bar-hint[hidden] { display: none; }
 
-/* While the mode is on, verses are a canvas: crosshair, no text selection. */
+/* While the mode is on, verses are a canvas: crosshair, no text selection.
+   A touch drag must paint instead of scrolling the list, so the browser is
+   told not to claim the gesture; the top padding leaves room for the floating
+   bar so it never sits over the first verse. */
 body.hl-mode #lyric-buttons .lyric-btn {
   cursor: crosshair;
+  touch-action: none;
 }
 
 body.hl-mode #lyric-buttons {
   -webkit-user-select: none;
   user-select: none;
+  touch-action: none;
+}
+
+/* Only when the bar floats over the list does the list need room for it; with
+   the Program Display pane visible the bar sits below the pane instead. */
+body.hl-mode.hl-bar-floating #lyric-buttons {
+  padding-top: 52px !important;
 }
 
 /* Palette: six circles, the last one empty until a colour is picked, and any
@@ -424,4 +435,11 @@ body.hl-mode #lyric-buttons {
   border: 0;
   padding: 0;
   cursor: pointer;
+}
+/* Touch targets for the floating highlight bar. The bar scrolls horizontally
+   when the larger controls do not fit a narrow phone. */
+@media (pointer: coarse) {
+  .hl-icon-btn { width: 34px; height: 34px; }
+  .hl-tool { width: 34px; height: 34px; }
+  .hl-swatch { width: 26px; height: 26px; }
 }

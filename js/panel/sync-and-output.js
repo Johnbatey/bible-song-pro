@@ -310,6 +310,19 @@
         return;
       }
       if (!d.appState && !d.songRecords && !d.bibleRecords) return;
+      /* A local verse take or clear is pushed at once; a state push that was
+         already in flight from the other panel still carries the old live
+         selection. Do not let it undo the action the operator just made. */
+      if (localLiveActionAt && (Date.now() - localLiveActionAt) < 1500 && d.appState && d.appState.live) {
+        const incomingLive = d.appState.live;
+        const incomingPointer = JSON.stringify(incomingLive.livePointer || null);
+        const localPointer = JSON.stringify(livePointer || null);
+        const incomingCursor = Number(incomingLive.liveLineCursor || 0);
+        const incomingIsLive = !!incomingLive.isLive;
+        if (incomingPointer !== localPointer || incomingCursor !== Number(liveLineCursor || 0) || incomingIsLive !== !!isLive) {
+          return;
+        }
+      }
       const incomingUpdatedAt = Number(d.stateUpdatedAt || 0);
       const localUpdatedAt = Number(appStateUpdatedAt || 0);
       const incomingHasLibrary =
@@ -1511,7 +1524,8 @@
       syncLsProjectionPreview();
       lastLiveState = { kind: 'clear' };
       if (appState && appState.live) appState.live.lastLiveState = lastLiveState;
-      schedulePersistAppState();
+      if (typeof saveLiveStateNow === 'function') saveLiveStateNow();
+      else schedulePersistAppState();
     }
 
     function postMediaOutputMessage(type, payload = {}, opts = {}) {

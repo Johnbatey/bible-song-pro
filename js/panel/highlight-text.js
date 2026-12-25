@@ -103,6 +103,7 @@
     bar.hidden = false;
     const showPane = paneVisible();
     bar.classList.add('hl-bar--floating');
+    document.body.classList.toggle('hl-bar-floating', !showPane);
     const hint = el('hl-stage-hint');
     if (hint) hint.hidden = !showPane;
     const label = el('hl-bar-hint');
@@ -115,7 +116,7 @@
     const left = Math.max(8, Math.round(rect.left + 8));
     const top = showPane
       ? Math.round(rect.bottom + 4)
-      : Math.round(Math.max(56, rect.top + 8));
+      : Math.round(Math.max(56, rect.top + 4));
     bar.style.left = left + 'px';
     bar.style.top = top + 'px';
     bar.style.width = Math.round(width) + 'px';
@@ -415,6 +416,7 @@
     if (!active) {
       const bar = el('highlight-bar');
       if (bar) { bar.classList.remove('hl-bar--floating'); bar.style.left = ''; bar.style.top = ''; bar.style.width = ''; }
+      document.body.classList.remove('hl-bar-floating');
       clearListOverlay();
     }
     if (typeof setAnnotateMode === 'function') setAnnotateMode(active, { silent: true });
@@ -500,6 +502,7 @@
 
   function onListPointerMove(event) {
     if (!active || !listDrag) return;
+    event.preventDefault();
     const range = caretRange(event.clientX, event.clientY);
     if (!range) return;
     listDrag.moved = true;

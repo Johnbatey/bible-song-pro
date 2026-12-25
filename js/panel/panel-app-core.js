@@ -376,6 +376,7 @@
     let relayStateApplying = false;
     let isApplyingRemoteState = false;
     let appStateUpdatedAt = 0;
+    let localLiveActionAt = 0;
     let ltStyles = {};
     let editingStyleId = null;
     let customFonts = [];
