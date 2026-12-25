@@ -1787,7 +1787,7 @@
       const bgType = liveBgState.bgType || 'color';
       const bgOpacity = Number.isFinite(liveBgState.bgOpacity) ? liveBgState.bgOpacity : 1;
       const bgY = Number(liveBgState.bgY || 0);
-      const bgColor = liveBgState.bgColor || '#111CB0';
+      const bgColor = liveBgState.bgColor || '#0C0B0B';
       bgGradientShadow = liveBgState.bgGradientShadow || '#AD0000';
       bgGradientHighlight = liveBgState.bgGradientHighlight || '#000000';
       const bgModeValue = bgType === 'gradient' ? 'gradient' : (bgType === 'color' ? (liveBgState.bgMode || bgMode) : 'solid');
