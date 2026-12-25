@@ -676,7 +676,8 @@
       if (!target || !snapshot) return;
       BG_SETTINGS_KEYS.forEach(key => {
         if (Object.prototype.hasOwnProperty.call(snapshot, key)) {
-          target[key] = snapshot[key];
+          const value = snapshot[key];
+          target[key] = (key === 'bgColor' && String(value).toLowerCase() === '#111cb0') ? '#0C0B0B' : value;
         }
       });
     }
@@ -1373,7 +1374,9 @@
       if (Object.prototype.hasOwnProperty.call(next, 'bgVideoUploadDataUrl')) bgVideoUploadDataUrl = next.bgVideoUploadDataUrl || null;
       if (next.bgVideoLoop != null && document.getElementById('bg-video-loop')) document.getElementById('bg-video-loop').checked = !!next.bgVideoLoop;
       if (next.bgVideoSpeed != null && document.getElementById('bg-video-speed')) document.getElementById('bg-video-speed').value = next.bgVideoSpeed;
-      if (next.bgColor && document.getElementById('bg-color-quick')) document.getElementById('bg-color-quick').value = next.bgColor;
+      if (next.bgColor && document.getElementById('bg-color-quick')) {
+        document.getElementById('bg-color-quick').value = String(next.bgColor).toLowerCase() === '#111cb0' ? '#0C0B0B' : next.bgColor;
+      }
       if (next.bgGradientShadow && document.getElementById('bg-color-shadow')) {
         bgGradientShadow = next.bgGradientShadow;
         document.getElementById('bg-color-shadow').value = next.bgGradientShadow;

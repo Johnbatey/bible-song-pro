@@ -948,7 +948,9 @@
       if (ui.bgVideoUploadDataUrl != null) bgVideoUploadDataUrl = ui.bgVideoUploadDataUrl;
       if (ui.bgVideoLoop != null) document.getElementById('bg-video-loop').checked = !!ui.bgVideoLoop;
       if (ui.bgVideoSpeed != null) document.getElementById('bg-video-speed').value = ui.bgVideoSpeed;
-      if (ui.bgColor) document.getElementById('bg-color-quick').value = ui.bgColor;
+      if (ui.bgColor) {
+        document.getElementById('bg-color-quick').value = String(ui.bgColor).toLowerCase() === '#111cb0' ? '#0C0B0B' : ui.bgColor;
+      }
       if (ui.bgGradientShadow) {
         bgGradientShadow = ui.bgGradientShadow;
         document.getElementById('bg-color-shadow').value = ui.bgGradientShadow;
