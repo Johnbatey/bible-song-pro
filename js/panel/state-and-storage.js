@@ -764,7 +764,7 @@
         refColor: document.getElementById('ref-color')?.value,
         syncRefColor: !!syncRefColor,
         savedRefColor: savedRefColor || null,
-        refBgColor: document.getElementById('ref-bg-color')?.value,
+        refBgColor: document.getElementById('ref-bg-color')?.value || ltRefBgColor,
         dualVersionModeEnabled,
         dualVersionSecondaryId
       };
@@ -845,7 +845,7 @@
         hAlignLTBible: ltHAlignBible,
         vAlignLTBible: ltVAlignBible,
         hAlignLTBibleVerse: ltHAlignBibleVerse,
-        refBgColor: document.getElementById('ref-bg-color')?.value,
+        refBgColor: document.getElementById('ref-bg-color')?.value || ltRefBgColor,
         refBgEnabled: refBgEnabled,
         ltRefFontSize: document.getElementById('ref-font-size-lt-val')?.value,
         referenceShadowEnabled: referenceShadowEnabled,
@@ -1014,7 +1014,7 @@
         refColor: document.getElementById('ref-color')?.value,
         syncRefColor: !!syncRefColor,
         savedRefColor: savedRefColor || null,
-        refBgColor: document.getElementById('ref-bg-color')?.value,
+        refBgColor: document.getElementById('ref-bg-color')?.value || ltRefBgColor,
         linesPerPage, activeRatio,
         fullTextTransform: document.getElementById('full-text-transform')?.value || fullTextTransform,
         ltTextTransform: document.getElementById('lt-text-transform')?.value || ltTextTransform || 'uppercase',
@@ -1340,8 +1340,13 @@
       if (Object.prototype.hasOwnProperty.call(next, 'savedRefColor')) savedRefColor = next.savedRefColor || null;
       if (next.syncRefColor != null) syncRefColor = !!next.syncRefColor;
       if (typeof syncRefColorMatchUi === 'function') syncRefColorMatchUi();
-      if (next.refBgColor && document.getElementById('ref-bg-color')) document.getElementById('ref-bg-color').value = next.refBgColor;
-      if (next.refBgColor && document.getElementById('ref-bg-color-hex')) document.getElementById('ref-bg-color-hex').value = String(next.refBgColor).toUpperCase();
+      if (next.refBgColor) {
+        ltRefBgColor = next.refBgColor;
+        const refBgColorEl = document.getElementById('ref-bg-color');
+        const refBgColorHexEl = document.getElementById('ref-bg-color-hex');
+        if (refBgColorEl) refBgColorEl.value = next.refBgColor;
+        if (refBgColorHexEl) refBgColorHexEl.value = String(next.refBgColor).toUpperCase();
+      }
       if (next.linesPerPage != null) linesPerPage = normalizeLinesPerPage(Number(next.linesPerPage) || 1, targetTab === 'bible' ? 'bible' : 'songs');
       if (next.activeRatio) activeRatio = next.activeRatio === '16-9' ? '16-9' : 'full';
       if (typeof next.ltTextTransform !== 'undefined') updateLtTextTransformValue(next.ltTextTransform, { markUser: true });
@@ -1542,7 +1547,7 @@
         fontSizeFull: document.getElementById('font-size-val').value,
         ltFontSongs, ltFontBible, ltFontCustom,
         refFontSize: document.getElementById('ref-font-size-val').value,
-        refBgColor: document.getElementById('ref-bg-color').value,
+        refBgColor: document.getElementById('ref-bg-color')?.value || ltRefBgColor,
         ltStyle,
         songTransitionType: document.getElementById('song-transition-type').value,
         songTransitionDuration: document.getElementById('song-transition-duration').value,
