@@ -7310,6 +7310,37 @@
       box-shadow: 0 0 0 2px var(--bsp-focus-ring, rgba(74, 134, 255, 0.45));
     }
 
+    .focused-section-chip.is-overflow-hidden {
+      display: none;
+    }
+
+    .focused-section-more {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .focused-section-overflow-popover {
+      position: fixed;
+      z-index: 9302;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      max-width: min(420px, calc(100vw - 24px));
+      max-height: min(320px, calc(100vh - 80px));
+      overflow: auto;
+      padding: 10px;
+      background: var(--bsp-surface-raised, var(--bg-panel, #1c1f26));
+      border: 1px solid var(--bsp-border, var(--border));
+      border-radius: var(--bsp-r-max, 12px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      color: var(--bsp-text, var(--text));
+      box-sizing: border-box;
+    }
+
+    .focused-section-overflow-popover.open {
+      display: flex;
+    }
+
     body.workspace-layout-focused[data-sidebar-tab="songs"] #focused-editor-banner,
     body.workspace-layout-focused[data-sidebar-tab="bible"] #focused-editor-banner {
       display: flex;
@@ -19320,6 +19351,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
    glass palette's own 16/18px corners are normalised with the rest. */
 [data-theme] .preset-popover,
 [data-theme] .output-popover,
+[data-theme] .focused-section-overflow-popover,
 [data-theme] .bible-tool-panel,
 [data-theme] .dual-version-picker-menu,
 [data-theme] #footer-bible-version-popover,
@@ -20045,6 +20077,7 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   .bible-tool-panel, .dual-version-picker-menu,
   #footer-bible-version-popover, #sidebar-quick-actions-panel,
   #version-pins-popover,
+  .focused-section-overflow-popover,
   .media-context-menu, .ab-popup-menu, .sl-context-menu, .rec-fx-popup,
   .bsp-ai-pop) {
   background: var(--bsp-surface-raised);
