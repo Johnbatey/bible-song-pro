@@ -105,6 +105,27 @@
     return element ? element.querySelector('.text-anim-content') : null;
   }
 
+  /* The carousel column is deliberately taller than the frame: only the active
+     row has to fit vertically, while every row has to fit horizontally. These
+     helpers let the same search measure that instead of the whole column. */
+  function carouselRoot() {
+    return element ? element.querySelector('.carousel-content') : null;
+  }
+
+  function carouselRows() {
+    const root = carouselRoot();
+    return root ? Array.from(root.querySelectorAll('.carousel-row')) : [];
+  }
+
+  function carouselActiveRow() {
+    const rows = carouselRows();
+    return rows.find((row) => row.classList.contains('is-active')) || rows[0] || null;
+  }
+
+  function isCarousel() {
+    return !!carouselRoot();
+  }
+
   function overflow() {
     if (!element) return { x: 0, y: 0 };
     const styles = getComputedStyle(element);
@@ -113,6 +134,18 @@
     const boxWidth = element.clientWidth - padX;
     const boxHeight = element.clientHeight - padY;
     if (!(boxWidth > 0) || !(boxHeight > 0)) return { x: 0, y: 0 };
+    if (isCarousel()) {
+      const rows = carouselRows();
+      if (!rows.length) return { x: 0, y: 0 };
+      let maxRowWidth = 0;
+      rows.forEach((row) => { maxRowWidth = Math.max(maxRowWidth, row.scrollWidth); });
+      const active = carouselActiveRow();
+      const activeHeight = active ? active.offsetHeight : 0;
+      return {
+        x: Math.max(0, maxRowWidth - boxWidth),
+        y: Math.max(0, activeHeight - boxHeight)
+      };
+    }
     const target = inner() || element;
     return {
       x: Math.max(0, target.scrollWidth - boxWidth),
@@ -152,7 +185,18 @@
     if (!host || !content) return 1;
     const box = contentBox(host);
     if (!(box.w > 0) || !(box.h > 0)) return 1;
-    const needed = Math.min(1, box.w / Math.max(1, content.scrollWidth), box.h / Math.max(1, content.scrollHeight));
+    let needed;
+    if (isCarousel()) {
+      const rows = carouselRows();
+      if (!rows.length) return 1;
+      let maxRowWidth = 0;
+      rows.forEach((row) => { maxRowWidth = Math.max(maxRowWidth, row.scrollWidth); });
+      const active = carouselActiveRow();
+      const activeHeight = active ? active.offsetHeight : 0;
+      needed = Math.min(1, box.w / Math.max(1, maxRowWidth), box.h / Math.max(1, activeHeight));
+    } else {
+      needed = Math.min(1, box.w / Math.max(1, content.scrollWidth), box.h / Math.max(1, content.scrollHeight));
+    }
     const rounded = Math.floor(needed * 1000) / 1000;
     if (!(rounded > 0)) return 1;
     content.style.transformOrigin = 'center center';
@@ -175,6 +219,47 @@
     if (!host || !content) return null;
     const box = contentBox(host);
     if (!(box.w > 0) || !(box.h > 0)) return null;
+    if (isCarousel()) {
+      const active = carouselActiveRow();
+      const viewport = element ? element.querySelector('.carousel-viewport') : null;
+      if (!active || !viewport) return null;
+      const hostRect = host.getBoundingClientRect();
+      const styles = getComputedStyle(host);
+      const contentLeft = hostRect.left + (parseFloat(styles.paddingLeft) || 0);
+      const contentTop = hostRect.top + (parseFloat(styles.paddingTop) || 0);
+      const viewportRect = viewport.getBoundingClientRect();
+      const rowRect = active.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(active);
+      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+      if (!rects.length) return null;
+      let minL = Infinity, maxR = -Infinity, minT = Infinity, maxB = -Infinity;
+      for (const r of rects) {
+        if (r.left < minL) minL = r.left;
+        if (r.right > maxR) maxR = r.right;
+        if (r.top < minT) minT = r.top;
+        if (r.bottom > maxB) maxB = r.bottom;
+      }
+      /* The active row is centred in the viewport at rest, whatever the track
+         is doing mid-slide, so measure where it will sit rather than where it
+         happens to be while the fit runs. */
+      const centeredRowTop = viewportRect.top + viewportRect.height / 2 - rowRect.height / 2;
+      const centeredRowLeft = viewportRect.left + (viewportRect.width - rowRect.width) / 2;
+      const paintedLeft = centeredRowLeft + (minL - rowRect.left);
+      const paintedRight = centeredRowLeft + (maxR - rowRect.left);
+      const paintedTop = centeredRowTop + (minT - rowRect.top);
+      const paintedBottom = centeredRowTop + (maxB - rowRect.top);
+      return {
+        w: box.w,
+        h: box.h,
+        overLeft: contentLeft - paintedLeft,
+        overRight: paintedRight - (contentLeft + box.w),
+        overTop: contentTop - paintedTop,
+        overBottom: paintedBottom - (contentTop + box.h),
+        paintedW: paintedRight - paintedLeft,
+        paintedH: paintedBottom - paintedTop
+      };
+    }
     const range = document.createRange();
     range.selectNodeContents(content);
     const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
@@ -279,7 +364,11 @@
      duration of the search and the fitted size lands in one frame. */
   function withoutTransitions(run) {
     const guard = document.createElement('style');
-    guard.textContent = '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }';
+    /* The carousel track's slide is a transform, not a layout change, so the
+       fit does not need to stop it; stopping it here would snap a slide that
+       is in flight whenever a second fit lands (the lower third re-lays out on
+       the next frame). */
+    guard.textContent = '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; } .carousel-track { transition: transform var(--carousel-duration, 500ms) var(--carousel-ease, cubic-bezier(0.16, 1, 0.3, 1)) !important; }';
     document.head.appendChild(guard);
     void element.offsetHeight;
     try {
@@ -313,6 +402,16 @@
     if (!element) return '';
     const text = String(element.textContent || '');
     const styles = getComputedStyle(element);
+    let carouselSig = '';
+    if (isCarousel()) {
+      const rows = carouselRows();
+      const activeIndex = rows.findIndex((row) => row.classList.contains('is-active'));
+      const activeRow = rows[activeIndex] || null;
+      const activeText = activeRow ? String(activeRow.textContent || '') : '';
+      let maxRowWidth = 0;
+      rows.forEach((row) => { maxRowWidth = Math.max(maxRowWidth, row.scrollWidth); });
+      carouselSig = `|c:${rows.length}:${activeIndex}:${textHash(activeText)}:${activeRow ? activeRow.offsetHeight : 0}:${maxRowWidth}`;
+    }
     return [
       mode(),
       element.clientWidth,
@@ -321,7 +420,8 @@
       Math.round((parseFloat(styles.paddingLeft) || 0) * 10) / 10,
       Math.round((parseFloat(styles.paddingTop) || 0) * 10) / 10,
       text.length,
-      textHash(text)
+      textHash(text),
+      carouselSig
     ].join('|');
   }
 
@@ -337,9 +437,14 @@
     if (!(basePx > 0)) return scale;
 
     const signature = frameSignature();
-    if (signature === fittedSignature) return scale;
+    if (signature === fittedSignature) {
+      /* A web font landing changes row heights without changing the text or
+         the frame, so the carousel still needs its track re-centred. */
+      if (typeof root.bspCarouselReflow === 'function') root.bspCarouselReflow();
+      return scale;
+    }
 
-    return withoutTransitions(() => {
+    const result = withoutTransitions(() => {
       apply(1);
       /* Read the reference bases at the configured size, before any candidate
          has been written onto them. */
@@ -360,7 +465,8 @@
       const styles0 = getComputedStyle(element);
       const padY0 = (parseFloat(styles0.paddingTop) || 0) + (parseFloat(styles0.paddingBottom) || 0);
       const boxH0 = element.clientHeight - padY0;
-      const contentH0 = innerEl0 ? innerEl0.scrollHeight : 0;
+      const activeRow0 = isCarousel() ? carouselActiveRow() : null;
+      const contentH0 = activeRow0 ? activeRow0.offsetHeight : (innerEl0 ? innerEl0.scrollHeight : 0);
       let seed = boxH0 > 0 && contentH0 > 0 ? Math.sqrt(boxH0 / contentH0) : 1;
       seed = Math.max(floor, Math.min(1, Math.round(seed * 1000) / 1000));
 
@@ -419,15 +525,26 @@
          frame itself would move the padding with it, and a frame measured before
          the display had written its content must not leave a scale behind. */
       if (innerEl) {
-        if (!fits() && best <= floor + 0.0005) scaleContentToFit(element, innerEl);
-        else clearContentScale(element, innerEl);
-        /* Belt and braces: the glyphs themselves must sit inside the inset. */
-        clampPaintedToInset(element, innerEl);
+        if (isCarousel()) {
+          clearContentScale(element, innerEl);
+          /* Belt and braces: the glyphs themselves must sit inside the inset. */
+          clampPaintedToInset(element, innerEl);
+          if (!fits() && best <= floor + 0.0005) scaleContentToFit(element, innerEl);
+        } else {
+          if (!fits() && best <= floor + 0.0005) scaleContentToFit(element, innerEl);
+          else clearContentScale(element, innerEl);
+          /* Belt and braces: the glyphs themselves must sit inside the inset. */
+          clampPaintedToInset(element, innerEl);
+        }
       }
       fittedSignature = frameSignature();
 
       return best;
     });
+    /* The carousel's track is positioned from the row heights the fit has just
+       settled on, so it is re-centred after every fit rather than before it. */
+    if (typeof root.bspCarouselReflow === 'function') root.bspCarouselReflow();
+    return result;
   }
 
   /* Every change that can move the text schedules a fit, and a typed-on verse
@@ -466,7 +583,6 @@
     /* Text arrives with a scene change, either as new nodes or as new words in
        the same node. */
     const contentObserver = new MutationObserver(() => {
-      appliedInline = '';
       captureBase();
       scheduleFit();
     });
@@ -506,6 +622,9 @@
     /* Web fonts land after the first paint and change every metric in the frame. */
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
       document.fonts.ready.then(() => scheduleFit()).catch(() => {});
+    }
+    if (document.fonts && typeof document.fonts.addEventListener === 'function') {
+      document.fonts.addEventListener('loadingdone', () => scheduleFit());
     }
     scheduleFit();
     return true;

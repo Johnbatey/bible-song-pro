@@ -1050,6 +1050,10 @@
         : (vAlignLT === 'bottom' ? 'flex-end' : 'center');
       elements.txt.style.height = 'auto';
       elements.txt.style.overflow = 'visible';
+      if (isCarouselActive()) {
+        elements.txt.style.justifyContent = 'center';
+        elements.txt.style.alignItems = 'stretch';
+      }
 
       applyLtCard(d);
       resetToConfiguredSize();
@@ -1087,6 +1091,10 @@
       elements.txt.style.textAlign = (hAlignLT === 'justify') ? 'justify' : hAlignLT;
       elements.txt.style.alignItems = (hAlignLT === 'left') ? 'flex-start' : (hAlignLT === 'right') ? 'flex-end' : (hAlignLT === 'justify' ? 'stretch' : 'center');
       elements.txt.style.justifyContent = (vAlignLT === 'top') ? 'flex-start' : (vAlignLT === 'bottom' ? 'flex-end' : 'center');
+      if (isCarouselActive()) {
+        elements.txt.style.alignItems = 'stretch';
+        elements.txt.style.justifyContent = 'center';
+      }
 
       const refEls = elements.txt.querySelectorAll('.jo-ref-line');
       refEls.forEach(refEl => {
@@ -1793,6 +1801,177 @@
       }
     }
 
+    /* ── Vertical carousel lyrics ────────────────────────────────────────
+       The panel sends the whole stack in `carousel.pages` and the active row
+       in `carousel.index`; the display holds the column and translates it by
+       one row height on each advance. The background is untouched. A change
+       of item (song to verse, or a different song) rebuilds the column at its
+       active row and fades it in, because the two stacks are unrelated. */
+    const carouselState = {
+      key: null,
+      index: null,
+      pagesSignature: '',
+      htmlSignature: '',
+      pendingAnimate: false,
+      animateTimer: 0
+    };
+
+    function isCarouselPayload(d, mode, wordStudy) {
+      if (!d || !d.carousel || !d.carousel.enabled) return false;
+      if (wordStudy) return false;
+      if (mode === 'custom') return false;
+      if (d.dualVersionMode) return false;
+      const pages = Array.isArray(d.carousel.pages) ? d.carousel.pages : [];
+      return pages.length > 0;
+    }
+
+    function isCarouselActive() {
+      return !!elements.txt.querySelector('.carousel-content');
+    }
+
+    function carouselPagesOf(d) {
+      const pages = (d && d.carousel && Array.isArray(d.carousel.pages)) ? d.carousel.pages : [];
+      return pages.map((page) => ({
+        html: page && page.html != null ? String(page.html) : '',
+        tag: page && page.tag != null ? String(page.tag) : ''
+      }));
+    }
+
+    function carouselPlainSignature(pages) {
+      return pages.map((page) => plainTextKey(page.html)).join('\u0001');
+    }
+
+    function carouselHtmlSignature(pages) {
+      return pages.map((page) => page.html).join('\u0001');
+    }
+
+    function buildCarouselRowHtml(page, index, active) {
+      return `<div class="carousel-row${active ? ' is-active' : ''}" data-index="${index}" data-active="${active ? 'true' : 'false'}">${page.html}</div>`;
+    }
+
+    function buildCarouselMarkup(d, pages, activeIndex) {
+      const rows = pages.map((page, i) => buildCarouselRowHtml(page, i, i === activeIndex)).join('');
+      const key = escapeWordStudyHtml((d.carousel && d.carousel.key) || '');
+      return `<div class="text-anim-content carousel-content" data-carousel-key="${key}"><div class="carousel-viewport"><div class="carousel-track">${rows}</div></div></div>`;
+    }
+
+    function clearCarouselAnimateTimer() {
+      if (carouselState.animateTimer) {
+        clearTimeout(carouselState.animateTimer);
+        carouselState.animateTimer = 0;
+      }
+    }
+
+    function resetCarouselState() {
+      clearCarouselAnimateTimer();
+      carouselState.key = null;
+      carouselState.index = null;
+      carouselState.pagesSignature = '';
+      carouselState.htmlSignature = '';
+      carouselState.pendingAnimate = false;
+    }
+
+    function renderCarousel(d) {
+      const pages = carouselPagesOf(d);
+      const activeIndex = clamp(Number(d.carousel && d.carousel.index) || 0, 0, Math.max(0, pages.length - 1));
+      const key = String((d.carousel && d.carousel.key) || '');
+      const plainSig = carouselPlainSignature(pages);
+      const htmlSig = carouselHtmlSignature(pages);
+      const existing = elements.txt.querySelector('.carousel-content');
+      const keyChanged = !existing || carouselState.key !== key;
+      const contentChanged = !existing || carouselState.pagesSignature !== plainSig;
+      let rebuilt = false;
+      let indexChanged = false;
+      if (keyChanged || contentChanged) {
+        clearCarouselAnimateTimer();
+        elements.txt.innerHTML = buildCarouselMarkup(d, pages, activeIndex);
+        carouselState.key = key;
+        carouselState.pagesSignature = plainSig;
+        carouselState.htmlSignature = htmlSig;
+        carouselState.index = activeIndex;
+        carouselState.pendingAnimate = false;
+        rebuilt = true;
+      } else {
+        if (carouselState.htmlSignature !== htmlSig) {
+          const rows = Array.from(existing.querySelectorAll('.carousel-row'));
+          pages.forEach((page, i) => {
+            if (rows[i]) rows[i].innerHTML = page.html;
+          });
+          carouselState.htmlSignature = htmlSig;
+        }
+        const rows = Array.from(existing.querySelectorAll('.carousel-row'));
+        rows.forEach((row, i) => {
+          const active = i === activeIndex;
+          row.classList.toggle('is-active', active);
+          row.dataset.active = active ? 'true' : 'false';
+        });
+        if (carouselState.index !== activeIndex) {
+          clearCarouselAnimateTimer();
+          carouselState.index = activeIndex;
+          carouselState.pendingAnimate = true;
+          indexChanged = true;
+        } else {
+          clearCarouselAnimateTimer();
+          carouselState.pendingAnimate = false;
+        }
+      }
+      return { rebuilt, keyChanged, indexChanged };
+    }
+
+    function positionCarousel(animate) {
+      const content = elements.txt.querySelector('.carousel-content');
+      if (!content) return;
+      const viewport = content.querySelector('.carousel-viewport');
+      const track = content.querySelector('.carousel-track');
+      if (!viewport || !track) return;
+      const rows = Array.from(track.querySelectorAll('.carousel-row'));
+      if (!rows.length) return;
+      let activeIndex = rows.findIndex((row) => row.classList.contains('is-active'));
+      if (activeIndex < 0) activeIndex = 0;
+      const viewportH = viewport.clientHeight;
+      let offset = 0;
+      for (let i = 0; i < activeIndex; i += 1) offset += rows[i].offsetHeight;
+      offset += rows[activeIndex].offsetHeight / 2;
+      offset -= viewportH / 2;
+      const transform = `translate3d(0, ${-offset}px, 0)`;
+      viewport.classList.toggle('carousel-masked', track.scrollHeight > viewportH + 1);
+      if (animate) {
+        track.classList.remove('carousel-no-transition');
+        track.style.transform = transform;
+      } else {
+        track.classList.add('carousel-no-transition');
+        track.style.transform = transform;
+        void track.offsetHeight;
+        track.classList.remove('carousel-no-transition');
+      }
+    }
+
+    function prefersReducedMotion() {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function applyCarouselEnterTransition(d) {
+      const content = elements.txt.querySelector('.carousel-content');
+      if (!content) return;
+      if (prefersReducedMotion()) return;
+      const t = String(d.transitionType || 'fade').toLowerCase();
+      const animClass = (t === 'zoom' || t === 'zoom-type') ? 'anim-zoom' : 'anim-fade';
+      const duration = clamp(Number(d.transitionDuration || 0.8), 0.1, 10);
+      content.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
+      content.style.animation = 'none';
+      void content.offsetWidth;
+      content.style.animation = '';
+      content.style.animationDuration = `${duration}s`;
+      content.style.animationDelay = '0s';
+      content.classList.add('transition-anim', animClass);
+      settleTextAnimation(content, duration);
+    }
+
+    window.bspCarouselReflow = function () {
+      if (!isCarouselActive()) return;
+      positionCarousel(!!carouselState.pendingAnimate);
+    };
+
     // ===== RENDERER =====
     // Handle update with proper sequencing
     function handleUpdate(d) {
@@ -1804,6 +1983,7 @@
       const isBible = !!d.isBible;
       const wordStudy = d.wordStudy || null;
       const useCustomStyle = (mode === 'custom');
+      const carouselActive = isCarouselPayload(d, mode, wordStudy);
       const ltAnchorMode = getLtAnchorMode(d);
       currentState.transitionType = (d.transitionType || currentState.transitionType || '');
       animateBgTransitions = d.animateBgTransitions !== false;
@@ -1811,8 +1991,9 @@
       prevBgState = { full: bgActivePrev, lt: ltBgActivePrev, custom: customBgActivePrev };
       
       // Update container classes
-      elements.cont.className = `mode-${mode} ${isBible ? 'lt-bible' : 'lt-song'} lt-anchor-${ltAnchorMode} hardware-accelerated${wordStudy ? ' word-study-mode' : ''}`;
+      elements.cont.className = `mode-${mode} ${isBible ? 'lt-bible' : 'lt-song'} lt-anchor-${ltAnchorMode} hardware-accelerated${wordStudy ? ' word-study-mode' : ''}${carouselActive ? ' carousel-mode' : ''}`;
       elements.txt.classList.toggle('word-study-mode', !!wordStudy);
+      elements.txt.classList.toggle('carousel-mode', carouselActive);
       if (!wordStudy) resetWordStudyTextStyles();
       applyLtAnchorMode(ltAnchorMode);
       
@@ -1838,12 +2019,22 @@
       // Set text content based on mode
       const incomingTextKey = wordStudy ? `word-study:${wordStudy.strongs || ''}` : plainTextKey(d.text);
       const wordsUnchanged = lastRenderedTextKey !== null && incomingTextKey === lastRenderedTextKey;
+      let carouselResult = null;
       if (wordStudy) {
         renderWordStudyDisplay(d, wordStudy, mode);
       } else if (mode === 'custom') {
         elements.txt.innerHTML = '';
         elements.txt.style.display = 'none';
+        resetCarouselState();
+      } else if (carouselActive) {
+        const marksBefore = window.bspMarkCounts ? window.bspMarkCounts(elements.txt) : new Map();
+        carouselResult = renderCarousel(d);
+        if (window.bspAnimateMarks) window.bspAnimateMarks(elements.txt, marksBefore);
+        elements.txt.classList.toggle('dual-mode', false);
+        elements.cont.classList.toggle('dual-mode', false);
+        elements.txt.style.display = 'flex';
       } else {
+        resetCarouselState();
         const wantedHtml = window.bspMarkTags ? window.bspMarkTags(d.text || '') : (d.text || '');
         const existing = elements.txt.querySelector('.text-anim-content');
         const marksBefore = window.bspMarkCounts ? window.bspMarkCounts(elements.txt) : new Map();
@@ -1858,9 +2049,12 @@
         elements.cont.classList.toggle('dual-mode', isDualMode);
         elements.txt.style.display = 'flex';
       }
+      const carouselInk = d.textColor || (d.carouselTheme && d.carouselTheme.text) || '#ffffff';
       elements.txt.style.color = wordStudy
         ? ((d.wordStudyTheme && d.wordStudyTheme.text) || d.textColor || '#ffffff')
-        : (d.textColor || '#ffffff');
+        : carouselInk;
+      if (carouselActive) elements.txt.style.setProperty('--carousel-ink', carouselInk);
+      else elements.txt.style.removeProperty('--carousel-ink');
       const modeFontWeight = mode === 'full'
         ? (d.fontWeightFull || d.fontWeight)
         : (mode === 'lt' ? (d.fontWeightLT || d.fontWeight) : (d.fontWeight || d.fontWeightFull || d.fontWeightLT));
@@ -1880,8 +2074,27 @@
       
       // Apply configured transition. A highlight edit leaves the words alone,
       // so it must not fade or move the verse again — only the mark draws.
-      if (wordsUnchanged) clearTypeTimers();
-      else applyTransitionEffects(d, mode, isBible);
+      // The carousel owns its own motion: advancing slides the column, and a
+      // new item fades in at its active row instead of sliding from the old one.
+      if (carouselActive) {
+        const animate = !!carouselState.pendingAnimate;
+        positionCarousel(animate);
+        if (animate) {
+          clearCarouselAnimateTimer();
+          carouselState.animateTimer = setTimeout(() => {
+            carouselState.animateTimer = 0;
+            carouselState.pendingAnimate = false;
+          }, 700);
+        } else {
+          carouselState.pendingAnimate = false;
+        }
+        clearTypeTimers();
+        if (carouselResult && carouselResult.keyChanged) applyCarouselEnterTransition(d);
+      } else if (wordsUnchanged) {
+        clearTypeTimers();
+      } else {
+        applyTransitionEffects(d, mode, isBible);
+      }
       lastRenderedTextKey = incomingTextKey;
       if (wordStudy) {
         fitWordStudyDisplay();
@@ -2491,7 +2704,14 @@
          lower third fits inside the band it has just been given instead (see
          applyBibleLtLayout / applySongLtVerticalLayout), because that band is
          only knowable once the verse has been measured. */
-      if (mode === 'full') fitFrame();
+      if (mode === 'full') {
+        if (isCarouselActive()) {
+          elements.txt.style.alignItems = 'stretch';
+          elements.txt.style.justifyContent = 'center';
+          elements.txt.style.flexDirection = 'column';
+        }
+        fitFrame();
+      }
     }
 
     function isGifSource(src) {
@@ -3301,8 +3521,10 @@
       if (elements.customVersionBar) elements.customVersionBar.style.display = 'none';
       elements.customMainBar.style.display = 'none';
       elements.txt.innerHTML = '';
-      elements.txt.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write', 'slide-up', 'scale-in', 'word-study-mode');
-      elements.cont.classList.remove('word-study-mode');
+      elements.txt.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write', 'slide-up', 'scale-in', 'word-study-mode', 'carousel-mode');
+      elements.cont.classList.remove('word-study-mode', 'carousel-mode');
+      elements.txt.style.removeProperty('--carousel-ink');
+      resetCarouselState();
       delete elements.txt.dataset.bspWordStudyScaled;
       elements.customMainBar.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
       elements.customRefBox.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
@@ -3391,6 +3613,7 @@
         elements.txt.style.left = (textX + (padLR * 0.01 * window.innerWidth / 100)) + 'px';
         elements.txt.style.right = (padLR * 0.01 * window.innerWidth / 100) + 'px';
       }
+      if (isCarouselActive()) positionCarousel(false);
     }
     
     // ===== INIT =====
@@ -3444,7 +3667,8 @@
       currentState,
       elements,
       clearDisplay,
-      updateSettings: handleUpdate
+      updateSettings: handleUpdate,
+      carousel: carouselState
     };
     
     console.log('Bible Song Pro Display loaded successfully');
