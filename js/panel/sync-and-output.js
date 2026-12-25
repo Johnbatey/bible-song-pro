@@ -1585,6 +1585,11 @@
         const parsed = Number(value);
         return Number.isFinite(parsed) ? parsed : Number(fallback);
       };
+      const liveTextColor = liveProjection.textColor || document.getElementById('text-color')?.value || '#ffffff';
+      const liveSyncRefColor = liveProjection.syncRefColor != null ? !!liveProjection.syncRefColor : !!syncRefColor;
+      const liveRefColor = liveSyncRefColor
+        ? liveTextColor
+        : (liveProjection.refColor || document.getElementById('ref-color')?.value || '#ffffff');
       return {
         fontFamily: liveProjection.fontFamily || document.getElementById('font-family')?.value || '',
         fontWeight: liveProjection.fontWeight || document.getElementById('font-weight')?.value || '700',
@@ -1598,8 +1603,10 @@
         transitionType: document.getElementById('song-transition-type')?.value || 'fade',
         animateBgTransitions: !!document.getElementById('animate-bg-transitions')?.checked,
         showVersion: liveProjection.showVersion != null ? !!liveProjection.showVersion : !!document.getElementById('show-version')?.checked,
-        textColor: liveProjection.textColor || document.getElementById('text-color')?.value || '#ffffff',
-        refColor: liveProjection.refColor || document.getElementById('ref-color')?.value || '#ffffff',
+        textColor: liveTextColor,
+        refColor: liveRefColor,
+        syncRefColor: liveSyncRefColor,
+        savedRefColor: liveProjection.savedRefColor || savedRefColor || null,
         refBgColor: liveProjection.refBgColor || document.getElementById('ref-bg-color')?.value || '#FFD500',
         showVerseNos: liveProjection.showVerseNos != null ? !!liveProjection.showVerseNos : !!document.getElementById('show-verse-nos')?.checked,
         ltWidthPct: pickNumber(liveProjection.ltWidthPct, document.getElementById('lt-width-pct')?.value || 100),
