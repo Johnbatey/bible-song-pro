@@ -3,9 +3,10 @@
 // the real Deepgram/Moonshine engines are ported in.
 (function (root) {
   class StubEngine {
-    constructor({ onTranscript, onStatus }) {
+    constructor({ onTranscript, onStatus, audioSettings }) {
       this.onTranscript = onTranscript;
       this.onStatus = onStatus;
+      this.audioSettings = audioSettings || null;
       this.timer = 0;
       this.idx = 0;
       this.lines = [
@@ -20,6 +21,10 @@
     }
 
     get name() { return 'stub'; }
+
+    setAudioSettings(next) {
+      this.audioSettings = next || this.audioSettings;
+    }
 
     async start() {
       if (this.timer) return;

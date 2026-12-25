@@ -428,9 +428,11 @@
   // LocalEngine
   // ---------------------------------------------------------------------------
   class LocalEngine {
-    constructor({ modelId, deviceId, language, onTranscript, onStatus, onModelState }) {
+    constructor({ modelId, deviceId, language, onTranscript, onStatus, onModelState, audioSettings }) {
       this.modelId       = modelId || DEFAULT_MODEL;
       this.deviceId      = deviceId || null;
+      this._audioSettings = audioSettings || (root.BSPAudioChain ? root.BSPAudioChain.DEFAULTS : null);
+      this._audioChain    = null;
       /* The sermon's language, threaded to the worker. Only a multilingual
          model uses it; the English-only ones ignore it, which is why the
          default stays 'en' rather than 'auto'. */
@@ -496,10 +498,12 @@
         const processorNode = ctx.createScriptProcessor(2048, 1, 1);
         const muteNode      = ctx.createGain();
         muteNode.gain.value = 0;
+        const chain = root.BSPAudioChain ? root.BSPAudioChain.create(ctx, this._audioSettings) : null;
 
         this._audioContext  = ctx;
         this._processorNode = processorNode;
         this._muteNode      = muteNode;
+        this._audioChain    = chain;
         this._audioChunks   = [];
         this._pendingChunks = 0;
 
@@ -516,7 +520,12 @@
           }
         };
 
-        sourceNode.connect(processorNode);
+        if (chain) {
+          sourceNode.connect(chain.inputGain);
+          chain.output.connect(processorNode);
+        } else {
+          sourceNode.connect(processorNode);
+        }
         processorNode.connect(muteNode);
         muteNode.connect(ctx.destination);
 
@@ -531,6 +540,13 @@
       }
     }
 
+    setAudioSettings(next) {
+      this._audioSettings = next || this._audioSettings;
+      if (this._audioChain) {
+        try { this._audioChain.apply(this._audioSettings); } catch (_) {}
+      }
+    }
+
     stop() {
       this._running = false;
       if (this._processingTimer) { clearTimeout(this._processingTimer); this._processingTimer = 0; }
@@ -540,6 +556,7 @@
     }
 
     _stopAudio() {
+      if (this._audioChain)    { try { this._audioChain.disconnect();     } catch (_) {} this._audioChain    = null; }
       if (this._processorNode) { try { this._processorNode.disconnect(); } catch (_) {} this._processorNode = null; }
       if (this._muteNode)      { try { this._muteNode.disconnect();      } catch (_) {} this._muteNode      = null; }
       if (this._audioContext)  { try { this._audioContext.close();        } catch (_) {} this._audioContext  = null; }

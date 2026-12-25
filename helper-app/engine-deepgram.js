@@ -80,9 +80,12 @@
   }
 
   class DeepgramEngine {
-    constructor({ apiKey, deviceId, modelId, language, onTranscript, onStatus }) {
+    constructor({ apiKey, deviceId, modelId, language, onTranscript, onStatus, audioSettings }) {
       this.apiKey = apiKey;
       this.deviceId = deviceId || null;
+      this._audioSettings = audioSettings || (root.BSPAudioChain ? root.BSPAudioChain.DEFAULTS : null);
+      this._audioContext = null;
+      this._audioChain = null;
       this.modelId = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
       /* What the recogniser is told the sermon is in. Empty or 'auto' leaves
          the parameter off, which is Deepgram's own detection. */
@@ -164,7 +167,25 @@
 
       const mimeType = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus' : '';
-      this.recorder = mimeType ? new MediaRecorder(this.stream, { mimeType }) : new MediaRecorder(this.stream);
+      let recordStream = this.stream;
+      const AudioCtx = root.AudioContext || root.webkitAudioContext;
+      if (root.BSPAudioChain && typeof AudioCtx === 'function') {
+        try {
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') await ctx.resume();
+          const sourceNode = ctx.createMediaStreamSource(this.stream);
+          const chain = root.BSPAudioChain.create(ctx, this._audioSettings);
+          const destination = ctx.createMediaStreamDestination();
+          sourceNode.connect(chain.inputGain);
+          chain.output.connect(destination);
+          this._audioContext = ctx;
+          this._audioChain = chain;
+          recordStream = destination.stream;
+        } catch (_) {
+          recordStream = this.stream;
+        }
+      }
+      this.recorder = mimeType ? new MediaRecorder(recordStream, { mimeType }) : new MediaRecorder(recordStream);
       this.recorder.addEventListener('dataavailable', async (event) => {
         if (!event.data || !event.data.size) return;
         if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
@@ -203,6 +224,13 @@
       });
     }
 
+    setAudioSettings(next) {
+      this._audioSettings = next || this._audioSettings;
+      if (this._audioChain) {
+        try { this._audioChain.apply(this._audioSettings); } catch (_) {}
+      }
+    }
+
     stop() {
       this.stopped = true;
       if (this.keepAliveTimer) { clearInterval(this.keepAliveTimer); this.keepAliveTimer = 0; }
@@ -213,6 +241,14 @@
       if (this.socket) {
         try { this.socket.close(1000, 'client stop'); } catch (_) {}
         this.socket = null;
+      }
+      if (this._audioChain) {
+        try { this._audioChain.disconnect(); } catch (_) {}
+        this._audioChain = null;
+      }
+      if (this._audioContext) {
+        try { this._audioContext.close(); } catch (_) {}
+        this._audioContext = null;
       }
       if (this.stream) {
         this.stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });

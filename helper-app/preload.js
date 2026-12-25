@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('HelperBridge', {
   focusSelf: () => ipcRenderer.send('helper:focus'),
   getLocalServerInfo: () => ipcRenderer.invoke('helper:get-local-server-info'),
   getSettings: () => ipcRenderer.invoke('helper:get-settings'),
+  getAppVersion: () => ipcRenderer.invoke('helper:get-version'),
   saveSettings: (patch) => ipcRenderer.invoke('helper:save-settings', patch || {}),
   verseVectorsStatus: (versionId) => ipcRenderer.invoke('helper:verse-vectors-status', versionId),
   verseVectorsAppend: (payload) => ipcRenderer.invoke('helper:verse-vectors-append', payload || {}),
