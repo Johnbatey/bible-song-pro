@@ -15782,6 +15782,9 @@
       position: fixed;
       top: 24px;
       right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
       background: linear-gradient(135deg, var(--bg-panel), #1c2128);
       color: white;
       padding: 16px 24px;
@@ -15794,14 +15797,39 @@
       transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       font-size: 13px;
       font-weight: 600;
-      max-width: 400px;
+      max-width: 460px;
       backdrop-filter: blur(10px);
       border: 1px solid var(--border);
+      pointer-events: none;
     }
     
     .toast.show {
       opacity: 1;
       transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .toast-text {
+      min-width: 0;
+    }
+
+    .toast-action {
+      flex: 0 0 auto;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--bsp-accent, var(--accent)) 45%, transparent);
+      background: transparent;
+      color: var(--bsp-accent, var(--accent));
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .toast-action:hover {
+      background: color-mix(in srgb, var(--bsp-accent, var(--accent)) 14%, transparent);
     }
     
     .preset-popover {

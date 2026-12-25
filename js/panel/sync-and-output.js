@@ -1417,10 +1417,39 @@
     setInterval(pingDisplays, 5000);
     setTimeout(renderAiRelayDebug, 0);
 
-    function showToast(msg, duration) {
+    function hideToast() {
       const toast = document.getElementById('toast');
       if (!toast) return;
-      toast.innerText = msg;
+      toast.classList.remove('show');
+      if (toast._hideTimer) {
+        clearTimeout(toast._hideTimer);
+        toast._hideTimer = null;
+      }
+    }
+
+    function showToast(msg, duration, action) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = '';
+      const text = document.createElement('span');
+      text.className = 'toast-text';
+      text.textContent = msg;
+      toast.appendChild(text);
+      if (action && action.label && typeof action.onClick === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toast-action';
+        btn.textContent = action.label;
+        btn.onclick = (event) => {
+          if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          hideToast();
+          action.onClick();
+        };
+        toast.appendChild(btn);
+      }
       toast.classList.add('show');
       if (toast._hideTimer) clearTimeout(toast._hideTimer);
       toast._hideTimer = setTimeout(() => {
