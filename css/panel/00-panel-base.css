@@ -2716,6 +2716,8 @@
       width: 100%;
       height: 100vh;
       min-height: 100vh;
+      height: 100dvh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -6670,6 +6672,7 @@
       backdrop-filter: saturate(180%) blur(20px);
       -webkit-backdrop-filter: saturate(180%) blur(20px);
       flex-wrap: wrap;
+      flex-shrink: 0;
     }
     .header-toolbar .btn,
     .header-toolbar .btn-live,
@@ -10367,6 +10370,45 @@
       left: 0;
       top: 0;
     }
+
+    /* The footer nav keeps its desktop order on a phone: Quick Actions at the
+       left, the four workspace tabs centred, the model chip and settings gear
+       at the right. The desktop padding makes the four tabs wider than the
+       space between the tools, so narrow screens tighten the tabs rather than
+       letting them run under the right-hand buttons. */
+    @media (max-width: 560px) {
+      #page-nav-bar {
+        padding: 0 8px;
+        gap: 4px;
+      }
+      .page-nav-tool-left {
+        left: 8px;
+      }
+      .page-nav-tool-right {
+        right: 8px;
+        gap: 2px;
+      }
+      #page-nav-bar .page-nav-primary .page-nav-btn {
+        padding: 0 8px;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+      }
+      #page-nav-bar .page-nav-settings-btn,
+      #page-nav-bar .page-nav-tool-btn {
+        width: 28px;
+        min-width: 28px;
+        height: 28px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      #page-nav-bar .page-nav-primary .page-nav-btn {
+        padding: 0 5px;
+        font-size: 9px;
+        letter-spacing: 0.02em;
+      }
+    }
+
     #autoLyricsModal {
       background: transparent;
       backdrop-filter: none;
@@ -20423,4 +20465,21 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
 
 [data-theme] .bgp-tab {
   border-radius: var(--bsp-r-max);
+}
+
+/* Touch targets: the Strong's number and the word study close button are
+   sized for a mouse on desktop; on a phone they need a finger-sized hit area
+   without changing the line height of the verse. */
+@media (pointer: coarse) {
+  .strongs-tag {
+    padding: 3px 5px;
+    margin: -3px 2px -3px 0;
+    font-size: 10px;
+  }
+  .word-study-close {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
 }

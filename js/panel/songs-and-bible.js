@@ -1605,7 +1605,10 @@
          the search box on another tab: the wall follows, but the dock they are
          looking at is not repainted under their hands. */
       if (!(opts && opts.quiet)) updateButtonView();
-      pushLiveUpdate(); saveToStorageDebounced(); setLtFontInputValue(getEffectiveLtFont());
+      pushLiveUpdate();
+      if (typeof saveLiveStateNow === 'function') saveLiveStateNow();
+      else saveToStorageDebounced();
+      setLtFontInputValue(getEffectiveLtFont());
       if (isScheduleItem) {
         const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
           ? getSetlistSettingsSnapshot()

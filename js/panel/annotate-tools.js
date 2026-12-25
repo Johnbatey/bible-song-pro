@@ -356,6 +356,9 @@ function markCssFor(kind, color) {
           if (node.nodeType === 1) {
             const el = node;
             if (el.classList && el.classList.contains('jo-verse-sup')) return 0;
+            /* The Strong's number is a label beside the word, not part of the
+               verse text; counting it would shift every highlight offset. */
+            if (el.classList && el.classList.contains('strongs-tag')) return 0;
             if (el.tagName === 'BR') return 1;
           }
           let total = 0;
