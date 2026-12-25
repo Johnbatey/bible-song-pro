@@ -12679,6 +12679,12 @@
       color: var(--accent);
     }
 
+    /* Strong's numbers only exist on Bible verses, so the switch is not shown
+       on the other tabs where it would do nothing. */
+    body:not([data-sidebar-tab="bible"]) #btn-bible-strongs {
+      display: none !important;
+    }
+
     .strongs-word {
       cursor: default;
     }

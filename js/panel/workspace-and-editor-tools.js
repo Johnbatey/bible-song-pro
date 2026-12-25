@@ -2573,10 +2573,10 @@
       const isScheduleTab = sidebarTab === 'schedule';
       const isMediaTab = sidebarTab === 'media';
 
-      // Media uses the proper import button (#btn-import) instead of the song "+" button.
+      // The "+" creates a song on Songs and opens the media file picker on Media.
       if (addBtn) {
-        addBtn.style.display = isMediaTab ? 'none' : ((!focused || isSongsTab) ? '' : 'none');
-        addBtn.title = 'Create New Song';
+        addBtn.style.display = (!focused || isSongsTab || isMediaTab) ? '' : 'none';
+        addBtn.title = isMediaTab ? 'Add media' : 'Create New Song';
       }
       if (modeSwitch) modeSwitch.style.display = (!focused || !isScheduleTab) ? '' : 'none';
       if (importBtn) importBtn.style.display = (isMediaTab || !focused || isSongsTab) ? '' : 'none';
@@ -2892,7 +2892,7 @@
         titleEl.textContent = 'Songs Workspace';
         subtitleEl.textContent = currentItem && !getIsBibleItem(currentItem)
           ? (currentItem.title || 'Untitled song')
-          : 'Select a song from the sidebar';
+          : 'No songs yet — press + to create one';
         if (currentItem && !getIsBibleItem(currentItem)) {
           // The chips follow the text the editor is showing, so a translated
           // song gets its own sections rather than the primary song's.

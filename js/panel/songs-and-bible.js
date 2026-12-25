@@ -1233,6 +1233,14 @@
       const isBible = getIsBibleItem(currentItem);
       const bibleVersionIndex = (isBible && currentItem.version) ? Object.keys(bibles).indexOf(currentItem.version) : -1;
       const pages = getPagesFromItem(currentItem, isBible);
+      if (!pages.length) {
+        const box = document.createElement('div');
+        box.className = 'lyric-empty-state';
+        box.textContent = isBible
+          ? 'No verses in this chapter.'
+          : 'No lyrics yet — switch to Text mode to write, or use Get-Lyrics.';
+        container.appendChild(box);
+      }
       const secondary = isBible ? null : getSongButtonSecondary(currentItem);
       let lastTag = ""; let block = null;
 

@@ -1091,7 +1091,7 @@
           strip.appendChild(card);
         });
         if (!shown.length) {
-          strip.innerHTML = '<div class="media-strip-empty">Add media to begin.</div>';
+          strip.innerHTML = '<div class="media-strip-empty">Add media to begin — press + to add files.</div>';
         }
       }
     }
@@ -1152,7 +1152,7 @@
     frame.innerHTML = '';
     updatePanOverlay();
     if (!slide) {
-      frame.innerHTML = '<div class="media-preview-placeholder">Add media to begin.</div>';
+      frame.innerHTML = '<div class="media-preview-placeholder">Nothing to preview</div>';
       lastPreviewSrc = null;
       updateTransportUi();
       return;
