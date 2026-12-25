@@ -899,8 +899,6 @@
       if (songCategoryToggle) songCategoryToggle.checked = ui.showSongCategoryName !== false;
       const songSectionToggle = document.getElementById('display-song-sections');
       if (songSectionToggle) songSectionToggle.checked = ui.displaySongSections === true;
-      const carouselLyricsToggle = document.getElementById('carousel-lyrics');
-      if (carouselLyricsToggle) carouselLyricsToggle.checked = ui.carouselLyrics !== false;
       if (ui.showVerseNos != null) document.getElementById('show-verse-nos').checked = ui.showVerseNos;
     if (ui.versionSwitchUpdatesLive != null) {
       versionSwitchUpdatesLive = !!ui.versionSwitchUpdatesLive;

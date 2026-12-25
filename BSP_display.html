@@ -1802,14 +1802,17 @@
     }
 
     /* ── Vertical carousel lyrics ────────────────────────────────────────
-       The panel sends the whole stack in `carousel.pages` and the active row
-       in `carousel.index`; the display holds the column and translates it by
-       one row height on each advance. The background is untouched. A change
-       of item (song to verse, or a different song) rebuilds the column at its
-       active row and fades it in, because the two stacks are unrelated. */
+       Carousel is a transition type: when the panel sends `transitionType:
+       'carousel'` with the stack in `carousel.pages`, the display shows only
+       the previous, current and next pages as a column and slides it one page
+       height on each advance. The background is untouched. A change of item
+       (song to verse, or a different song) rebuilds the column at its active
+       row and fades it in, because the two stacks are unrelated. */
     const carouselState = {
       key: null,
-      index: null,
+      pageIndex: null,
+      windowStart: null,
+      windowIndices: [],
       pagesSignature: '',
       htmlSignature: '',
       pendingAnimate: false,
@@ -1817,7 +1820,8 @@
     };
 
     function isCarouselPayload(d, mode, wordStudy) {
-      if (!d || !d.carousel || !d.carousel.enabled) return false;
+      if (!d || String(d.transitionType || '').toLowerCase() !== 'carousel') return false;
+      if (!d.carousel || !d.carousel.enabled) return false;
       if (wordStudy) return false;
       if (mode === 'custom') return false;
       if (d.dualVersionMode) return false;
@@ -1845,12 +1849,24 @@
       return pages.map((page) => page.html).join('\u0001');
     }
 
-    function buildCarouselRowHtml(page, index, active) {
-      return `<div class="carousel-row${active ? ' is-active' : ''}" data-index="${index}" data-active="${active ? 'true' : 'false'}">${page.html}</div>`;
+    /* Only the previous, current and next pages belong in the column. */
+    function carouselWindow(pages, activeIndex) {
+      const start = Math.max(0, activeIndex - 1);
+      const end = Math.min(pages.length - 1, activeIndex + 1);
+      const indices = [];
+      for (let i = start; i <= end; i += 1) indices.push(i);
+      return { start, end, indices };
     }
 
-    function buildCarouselMarkup(d, pages, activeIndex) {
-      const rows = pages.map((page, i) => buildCarouselRowHtml(page, i, i === activeIndex)).join('');
+    function buildCarouselRowHtml(page, pageIndex, active, extraClass) {
+      return `<div class="carousel-row${active ? ' is-active' : ''}${extraClass ? ' ' + extraClass : ''}" data-page-index="${pageIndex}" data-active="${active ? 'true' : 'false'}">${page.html}</div>`;
+    }
+
+    function buildCarouselMarkup(d, pages, windowInfo, activeIndex, rowClasses) {
+      const rows = windowInfo.indices.map((pageIndex) => {
+        const extra = rowClasses && rowClasses[pageIndex] ? rowClasses[pageIndex] : '';
+        return buildCarouselRowHtml(pages[pageIndex], pageIndex, pageIndex === activeIndex, extra);
+      }).join('');
       const key = escapeWordStudyHtml((d.carousel && d.carousel.key) || '');
       return `<div class="text-anim-content carousel-content" data-carousel-key="${key}"><div class="carousel-viewport"><div class="carousel-track">${rows}</div></div></div>`;
     }
@@ -1865,10 +1881,34 @@
     function resetCarouselState() {
       clearCarouselAnimateTimer();
       carouselState.key = null;
-      carouselState.index = null;
+      carouselState.pageIndex = null;
+      carouselState.windowStart = null;
+      carouselState.windowIndices = [];
       carouselState.pagesSignature = '';
       carouselState.htmlSignature = '';
       carouselState.pendingAnimate = false;
+    }
+
+    function carouselOffsetForRow(viewport, rows, rowPos) {
+      const viewportH = viewport.clientHeight;
+      let offset = 0;
+      for (let i = 0; i < rowPos; i += 1) offset += rows[i].offsetHeight;
+      offset += rows[rowPos].offsetHeight / 2;
+      offset -= viewportH / 2;
+      return offset;
+    }
+
+    function setCarouselTransform(track, offset, animate) {
+      const transform = `translate3d(0, ${-offset}px, 0)`;
+      if (animate) {
+        track.classList.remove('carousel-no-transition');
+        track.style.transform = transform;
+      } else {
+        track.classList.add('carousel-no-transition');
+        track.style.transform = transform;
+        void track.offsetHeight;
+        track.classList.remove('carousel-no-transition');
+      }
     }
 
     function renderCarousel(d) {
@@ -1880,42 +1920,101 @@
       const existing = elements.txt.querySelector('.carousel-content');
       const keyChanged = !existing || carouselState.key !== key;
       const contentChanged = !existing || carouselState.pagesSignature !== plainSig;
+      const oldPageIndex = carouselState.pageIndex;
+      const oldWindow = carouselState.windowIndices.slice();
+      const windowInfo = carouselWindow(pages, activeIndex);
       let rebuilt = false;
       let indexChanged = false;
-      if (keyChanged || contentChanged) {
+      let slide = false;
+      let enter = false;
+
+      if (keyChanged) {
         clearCarouselAnimateTimer();
-        elements.txt.innerHTML = buildCarouselMarkup(d, pages, activeIndex);
+        elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, null);
         carouselState.key = key;
+        carouselState.pageIndex = activeIndex;
+        carouselState.windowStart = windowInfo.start;
+        carouselState.windowIndices = windowInfo.indices.slice();
         carouselState.pagesSignature = plainSig;
         carouselState.htmlSignature = htmlSig;
-        carouselState.index = activeIndex;
         carouselState.pendingAnimate = false;
         rebuilt = true;
+        enter = true;
+      } else if (contentChanged) {
+        clearCarouselAnimateTimer();
+        elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, null);
+        carouselState.pageIndex = activeIndex;
+        carouselState.windowStart = windowInfo.start;
+        carouselState.windowIndices = windowInfo.indices.slice();
+        carouselState.pagesSignature = plainSig;
+        carouselState.htmlSignature = htmlSig;
+        carouselState.pendingAnimate = false;
+        rebuilt = true;
+        indexChanged = activeIndex !== oldPageIndex;
+      } else if (activeIndex !== oldPageIndex) {
+        clearCarouselAnimateTimer();
+        const step = Math.abs(activeIndex - oldPageIndex) === 1;
+        const oldActiveInNewWindow = windowInfo.indices.includes(oldPageIndex);
+        if (step && oldActiveInNewWindow) {
+          const oldPos = windowInfo.indices.indexOf(oldPageIndex);
+          const newPos = windowInfo.indices.indexOf(activeIndex);
+          const rowClasses = {};
+          windowInfo.indices.forEach((pageIndex) => {
+            if (pageIndex === oldPageIndex) rowClasses[pageIndex] = 'carousel-row-was-active';
+            else if (pageIndex === activeIndex) rowClasses[pageIndex] = 'carousel-row-was-neighbour';
+            else if (!oldWindow.includes(pageIndex)) rowClasses[pageIndex] = 'carousel-row-enter';
+          });
+          elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, rowClasses);
+          carouselState.pageIndex = activeIndex;
+          carouselState.windowStart = windowInfo.start;
+          carouselState.windowIndices = windowInfo.indices.slice();
+          carouselState.pagesSignature = plainSig;
+          carouselState.htmlSignature = htmlSig;
+          carouselState.pendingAnimate = true;
+          rebuilt = true;
+          indexChanged = true;
+          slide = true;
+          const content = elements.txt.querySelector('.carousel-content');
+          const viewport = content.querySelector('.carousel-viewport');
+          const track = content.querySelector('.carousel-track');
+          const rows = Array.from(track.querySelectorAll('.carousel-row'));
+          const oldOffset = carouselOffsetForRow(viewport, rows, oldPos);
+          const newOffset = carouselOffsetForRow(viewport, rows, newPos);
+          track.classList.add('carousel-no-transition');
+          track.style.transform = `translate3d(0, ${-oldOffset}px, 0)`;
+          void track.offsetHeight;
+          rows.forEach((row) => row.classList.remove('carousel-row-was-active', 'carousel-row-was-neighbour', 'carousel-row-enter'));
+          track.classList.remove('carousel-no-transition');
+          track.style.transform = `translate3d(0, ${-newOffset}px, 0)`;
+          viewport.classList.toggle('carousel-masked', rows.length > 1);
+          carouselState.animateTimer = setTimeout(() => {
+            carouselState.animateTimer = 0;
+            carouselState.pendingAnimate = false;
+          }, 700);
+        } else {
+          elements.txt.innerHTML = buildCarouselMarkup(d, pages, windowInfo, activeIndex, null);
+          carouselState.pageIndex = activeIndex;
+          carouselState.windowStart = windowInfo.start;
+          carouselState.windowIndices = windowInfo.indices.slice();
+          carouselState.pagesSignature = plainSig;
+          carouselState.htmlSignature = htmlSig;
+          carouselState.pendingAnimate = false;
+          rebuilt = true;
+          indexChanged = true;
+          enter = true;
+        }
       } else {
         if (carouselState.htmlSignature !== htmlSig) {
           const rows = Array.from(existing.querySelectorAll('.carousel-row'));
-          pages.forEach((page, i) => {
-            if (rows[i]) rows[i].innerHTML = page.html;
+          rows.forEach((row) => {
+            const pageIndex = Number(row.dataset.pageIndex);
+            if (pages[pageIndex]) row.innerHTML = pages[pageIndex].html;
           });
           carouselState.htmlSignature = htmlSig;
         }
-        const rows = Array.from(existing.querySelectorAll('.carousel-row'));
-        rows.forEach((row, i) => {
-          const active = i === activeIndex;
-          row.classList.toggle('is-active', active);
-          row.dataset.active = active ? 'true' : 'false';
-        });
-        if (carouselState.index !== activeIndex) {
-          clearCarouselAnimateTimer();
-          carouselState.index = activeIndex;
-          carouselState.pendingAnimate = true;
-          indexChanged = true;
-        } else {
-          clearCarouselAnimateTimer();
-          carouselState.pendingAnimate = false;
-        }
+        carouselState.pendingAnimate = false;
       }
-      return { rebuilt, keyChanged, indexChanged };
+      return { rebuilt, keyChanged, indexChanged, slide, enter };
     }
 
     function positionCarousel(animate) {
@@ -1926,24 +2025,11 @@
       if (!viewport || !track) return;
       const rows = Array.from(track.querySelectorAll('.carousel-row'));
       if (!rows.length) return;
-      let activeIndex = rows.findIndex((row) => row.classList.contains('is-active'));
-      if (activeIndex < 0) activeIndex = 0;
-      const viewportH = viewport.clientHeight;
-      let offset = 0;
-      for (let i = 0; i < activeIndex; i += 1) offset += rows[i].offsetHeight;
-      offset += rows[activeIndex].offsetHeight / 2;
-      offset -= viewportH / 2;
-      const transform = `translate3d(0, ${-offset}px, 0)`;
-      viewport.classList.toggle('carousel-masked', track.scrollHeight > viewportH + 1);
-      if (animate) {
-        track.classList.remove('carousel-no-transition');
-        track.style.transform = transform;
-      } else {
-        track.classList.add('carousel-no-transition');
-        track.style.transform = transform;
-        void track.offsetHeight;
-        track.classList.remove('carousel-no-transition');
-      }
+      let activePos = rows.findIndex((row) => row.classList.contains('is-active'));
+      if (activePos < 0) activePos = 0;
+      const offset = carouselOffsetForRow(viewport, rows, activePos);
+      viewport.classList.toggle('carousel-masked', rows.length > 1);
+      setCarouselTransform(track, offset, animate);
     }
 
     function prefersReducedMotion() {
@@ -2077,19 +2163,9 @@
       // The carousel owns its own motion: advancing slides the column, and a
       // new item fades in at its active row instead of sliding from the old one.
       if (carouselActive) {
-        const animate = !!carouselState.pendingAnimate;
-        positionCarousel(animate);
-        if (animate) {
-          clearCarouselAnimateTimer();
-          carouselState.animateTimer = setTimeout(() => {
-            carouselState.animateTimer = 0;
-            carouselState.pendingAnimate = false;
-          }, 700);
-        } else {
-          carouselState.pendingAnimate = false;
-        }
+        if (!(carouselResult && carouselResult.slide)) positionCarousel(false);
         clearTypeTimers();
-        if (carouselResult && carouselResult.keyChanged) applyCarouselEnterTransition(d);
+        if (carouselResult && carouselResult.enter) applyCarouselEnterTransition(d);
       } else if (wordsUnchanged) {
         clearTypeTimers();
       } else {
