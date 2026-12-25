@@ -2457,6 +2457,153 @@
       });
     }
 
+    let sectionNavItems = [];
+    let sectionNavOverflowOpen = false;
+
+    function getSectionOverflowPopover() {
+      let pop = document.getElementById('focused-section-overflow-popover');
+      if (!pop) {
+        pop = document.createElement('div');
+        pop.id = 'focused-section-overflow-popover';
+        pop.className = 'focused-section-overflow-popover';
+        pop.setAttribute('role', 'menu');
+        pop.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(pop);
+      }
+      return pop;
+    }
+
+    function closeSectionOverflowPopover() {
+      sectionNavOverflowOpen = false;
+      const pop = document.getElementById('focused-section-overflow-popover');
+      if (pop) {
+        pop.classList.remove('open');
+        pop.setAttribute('aria-hidden', 'true');
+        pop.innerHTML = '';
+      }
+      const more = document.querySelector('#focused-editor-section-nav .focused-section-more');
+      if (more) more.setAttribute('aria-expanded', 'false');
+    }
+
+    function positionSectionOverflowPopover() {
+      const pop = document.getElementById('focused-section-overflow-popover');
+      const more = document.querySelector('#focused-editor-section-nav .focused-section-more');
+      if (!pop || !more) return;
+      const rect = more.getBoundingClientRect();
+      const margin = 8;
+      const width = pop.offsetWidth || 280;
+      const height = pop.offsetHeight || 120;
+      let left = rect.left;
+      if (left + width > window.innerWidth - margin) left = window.innerWidth - margin - width;
+      left = Math.max(margin, left);
+      let top = rect.bottom + 6;
+      if (top + height > window.innerHeight - margin) top = Math.max(margin, rect.top - height - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+
+    function renderSectionOverflowPopover(items) {
+      const pop = getSectionOverflowPopover();
+      pop.innerHTML = '';
+      items.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'focused-section-chip focused-section-overflow-chip';
+        btn.dataset.sectionTag = String(item.tag || '');
+        btn.dataset.sectionIndex = String(Number.isFinite(Number(item.index)) ? Number(item.index) : 0);
+        btn.textContent = String(item.label || 'Section');
+        btn.addEventListener('click', () => {
+          closeSectionOverflowPopover();
+          jumpToFocusedSongSection(item.tag, item.index);
+        });
+        pop.appendChild(btn);
+      });
+    }
+
+    function toggleSectionOverflowPopover() {
+      const more = document.querySelector('#focused-editor-section-nav .focused-section-more');
+      if (!more) return;
+      if (sectionNavOverflowOpen) {
+        closeSectionOverflowPopover();
+        return;
+      }
+      const hiddenItems = sectionNavItems.filter((item) => item.hidden);
+      if (!hiddenItems.length) return;
+      renderSectionOverflowPopover(hiddenItems);
+      const pop = getSectionOverflowPopover();
+      sectionNavOverflowOpen = true;
+      pop.classList.add('open');
+      pop.setAttribute('aria-hidden', 'false');
+      more.setAttribute('aria-expanded', 'true');
+      positionSectionOverflowPopover();
+      const activeTag = document.querySelector('#focused-editor-section-nav .focused-section-chip.active:not(.focused-section-more)')?.dataset.sectionTag || '';
+      if (activeTag) setActiveSectionChip(activeTag);
+    }
+
+    function syncSectionOverflowActive() {
+      const nav = document.getElementById('focused-editor-section-nav');
+      const more = nav?.querySelector('.focused-section-more');
+      if (!more) return;
+      const hiddenActive = Array.from(nav.querySelectorAll('.focused-section-chip:not(.focused-section-more)'))
+        .some((chip) => chip.hidden && chip.classList.contains('active'));
+      more.classList.toggle('active', hiddenActive);
+    }
+
+    function layoutSectionNav() {
+      const nav = document.getElementById('focused-editor-section-nav');
+      if (!nav) return;
+      const chips = Array.from(nav.querySelectorAll('.focused-section-chip:not(.focused-section-more)'));
+      const existingMore = nav.querySelector('.focused-section-more');
+      if (existingMore) existingMore.remove();
+      chips.forEach((chip) => {
+        chip.hidden = false;
+        chip.classList.remove('is-overflow-hidden');
+      });
+      sectionNavItems.forEach((item) => { item.hidden = false; });
+      if (!chips.length) return;
+      const chipHeight = chips[0].getBoundingClientRect().height;
+      const gap = parseFloat(getComputedStyle(nav).rowGap) || 6;
+      const rowStep = chipHeight + gap;
+      if (!chipHeight || !rowStep) return;
+      const rowOf = (el) => {
+        const first = chips.find((chip) => !chip.hidden);
+        if (!first) return 0;
+        return Math.round((el.getBoundingClientRect().top - first.getBoundingClientRect().top) / rowStep);
+      };
+      const maxRow = chips.reduce((max, chip) => Math.max(max, rowOf(chip)), 0);
+      if (maxRow <= 1) return;
+      getSectionOverflowPopover();
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'focused-section-chip focused-section-more';
+      more.setAttribute('aria-haspopup', 'true');
+      more.setAttribute('aria-expanded', 'false');
+      more.setAttribute('aria-controls', 'focused-section-overflow-popover');
+      more.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleSectionOverflowPopover();
+      });
+      nav.appendChild(more);
+      let visible = chips.length;
+      const applyVisible = () => {
+        const hiddenCount = chips.length - visible;
+        more.textContent = `+${hiddenCount}`;
+        more.setAttribute('aria-label', `Show ${hiddenCount} more section${hiddenCount === 1 ? '' : 's'}`);
+        chips.forEach((chip, index) => {
+          const hide = index >= visible;
+          chip.hidden = hide;
+          chip.classList.toggle('is-overflow-hidden', hide);
+        });
+        sectionNavItems.forEach((item, index) => { item.hidden = index >= visible; });
+      };
+      applyVisible();
+      while (visible > 0 && rowOf(more) > 1) {
+        visible -= 1;
+        applyVisible();
+      }
+      syncSectionOverflowActive();
+    }
+
     function updateFocusedEditorBanner() {
       const titleEl = document.getElementById('focused-editor-banner-title');
       const subtitleEl = document.getElementById('focused-editor-banner-subtitle');
@@ -2466,6 +2613,8 @@
       subtitleEl.classList.toggle('is-pickable', isFocusedWorkspaceMode() && sidebarTab === 'bible');
       const renderSectionNav = (items = []) => {
         const list = Array.isArray(items) ? items : [];
+        closeSectionOverflowPopover();
+        sectionNavItems = list.map((item) => ({ ...item, hidden: false }));
         if (!list.length) {
           sectionNavEl.innerHTML = '';
           sectionNavEl.classList.remove('has-items');
@@ -2478,6 +2627,7 @@
           return `<button type="button" class="focused-section-chip" data-section-tag="${safeTag}" data-section-index="${index}" onclick="jumpToFocusedSongSection(this.dataset.sectionTag, this.dataset.sectionIndex)">${safeLabel}</button>`;
         }).join('');
         sectionNavEl.classList.add('has-items');
+        layoutSectionNav();
       };
       if (!isFocusedWorkspaceMode()) {
         titleEl.textContent = 'Workspace';
@@ -2541,12 +2691,19 @@
       const nav = document.getElementById('focused-editor-section-nav');
       if (!nav) return;
       const target = String(tag || '').trim();
-      nav.querySelectorAll('.focused-section-chip').forEach((chip) => {
-        const on = !!target && chip.dataset.sectionTag === target;
-        chip.classList.toggle('active', on);
-        if (on) chip.setAttribute('aria-current', 'true');
-        else chip.removeAttribute('aria-current');
-      });
+      const mark = (root) => {
+        root.querySelectorAll('.focused-section-chip').forEach((chip) => {
+          if (chip.classList.contains('focused-section-more')) return;
+          const on = !!target && chip.dataset.sectionTag === target;
+          chip.classList.toggle('active', on);
+          if (on) chip.setAttribute('aria-current', 'true');
+          else chip.removeAttribute('aria-current');
+        });
+      };
+      mark(nav);
+      const pop = document.getElementById('focused-section-overflow-popover');
+      if (pop) mark(pop);
+      syncSectionOverflowActive();
     }
 
     // The chips are a section jump. On the button page they scroll the list; on
@@ -2611,9 +2768,43 @@
 
     function setupSongSectionNav() {
       const container = document.getElementById('lyric-buttons');
-      if (!container || container.dataset.sectionNavBound === '1') return;
-      container.dataset.sectionNavBound = '1';
-      container.addEventListener('scroll', syncActiveSectionChipFromScroll, { passive: true });
+      if (container && container.dataset.sectionNavBound !== '1') {
+        container.dataset.sectionNavBound = '1';
+        container.addEventListener('scroll', syncActiveSectionChipFromScroll, { passive: true });
+      }
+      const nav = document.getElementById('focused-editor-section-nav');
+      if (nav && nav.dataset.sectionOverflowBound !== '1') {
+        nav.dataset.sectionOverflowBound = '1';
+        if (typeof ResizeObserver === 'function') {
+          let lastWidth = nav.clientWidth;
+          const ro = new ResizeObserver(() => {
+            const width = nav.clientWidth;
+            if (width === lastWidth) return;
+            lastWidth = width;
+            closeSectionOverflowPopover();
+            layoutSectionNav();
+          });
+          ro.observe(nav);
+        }
+        window.addEventListener('resize', () => {
+          closeSectionOverflowPopover();
+          layoutSectionNav();
+        });
+      }
+      if (!window.__sectionOverflowDismissBound) {
+        window.__sectionOverflowDismissBound = true;
+        document.addEventListener('click', (event) => {
+          if (!sectionNavOverflowOpen) return;
+          const pop = document.getElementById('focused-section-overflow-popover');
+          const more = document.querySelector('#focused-editor-section-nav .focused-section-more');
+          if (pop && pop.contains(event.target)) return;
+          if (more && more.contains(event.target)) return;
+          closeSectionOverflowPopover();
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && sectionNavOverflowOpen) closeSectionOverflowPopover();
+        });
+      }
     }
 
     function shouldUseDockedSidebarLayout() {
