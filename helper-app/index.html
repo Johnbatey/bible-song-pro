@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bible Song Pro Ai Helper</title>
+  <title>Bible Song Pro AI Helper</title>
   <style>
     /* The helper borrows the panel's own faces so the two windows read as one
        instrument: Inter for the interface, Source Serif 4 for the one voice
@@ -65,8 +65,13 @@
 
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    }
 
-      /* Names the engine code paints with, kept pointing at the tokens above. */
+    /* Names the engine code paints with, kept pointing at the tokens above.
+       They live on body, not :root, so they resolve against the theme's own
+       values: on :root they froze at the dark palette and the light theme
+       painted "Bundled model loads…" in near-white on white. */
+    body {
       --muted: var(--ink-2);
       --danger: var(--fault);
       --success: var(--ok);
@@ -433,6 +438,13 @@
       overflow: hidden;
       border-top: 1px solid var(--line);
     }
+    /* With nothing heard yet the tape holds one short paragraph, so it takes
+       only the height that paragraph needs and the drawer moves up under the
+       transport. The first line it hears gives it back its full band. */
+    .tape.is-empty {
+      flex: 0 0 auto;
+      min-height: 0;
+    }
     .log {
       flex: 1;
       display: flex;
@@ -658,7 +670,7 @@
     }
     .remote-body {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--s3);
       align-items: start;
     }
@@ -705,21 +717,30 @@
       text-overflow: ellipsis;
     }
     .url-row .compact { min-height: 32px; }
+    /* The QR is a setup-time object in a during-service window, so it stays
+       behind a disclosure and small: 72px of tile, not a 124px white square
+       pulling the eye off the state word. */
+    .qr-row {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+    }
     .qr-wrap {
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 7px;
+      padding: 3px;
       background: var(--raised);
       border: 1px solid var(--line);
       border-radius: var(--r);
     }
+    .qr-wrap[hidden] { display: none; }
     .qr-wrap img {
       display: block;
-      width: 108px;
-      height: 108px;
-      padding: 5px;
-      border-radius: 4px;
+      width: 64px;
+      height: 64px;
+      padding: 4px;
+      border-radius: 3px;
       background: #ffffff;
       object-fit: contain;
     }
@@ -732,9 +753,10 @@
     /* ---- Status bar -------------------------------------------------- */
     .statusbar {
       flex: 0 0 auto;
-      display: grid;
-      grid-template-columns: 1fr auto;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: space-between;
       gap: 2px var(--s3);
       padding: 6px var(--s4) 8px;
       border-top: 1px solid var(--line);
@@ -753,15 +775,17 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      justify-self: end;
     }
+    /* The update check is background housekeeping; it only earns a place in the
+       status bar when there is an update to act on. */
+    .updates[hidden] { display: none; }
     #helper-update-status {
       font-size: 10px;
       color: var(--ink-3);
       white-space: nowrap;
     }
     #helper-update-notes {
-      grid-column: 1 / -1;
+      flex: 1 0 100%;
       max-height: 54px;
       overflow: auto;
       padding: 6px 8px;
@@ -781,16 +805,6 @@
       border-bottom: 1px solid var(--line-strong);
     }
     .author a:hover { color: var(--ink); }
-    .relay {
-      justify-self: end;
-      font-family: var(--font-signal);
-      font-size: 9px;
-      color: var(--ink-3);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 190px;
-    }
 
     @media (prefers-reduced-motion: reduce) {
       body.is-live .state-rule { animation: none; }
@@ -913,7 +927,7 @@
             </div>
 
             <div class="row" id="local-status-row" style="display:none">
-              <div id="local-model-status">No local model loaded yet.</div>
+              <div id="local-model-status">Bundled model loads when you press Start.</div>
               <div id="local-model-progress" style="display:none">
                 <div id="local-model-progress-fill" style="width:0"></div>
               </div>
@@ -950,7 +964,6 @@
           <div class="block-body">
             <div class="remote-host" id="mobile-host">LAN host: detecting…</div>
             <div class="remote-body">
-              <div class="qr-wrap"><img id="mobile-qr" alt="QR code for the selected remote target"></div>
               <div class="remote-detail">
                 <div class="segmented">
                   <button type="button" id="mobile-target-control" class="active">Control</button>
@@ -961,7 +974,11 @@
                   <input id="mobile-url" readonly value="" aria-label="Remote connect URL">
                   <button type="button" class="ghost compact" id="mobile-copy">Copy</button>
                 </div>
-                <p class="hint">Scan with a phone or tablet on the same Wi-Fi, or copy the URL to a computer.</p>
+                <div class="qr-row">
+                  <button type="button" class="ghost compact" id="mobile-qr-toggle" aria-expanded="false" aria-controls="mobile-qr-wrap">Show QR</button>
+                  <div class="qr-wrap" id="mobile-qr-wrap" hidden><img id="mobile-qr" alt="QR code for the selected remote target"></div>
+                </div>
+                <p class="hint">Copy the URL to a computer, or show the QR to scan with a phone or tablet on the same Wi-Fi.</p>
               </div>
             </div>
           </div>
@@ -972,7 +989,7 @@
 
   <footer class="statusbar">
     <span class="engine-state" id="engine-label">Local</span>
-    <div class="updates">
+    <div class="updates" id="helper-updates" hidden>
       <span id="helper-update-status">Updates: idle</span>
       <button id="helper-update-check" class="ghost micro" type="button">Check</button>
       <button id="helper-update-download" class="ghost micro" type="button" style="display:none">Download</button>
@@ -980,7 +997,6 @@
     </div>
     <span id="helper-update-notes" style="display:none"></span>
     <span class="author">Author: <a href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a></span>
-    <span class="relay" id="relay-url">ws://127.0.0.1:5511</span>
   </footer>
 
 <script src="../js/panel/bible-reference.js"></script>
@@ -1038,6 +1054,8 @@
       mobileUrl: document.getElementById('mobile-url'),
       mobileCopy: document.getElementById('mobile-copy'),
       mobileQr: document.getElementById('mobile-qr'),
+      mobileQrToggle: document.getElementById('mobile-qr-toggle'),
+      mobileQrWrap: document.getElementById('mobile-qr-wrap'),
       mobileTargetControl: document.getElementById('mobile-target-control'),
       mobileTargetDisplay: document.getElementById('mobile-target-display'),
       mobileTargetRemote: document.getElementById('mobile-target-remote'),
@@ -1059,6 +1077,7 @@
       inputModeNote: document.getElementById('input-mode-note'),
       remoteDevicesChip: document.getElementById('remote-devices-chip'),
       remoteMicChip: document.getElementById('remote-mic-chip'),
+      updates: document.getElementById('helper-updates'),
       updateStatus: document.getElementById('helper-update-status'),
       updateNotes: document.getElementById('helper-update-notes'),
       updateCheckBtn: document.getElementById('helper-update-check'),
@@ -1081,6 +1100,11 @@
         else if (state === 'error') els.updateStatus.textContent = `Updates: ${(payload && payload.message) ? String(payload.message) : 'error'}`;
         else els.updateStatus.textContent = 'Updates: idle';
       }
+      /* The status bar names the engine and the author. An update check is
+         housekeeping, so it only appears once there is something to act on. */
+      if (els.updates) {
+        els.updates.hidden = !(state === 'available' || state === 'downloading' || state === 'downloaded');
+      }
       if (els.updateNotes) {
         if (releaseNotes && (state === 'available' || state === 'downloaded')) {
           els.updateNotes.style.display = '';
@@ -1098,10 +1122,6 @@
     }
 
     const relay = new RelayClient(RELAY_URL);
-    if (els.engineLabel) {
-      const relayLabel = document.getElementById('relay-url');
-      if (relayLabel) relayLabel.textContent = RELAY_URL;
-    }
     let engine = null;
     let running = false;
     let lastScriptureRef = '';
@@ -1269,12 +1289,28 @@
       els.mobileTargetRemote.classList.toggle('active', mobileTarget === 'remote');
       const url = mobileUrls[mobileTarget] || '';
       els.mobileUrl.value = url;
+      renderMobileQr();
+    }
+
+    /* The QR is fetched only once someone asks to see it, so opening the window
+       no longer reaches out to the image service for a code nobody looked at. */
+    function renderMobileQr() {
+      if (!els.mobileQr || !els.mobileQrWrap) return;
+      if (els.mobileQrWrap.hasAttribute('hidden')) return;
+      const url = mobileUrls[mobileTarget] || '';
       const qrUrl = url ? `https://quickchart.io/qr?size=220&margin=1&text=${encodeURIComponent(url)}` : '';
-      if (qrUrl) {
-        els.mobileQr.src = qrUrl;
-      } else {
-        els.mobileQr.removeAttribute('src');
-      }
+      if (qrUrl) els.mobileQr.src = qrUrl;
+      else els.mobileQr.removeAttribute('src');
+    }
+
+    function toggleMobileQr() {
+      if (!els.mobileQrWrap || !els.mobileQrToggle) return;
+      const open = els.mobileQrWrap.hasAttribute('hidden');
+      if (open) els.mobileQrWrap.removeAttribute('hidden');
+      else els.mobileQrWrap.setAttribute('hidden', '');
+      els.mobileQrToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      els.mobileQrToggle.textContent = open ? 'Hide QR' : 'Show QR';
+      if (open) renderMobileQr();
     }
 
     async function copyMobileUrl() {
@@ -1322,7 +1358,14 @@
           display: `${base}/BSP_display.html?hostMode=obs&relay=ws://${host}:${relayPort}`,
           remote: `${base}/helper-app/index.html?remoteControl=1&relay=${encodeURIComponent(`ws://${host}:${relayPort}`)}`
         };
-        els.mobileHost.textContent = `LAN host: ${host} (${(info?.availableHosts || []).join(', ')})`;
+        /* Only a real LAN address is worth naming: the loopback is always in the
+           list, and printing it beside itself read as "127.0.0.1 ( )". */
+        const lanHosts = (Array.isArray(info?.availableHosts) ? info.availableHosts : [])
+          .filter((h) => h && h !== '127.0.0.1' && h !== 'localhost');
+        const others = lanHosts.filter((h) => h !== host);
+        if (!lanHosts.length) els.mobileHost.textContent = `LAN host: ${host} · no network`;
+        else if (!others.length) els.mobileHost.textContent = `LAN host: ${host}`;
+        else els.mobileHost.textContent = `LAN host: ${host} (also ${others.join(', ')})`;
       } catch (e) {
         els.mobileHost.textContent = `LAN host: unavailable (${e && e.message ? e.message : 'error'})`;
       }
@@ -1464,6 +1507,19 @@
       els.log.appendChild(node);
       els.log.scrollTop = els.log.scrollHeight;
       while (els.log.children.length > 200) els.log.removeChild(els.log.firstChild);
+      syncTapeEmpty();
+    }
+
+    /* The tape only holds its full band once it has something to show; with
+       nothing heard yet it shrinks to its hint and the drawer moves up. */
+    function syncTapeEmpty() {
+      const tape = els.log && els.log.closest('.tape');
+      if (tape) tape.classList.toggle('is-empty', els.log.children.length === 0);
+    }
+
+    function clearLog() {
+      els.log.innerHTML = '';
+      syncTapeEmpty();
     }
 
     const ENGINE_LABELS = { local: 'Local', deepgram: 'Cloud', stub: 'Stub' };
@@ -1906,7 +1962,7 @@
         return;
       }
       if (action === 'clearLog') {
-        els.log.innerHTML = '';
+        clearLog();
         publishHelperState('clearLog');
       }
     }
@@ -2151,8 +2207,9 @@
     function updateLocalModelUi(state, progress, message, level) {
       localModelState = String(state || 'idle');
       localModelProgress = Math.max(0, Math.min(100, Math.round(progress || 0)));
+      const bundled = isBundledModel(els.localModelSelect.value);
       const stateLabels = {
-        idle:        'No local model loaded yet.',
+        idle:        bundled ? 'Bundled model loads when you press Start.' : 'Press Start to load this model.',
         downloading: 'Downloading… ' + Math.max(0, Math.min(100, Math.round(progress || 0))) + '%',
         loading:     message || 'Initializing model…',
         /* The message names the recogniser that is open, or says which model
@@ -2433,15 +2490,17 @@
       else startEngine();
     });
     els.clearBtn.addEventListener('click', () => {
-      els.log.innerHTML = '';
+      clearLog();
       if (REMOTE_CONTROL_MODE) sendRemoteHelperControl('clearLog');
       else publishHelperState('clearLog');
     });
     els.mobileCopy.addEventListener('click', copyMobileUrl);
+    if (els.mobileQrToggle) els.mobileQrToggle.addEventListener('click', toggleMobileQr);
     els.mobileTargetControl.addEventListener('click', () => setMobileTarget('control'));
     els.mobileTargetDisplay.addEventListener('click', () => setMobileTarget('display'));
     els.mobileTargetRemote.addEventListener('click', () => setMobileTarget('remote'));
     loadMobileConnectInfo();
+    syncTapeEmpty();
     if (REMOTE_CONTROL_MODE) {
       const status = usesDesktopControlMode()
         ? 'desktop control mode active: using desktop API key + desktop mic list'

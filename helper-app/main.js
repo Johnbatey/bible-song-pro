@@ -11,7 +11,7 @@ const parakeetDownload = require('./parakeet-download.cjs');
 // The helper shares package.json with the main BSP app, so without a
 // distinct name they would fight over the same single-instance lock
 // and userData dir. Override before any app event fires.
-app.setName('Bible Song Pro Ai Helper');
+app.setName('Bible Song Pro AI Helper');
 app.setPath('userData', path.join(app.getPath('appData'), 'BSP AI Helper'));
 
 // ---------------------------------------------------------------------------
@@ -461,7 +461,7 @@ function createWindow() {
     height: 820,
     minWidth: 490,
     minHeight: 820,
-    title: 'Bible Song Pro Ai Helper',
+    title: 'Bible Song Pro AI Helper',
     backgroundColor: '#0c0b0b',
     autoHideMenuBar: true,
     show: !startHidden,
