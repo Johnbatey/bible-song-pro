@@ -431,19 +431,11 @@
 
     /* ---- Tape: what it heard ---------------------------------------- */
     .tape {
-      flex: 3 1 160px;
+      flex: 1 1 auto;
       min-height: 120px;
-      max-height: 280px;
       display: flex;
       overflow: hidden;
       border-top: 1px solid var(--line);
-    }
-    /* With nothing heard yet the tape holds one short paragraph, so it takes
-       only the height that paragraph needs and the drawer moves up under the
-       transport. The first line it hears gives it back its full band. */
-    .tape.is-empty {
-      flex: 0 0 auto;
-      min-height: 0;
     }
     .log {
       flex: 1;
@@ -497,9 +489,14 @@
     .log .entry.info .text { color: var(--ink-3); }
 
     /* ---- Drawer: everything you set up ------------------------------ */
+    /* The drawer hugs its content against the footer, so the tape takes the
+       height the blocks do not use. The max-height keeps the 120px tape floor
+       intact when the drawer is fully expanded: 44 titlebar + 132 console +
+       29 footer + 120 tape minimum = 325. */
     .drawer {
-      flex: 1 1 auto;
+      flex: 0 0 auto;
       min-height: 0;
+      max-height: calc(100vh - 325px);
       overflow-y: auto;
       display: grid;
       gap: 6px;
@@ -1507,19 +1504,10 @@
       els.log.appendChild(node);
       els.log.scrollTop = els.log.scrollHeight;
       while (els.log.children.length > 200) els.log.removeChild(els.log.firstChild);
-      syncTapeEmpty();
-    }
-
-    /* The tape only holds its full band once it has something to show; with
-       nothing heard yet it shrinks to its hint and the drawer moves up. */
-    function syncTapeEmpty() {
-      const tape = els.log && els.log.closest('.tape');
-      if (tape) tape.classList.toggle('is-empty', els.log.children.length === 0);
     }
 
     function clearLog() {
       els.log.innerHTML = '';
-      syncTapeEmpty();
     }
 
     const ENGINE_LABELS = { local: 'Local', deepgram: 'Cloud', stub: 'Stub' };
@@ -2500,7 +2488,6 @@
     els.mobileTargetDisplay.addEventListener('click', () => setMobileTarget('display'));
     els.mobileTargetRemote.addEventListener('click', () => setMobileTarget('remote'));
     loadMobileConnectInfo();
-    syncTapeEmpty();
     if (REMOTE_CONTROL_MODE) {
       const status = usesDesktopControlMode()
         ? 'desktop control mode active: using desktop API key + desktop mic list'
