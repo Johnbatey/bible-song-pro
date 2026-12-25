@@ -14825,6 +14825,67 @@
       cursor: not-allowed;
     }
 
+    /* Shadow level, blur, opacity and colour controls resolve from the same
+       theme tokens as the rest of the sheet. */
+    #settingsModal .shadow-details {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    #settingsModal .shadow-details .settings-label {
+      margin-bottom: 0;
+    }
+
+    #settingsModal .shadow-details .segmented-picker {
+      background: var(--bsp-control) !important;
+      border-color: var(--bsp-border) !important;
+    }
+
+    #settingsModal .shadow-details .segmented-picker .seg-btn {
+      color: var(--bsp-text-muted) !important;
+    }
+
+    #settingsModal .shadow-details .segmented-picker .seg-btn.active {
+      background: var(--bsp-accent) !important;
+      color: var(--bsp-accent-ink) !important;
+    }
+
+    #settingsModal .shadow-details .settings-slider {
+      --shadow-track-fill: var(--bsp-accent);
+      --shadow-track-rest: var(--bsp-border-strong);
+      --shadow-thumb-bg: var(--bsp-text);
+      --shadow-thumb-border: var(--bsp-control);
+      background: var(--bsp-border-strong) !important;
+    }
+
+    #settingsModal .shadow-details .settings-slider::-webkit-slider-runnable-track {
+      background: linear-gradient(90deg, var(--shadow-track-fill) var(--slider-fill), var(--shadow-track-rest) var(--slider-fill)) !important;
+    }
+
+    #settingsModal .shadow-details .settings-slider::-webkit-slider-thumb {
+      background: var(--shadow-thumb-bg) !important;
+      border-color: var(--shadow-thumb-border) !important;
+      box-shadow: none !important;
+    }
+
+    #settingsModal .shadow-details .color-row input[type="text"] {
+      background: var(--bsp-control) !important;
+      border-color: var(--bsp-border) !important;
+      color: var(--bsp-text) !important;
+    }
+
+    #settingsModal .shadow-details .color-row input[type="text"]:focus {
+      border-color: var(--bsp-accent) !important;
+      box-shadow: 0 0 0 3px var(--bsp-focus-ring) !important;
+    }
+
+    #settingsModal .shadow-details .color-row input[type="color"] {
+      border-color: var(--bsp-border-strong) !important;
+      box-shadow: inset 0 0 0 1px var(--bsp-control);
+    }
+
     @media (max-width: 760px) {
       #settingsModal .settings-row,
       #settingsModal .settings-row.keep-two-cols,

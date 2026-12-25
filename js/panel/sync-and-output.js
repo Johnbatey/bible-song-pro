@@ -1705,9 +1705,9 @@
       const textColor = ui.textColor;
       const refColor = ui.refColor;
       const refBgColor = ui.refBgColor;
-      const verseShadowStyle = verseShadowEnabled ?
-        'text-shadow:0 10px 28px rgba(0,0,0,0.55);' :
-        'text-shadow:none;';
+      const verseShadowStyle = (typeof getShadowCss === 'function')
+        ? getShadowCss('verse')
+        : (verseShadowEnabled ? 'text-shadow:0 10px 28px rgba(0,0,0,0.55);' : 'text-shadow:none;');
       const showVerseNos = ui.showVerseNos;
       let verseRaw = p.text;
       if (!showVerseNos) {
