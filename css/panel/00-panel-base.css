@@ -14990,6 +14990,42 @@
       white-space: nowrap;
     }
 
+    /* Full-screen position offsets use the same stepper as the lower third,
+       painted from the theme tokens so the new control reads on every theme. */
+    #settingsModal #fs-offset-field .position-offset-axis,
+    #settingsModal #fs-offset-field .position-offset-unit {
+      color: var(--bsp-text-muted) !important;
+    }
+
+    #settingsModal #fs-offset-field .position-offset-input-wrap {
+      background: var(--bsp-control) !important;
+      border-color: var(--bsp-border) !important;
+    }
+
+    #settingsModal #fs-offset-field .position-offset-input {
+      color: var(--bsp-text) !important;
+    }
+
+    #settingsModal #fs-offset-field .position-offset-input-wrap:focus-within {
+      border-color: var(--bsp-accent) !important;
+      box-shadow: 0 0 0 3px var(--bsp-focus-ring) !important;
+    }
+
+    #settingsModal #fs-offset-field .position-offset-stepper {
+      background: var(--bsp-control) !important;
+      border-color: var(--bsp-border) !important;
+    }
+
+    #settingsModal #fs-offset-field .position-offset-stepper button {
+      background: var(--bsp-control) !important;
+      color: var(--bsp-text) !important;
+    }
+
+    #settingsModal #fs-offset-field .position-offset-stepper button:hover {
+      background: var(--bsp-control-hover) !important;
+      color: var(--bsp-text) !important;
+    }
+
     @media (max-width: 760px) {
       #settingsModal .settings-row,
       #settingsModal .settings-row.keep-two-cols,

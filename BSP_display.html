@@ -893,6 +893,14 @@
       return Math.max(-1200, Math.min(1200, Number(d && d.ltOffsetX) || 0));
     }
 
+    function getFsOffsetX(d) {
+      return Math.max(-1200, Math.min(1200, Number(d && d.fsOffsetX) || 0));
+    }
+
+    function getFsOffsetY(d) {
+      return Math.max(-1200, Math.min(1200, Number(d && d.fsOffsetY) || 0));
+    }
+
     function getLtBorderRadius(d) {
       return Math.max(0, Math.min(240, Number(d && d.ltBorderRadius) || 0));
     }
@@ -2186,7 +2194,11 @@
         elements.txt.style.height = '100%';
         const fullPadLR = Math.max(0, Number(d.padLRFull ?? d.padLR ?? 5));
         elements.txt.style.padding = `0 ${fullPadLR}%`;
-        elements.txt.style.transform = 'none';
+        const fsOffsetX = getFsOffsetX(d);
+        const fsOffsetY = getFsOffsetY(d);
+        elements.txt.style.transform = (fsOffsetX || fsOffsetY)
+          ? `translate(${fsOffsetX}px, ${fsOffsetY}px)`
+          : 'none';
         elements.txt.style.display = 'flex';
         elements.txt.style.alignItems = (hAlign === 'left') ? 'flex-start' : (hAlign === 'right') ? 'flex-end' : (hAlign === 'justify' ? 'stretch' : 'center');
         elements.txt.style.justifyContent = (vAlign === 'top') ? 'flex-start' : (vAlign === 'bottom' ? 'flex-end' : 'center');

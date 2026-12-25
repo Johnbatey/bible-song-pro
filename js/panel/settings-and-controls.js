@@ -109,7 +109,7 @@
     }
 
     function initializePositionOffsetControls() {
-      ['lt-offset-x', 'lt-offset-y'].forEach((id) => {
+      ['lt-offset-x', 'lt-offset-y', 'fs-offset-x', 'fs-offset-y'].forEach((id) => {
         const input = document.getElementById(id);
         if (!input) return;
         if (!input.dataset.offsetBound) {

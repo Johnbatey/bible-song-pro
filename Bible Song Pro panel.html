@@ -1857,6 +1857,45 @@
               </div>
               <input type="range" id="pad-lr-full" min="0" max="20" step="1" value="5" class="settings-slider" oninput="updateSliderValue(this,'%');onAnyControlChange()">
             </div>
+              <div class="settings-field" id="fs-offset-field">
+          <label class="settings-label">Position</label>
+          <div class="position-offset-group">
+            <div class="position-offset-row">
+              <span class="position-offset-axis">X.</span>
+              <div class="position-offset-control">
+                <div class="position-offset-input-wrap">
+                  <input type="number" id="fs-offset-x" class="position-offset-input" min="-1200" max="1200" step="5" value="0">
+                  <span class="position-offset-unit">px</span>
+                </div>
+                <div class="position-offset-stepper">
+                  <button type="button" onclick="stepPositionOffset('fs-offset-x', 5)" aria-label="Increase full screen horizontal offset">
+                    <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M2 6L6 2L10 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <button type="button" onclick="stepPositionOffset('fs-offset-x', -5)" aria-label="Decrease full screen horizontal offset">
+                    <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M2 2L6 6L10 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="position-offset-row">
+              <span class="position-offset-axis">Y.</span>
+              <div class="position-offset-control">
+                <div class="position-offset-input-wrap">
+                  <input type="number" id="fs-offset-y" class="position-offset-input" min="-1200" max="1200" step="5" value="0">
+                  <span class="position-offset-unit">px</span>
+                </div>
+                <div class="position-offset-stepper">
+                  <button type="button" onclick="stepPositionOffset('fs-offset-y', 5)" aria-label="Increase full screen vertical offset">
+                    <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M2 6L6 2L10 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <button type="button" onclick="stepPositionOffset('fs-offset-y', -5)" aria-label="Decrease full screen vertical offset">
+                    <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M2 2L6 6L10 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
               <div class="settings-row">
               <div class="settings-field" style="flex:1" id="full-ref-position-field">
                 <label class="settings-label" data-i18n="settings_reference_position">Ref. Position</label>

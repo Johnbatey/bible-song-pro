@@ -1070,6 +1070,14 @@
         const ltOffsetXEl = document.getElementById('lt-offset-x');
         if (ltOffsetXEl) ltOffsetXEl.value = ui.ltOffsetX;
       }
+      if (ui.fsOffsetX != null) {
+        const fsOffsetXEl = document.getElementById('fs-offset-x');
+        if (fsOffsetXEl) fsOffsetXEl.value = ui.fsOffsetX;
+      }
+      if (ui.fsOffsetY != null) {
+        const fsOffsetYEl = document.getElementById('fs-offset-y');
+        if (fsOffsetYEl) fsOffsetYEl.value = ui.fsOffsetY;
+      }
       if (ui.ltBorderRadius != null) {
         const ltRadiusEl = document.getElementById('lt-border-radius');
         if (ltRadiusEl) ltRadiusEl.value = ui.ltBorderRadius;

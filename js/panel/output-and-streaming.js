@@ -779,6 +779,11 @@
           fullText.style.textAlign = (hAlign === 'justify') ? 'left' : hAlign;
           fullText.style.fontSize = String(Math.max(1, Number(data.fontSizeFull || 40))) + 'pt';
           fullText.style.textTransform = String(data.fullTextTransform || 'none');
+          const fsOffsetX = Math.max(-1200, Math.min(1200, Number(data.fsOffsetX) || 0));
+          const fsOffsetY = Math.max(-1200, Math.min(1200, Number(data.fsOffsetY) || 0));
+          fullText.style.transform = (fsOffsetX || fsOffsetY)
+            ? 'translate(' + fsOffsetX + 'px, ' + fsOffsetY + 'px)'
+            : 'none';
           setTypography(data, fullText);
         } else {
           const isBible = !!data.isBible;

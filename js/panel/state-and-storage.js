@@ -934,6 +934,8 @@
       'ltScalePct',
       'ltOffsetX',
       'ltOffsetY',
+      'fsOffsetX',
+      'fsOffsetY',
       'ltBorderRadius',
       'padLRFull',
       'padLRLT',
@@ -1014,6 +1016,8 @@
         ltScalePct: document.getElementById('lt-scale-pct')?.value,
         ltOffsetX: document.getElementById('lt-offset-x')?.value,
         ltOffsetY: document.getElementById('lt-offset-y')?.value,
+        fsOffsetX: document.getElementById('fs-offset-x')?.value,
+        fsOffsetY: document.getElementById('fs-offset-y')?.value,
         ltBorderRadius: document.getElementById('lt-border-radius')?.value,
         padLRFull: document.getElementById('pad-lr-full')?.value ?? 5,
         padLRLT: document.getElementById('pad-lr-lt')?.value ?? 5,
@@ -1051,6 +1055,8 @@
           ltScalePct: 100,
           ltOffsetX: 0,
           ltOffsetY: 0,
+          fsOffsetX: 0,
+          fsOffsetY: 0,
           ltBorderRadius: 6,
           hAlignLTBible: 'center',
           vAlignLTBible: 'middle',
@@ -1064,6 +1070,8 @@
           ltWidthPct: 75,
           ltOffsetX: 0,
           ltOffsetY: 0,
+          fsOffsetX: 0,
+          fsOffsetY: 0,
           ltBorderRadius: 6,
           bgOpacityFull: 100,
           bgOpacityLT: 100
@@ -1329,6 +1337,8 @@
       if (next.ltScalePct != null && document.getElementById('lt-scale-pct-value')) document.getElementById('lt-scale-pct-value').textContent = `${next.ltScalePct}%`;
       if (next.ltOffsetX != null && document.getElementById('lt-offset-x')) document.getElementById('lt-offset-x').value = next.ltOffsetX;
       if (next.ltOffsetY != null && document.getElementById('lt-offset-y')) document.getElementById('lt-offset-y').value = next.ltOffsetY;
+      if (next.fsOffsetX != null && document.getElementById('fs-offset-x')) document.getElementById('fs-offset-x').value = next.fsOffsetX;
+      if (next.fsOffsetY != null && document.getElementById('fs-offset-y')) document.getElementById('fs-offset-y').value = next.fsOffsetY;
       if (next.ltBorderRadius != null && document.getElementById('lt-border-radius')) document.getElementById('lt-border-radius').value = next.ltBorderRadius;
       if (next.ltBorderRadius != null && document.getElementById('lt-border-radius-value')) document.getElementById('lt-border-radius-value').textContent = `${next.ltBorderRadius}px`;
       if (next.bgType && document.getElementById('bg-type')) document.getElementById('bg-type').value = next.bgType;
@@ -1586,6 +1596,8 @@
         ltScalePct: document.getElementById('lt-scale-pct')?.value || 100,
         ltOffsetY: document.getElementById('lt-offset-y')?.value || 0,
         ltOffsetX: document.getElementById('lt-offset-x')?.value || 0,
+        fsOffsetX: document.getElementById('fs-offset-x')?.value || 0,
+        fsOffsetY: document.getElementById('fs-offset-y')?.value || 0,
         ltBorderRadius: document.getElementById('lt-border-radius')?.value || 0,
         bgToggle: document.getElementById('bg-toggle').checked,
         hAlignFullRef: fullRefHAlign,
