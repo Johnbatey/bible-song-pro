@@ -1580,6 +1580,7 @@
         showSongSolfaNotes: document.getElementById('show-song-solfa-notes')?.checked !== false,
         showSongCategoryName: document.getElementById('show-song-category-name')?.checked !== false,
         displaySongSections: document.getElementById('display-song-sections')?.checked === true,
+        carouselLyrics: document.getElementById('carousel-lyrics')?.checked !== false,
         songBilingualEnabled: document.getElementById('song-bilingual-enabled')?.checked === true,
         songDisplayMode: document.getElementById('song-display-mode')?.value || DEFAULT_SONG_BILINGUAL_SETTINGS.displayMode,
         songTranslationMode: document.getElementById('song-translation-mode')?.value || DEFAULT_SONG_BILINGUAL_SETTINGS.translationMode,

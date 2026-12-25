@@ -638,6 +638,79 @@
       width: 100%;
     }
 
+    /* Vertical carousel lyrics: the stack is a column of rows, the active row
+       sits at the focus, and advancing translates the track by one row height.
+       The ink is the theme's text colour (--carousel-ink, set from the payload)
+       and the dimming is that same ink at reduced opacity, so every theme reads
+       the same way without a hard-coded colour. */
+    #text-container.carousel-mode {
+      --carousel-duration: 500ms;
+      --carousel-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #text-container.carousel-mode .text-anim-content.carousel-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .carousel-viewport {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .carousel-viewport.carousel-masked {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 18%, #000 82%, rgba(0, 0, 0, 0.35) 93%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 18%, #000 82%, rgba(0, 0, 0, 0.35) 93%, transparent 100%);
+    }
+
+    .carousel-track {
+      position: relative;
+      width: 100%;
+      will-change: transform;
+      transition: transform var(--carousel-duration, 500ms) var(--carousel-ease, cubic-bezier(0.16, 1, 0.3, 1));
+    }
+
+    .carousel-track.carousel-no-transition {
+      transition: none !important;
+    }
+
+    .carousel-row {
+      display: flow-root;
+      width: 100%;
+      box-sizing: border-box;
+      color: var(--carousel-ink, currentColor);
+      opacity: 0.42;
+      transform: scale(0.86);
+      transform-origin: center center;
+      transition: opacity var(--carousel-duration, 500ms) var(--carousel-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+                  transform var(--carousel-duration, 500ms) var(--carousel-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+                  color var(--carousel-duration, 500ms) var(--carousel-ease, cubic-bezier(0.16, 1, 0.3, 1));
+    }
+
+    .carousel-row.is-active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .carousel-row .jo-body {
+      display: block;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .carousel-track,
+      .carousel-row {
+        transition: none !important;
+      }
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
