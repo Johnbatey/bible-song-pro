@@ -14886,6 +14886,110 @@
       box-shadow: inset 0 0 0 1px var(--bsp-control);
     }
 
+    /* Media library grid for background image and video, drawn from the
+       media workspace's imported items and the same theme tokens. */
+    #settingsModal .bg-library {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    #settingsModal .bg-library-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #settingsModal .bg-library-head .settings-label {
+      margin-bottom: 0;
+    }
+
+    #settingsModal .bg-library-import {
+      height: 30px !important;
+      padding: 0 10px !important;
+      border-radius: var(--bsp-r-max) !important;
+      background: var(--bsp-control) !important;
+      border: 1px solid var(--bsp-border-strong) !important;
+      color: var(--bsp-text) !important;
+      font-size: 11.5px !important;
+    }
+
+    #settingsModal .bg-library-import:hover {
+      background: var(--bsp-control-hover) !important;
+      border-color: var(--bsp-accent) !important;
+    }
+
+    #settingsModal .bg-library-empty {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 12px 10px;
+      border: 1px dashed var(--bsp-border);
+      border-radius: var(--bsp-r-max);
+      background: var(--bsp-control);
+      color: var(--bsp-text-muted);
+      font-size: 11.5px;
+    }
+
+    #settingsModal .bg-library-drop-hint {
+      color: var(--bsp-text-muted);
+      font-size: 11px;
+    }
+
+    #settingsModal .bg-library-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+
+    #settingsModal .bg-library-tile {
+      position: relative;
+      padding: 0;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: var(--bsp-control);
+      border: 1px solid var(--bsp-border);
+      border-radius: var(--bsp-r-max);
+      cursor: pointer;
+    }
+
+    #settingsModal .bg-library-tile:hover {
+      border-color: var(--bsp-border-strong);
+    }
+
+    #settingsModal .bg-library-tile.selected {
+      border-color: var(--bsp-accent);
+      box-shadow: 0 0 0 1px var(--bsp-accent);
+    }
+
+    #settingsModal .bg-library-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    #settingsModal .bg-library-name {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 2px 4px;
+      background: var(--bsp-control);
+      border-top: 1px solid var(--bsp-border);
+      color: var(--bsp-text);
+      font-size: 9px;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     @media (max-width: 760px) {
       #settingsModal .settings-row,
       #settingsModal .settings-row.keep-two-cols,

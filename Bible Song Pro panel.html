@@ -1617,6 +1617,14 @@
                             <input type="file" id="bg-image-upload" hidden accept="image/*" onchange="handleBgUpload(this)">
                             <div id="bg-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No image selected</div>
                           </div>
+                          <div class="bg-library" id="bg-image-library" ondragover="event.preventDefault()" ondrop="handleBgLibraryDrop(event,'image')">
+                            <div class="bg-library-head">
+                              <label class="settings-label">Media Library</label>
+                              <button type="button" class="btn bg-library-import" onclick="document.getElementById('bg-image-library-input').click()">Import image…</button>
+                            </div>
+                            <input type="file" id="bg-image-library-input" hidden accept="image/*" multiple onchange="handleBgLibraryImport('image', this)">
+                            <div id="bg-image-library-body"></div>
+                          </div>
                         </div>
             <div id="bg-video-settings" style="display:none">
                           <div class="settings-field">
@@ -1638,6 +1646,14 @@
                             <button class="btn" style="width:100%;background:var(--bg-dark)" onclick="document.getElementById('bg-video-upload').click()">📁 <span data-i18n="settings_upload_video">Upload Video</span></button>
                             <input type="file" id="bg-video-upload" hidden accept="video/*,.mp4,.mpeg,.mpg,.mov,.m4v,.avi,.webm,.ogv,.mkv,.gif" onchange="handleBgVideoUpload(this)">
                             <div id="bg-video-upload-hint" style="font-size:11px;color:var(--text-secondary);text-align:center">No video selected</div>
+                          </div>
+                          <div class="bg-library" id="bg-video-library" ondragover="event.preventDefault()" ondrop="handleBgLibraryDrop(event,'video')">
+                            <div class="bg-library-head">
+                              <label class="settings-label">Media Library</label>
+                              <button type="button" class="btn bg-library-import" onclick="document.getElementById('bg-video-library-input').click()">Import video…</button>
+                            </div>
+                            <input type="file" id="bg-video-library-input" hidden accept="video/*,.mp4,.mpeg,.mpg,.mov,.m4v,.avi,.webm,.ogv,.mkv,.gif" multiple onchange="handleBgLibraryImport('video', this)">
+                            <div id="bg-video-library-body"></div>
                           </div>
             
                           <div >
