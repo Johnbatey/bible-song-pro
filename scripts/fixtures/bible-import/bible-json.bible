@@ -1,0 +1,9 @@
+{
+  "id": "BIBLE_EXT_TEST",
+  "name": "Bible Extension Test",
+  "abbreviation": "BET",
+  "books": {
+    "Genesis": { "1": { "1": "In the beginning God created the heaven and the earth." } },
+    "John": { "3": { "16": "For God so loved the world." } }
+  }
+}
