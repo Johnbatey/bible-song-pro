@@ -565,6 +565,7 @@
         settings_choose_font_file: "Choose Font File",
         settings_text_color: "Text Color",
         settings_bible_reference_color: "Bible Ref. Color",
+        settings_match_verse: "Match verse",
         settings_bible_reference_font_size: "Bible Ref. Font Size (pt)",
         settings_background_type: "Background Type",
         settings_solid_color: "Color",
