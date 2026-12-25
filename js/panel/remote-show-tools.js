@@ -600,7 +600,7 @@
         return;
       }
       if (relaySocket && relayUrl === url && (relaySocket.readyState === WebSocket.OPEN || relaySocket.readyState === WebSocket.CONNECTING)) {
-        updateRelayUi();
+        setRemoteShowConnectionState(relaySocket.readyState === WebSocket.OPEN ? 'connected' : 'connecting');
         return;
       }
       disconnectRelay();

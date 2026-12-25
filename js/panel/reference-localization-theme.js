@@ -413,6 +413,13 @@
         '#extras-panel-body',
         '#new-song-search-results',
         '#auto-lyrics-results',
+        '#remote-show-relay-value',
+        '#remote-show-conn-state',
+        '#remote-show-detected-value',
+        '#remote-show-resolved',
+        '#remote-show-heartbeat',
+        '#remote-show-retry',
+        '#remote-show-last-error',
         '#remote-show-debug-log'
       ].join(',');
       const translateAttr = (el, attrName, sourceName) => {
