@@ -47,7 +47,8 @@
     ];
     const TYPOGRAPHY_SETTINGS_KEYS = [
       'fontFamily',
-      'fontWeight',
+      'fontWeightFull',
+      'fontWeightLT',
       'fontSizeFull',
       'fullTextTransform',
       'ltFontSongs',
@@ -252,6 +253,8 @@
       }
     })();
     let isDisplayOnline = false;
+    let fontWeightFull = '700';
+    let fontWeightLT = '700';
     let ltFontSongs = 30, ltFontBible = 33, ltFontCustom = 38;
     let fullTextTransform = 'uppercase';
     let ltTextTransform = 'uppercase';

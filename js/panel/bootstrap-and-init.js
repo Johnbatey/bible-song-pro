@@ -812,7 +812,13 @@
       renderBibleReferencePicker();
       renderMirrorBibleReferencePicker();
       if (ui.fontFamily) document.getElementById('font-family').value = ui.fontFamily;
-      if (ui.fontWeight) document.getElementById('font-weight').value = ui.fontWeight;
+      const restoredWeightFull = ui.fontWeightFull || ui.fontWeight;
+      const restoredWeightLT = ui.fontWeightLT || ui.fontWeight;
+      if (restoredWeightFull) fontWeightFull = restoredWeightFull;
+      if (restoredWeightLT) fontWeightLT = restoredWeightLT;
+      if (typeof syncFontWeightControlForSettingsTab === 'function') {
+        syncFontWeightControlForSettingsTab(document.querySelector('.sm-sidebar-item.active[data-sm-tab]')?.dataset.smTab);
+      }
       // If there's an active bible and no explicit font set, suggest an appropriate font (fallback to CMGSans)
       if (!ui.fontFamily && activeBibleVersion && bibles[activeBibleVersion] && bibles[activeBibleVersion].length) {
         try {
@@ -4205,6 +4211,27 @@
           el.style.display = el.dataset.settingsMode === tabId ? '' : 'none';
         });
       });
+      syncFontWeightControlForSettingsTab(tabId);
+    }
+
+    function getActiveSettingsTabId() {
+      return document.querySelector('.sm-sidebar-item.active[data-sm-tab]')?.dataset.smTab || '';
+    }
+
+    function syncFontWeightControlForSettingsTab(tabId) {
+      const select = document.getElementById('font-weight');
+      if (!select) return;
+      const mode = tabId === 'lowerthird' ? 'lt' : 'full';
+      select.value = mode === 'lt' ? fontWeightLT : fontWeightFull;
+    }
+
+    function handleFontWeightChange() {
+      const select = document.getElementById('font-weight');
+      if (!select) return;
+      const value = select.value || '700';
+      if (getActiveSettingsTabId() === 'lowerthird') fontWeightLT = value;
+      else fontWeightFull = value;
+      if (typeof onAnyControlChange === 'function') onAnyControlChange();
     }
 
     // Sections in the sheet fold like the reference design's inspector: the

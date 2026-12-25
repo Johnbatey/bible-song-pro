@@ -1590,9 +1590,13 @@
       const liveRefColor = liveSyncRefColor
         ? liveTextColor
         : (liveProjection.refColor || document.getElementById('ref-color')?.value || '#ffffff');
+      const liveFontWeightFull = liveProjection.fontWeightFull || liveProjection.fontWeight || fontWeightFull || '700';
+      const liveFontWeightLT = liveProjection.fontWeightLT || liveProjection.fontWeight || fontWeightLT || '700';
       return {
         fontFamily: liveProjection.fontFamily || document.getElementById('font-family')?.value || '',
-        fontWeight: liveProjection.fontWeight || document.getElementById('font-weight')?.value || '700',
+        fontWeightFull: liveFontWeightFull,
+        fontWeightLT: liveFontWeightLT,
+        fontWeight: liveFontWeightFull,
         fontSizeFull: pickNumber(liveProjection.fontSizeFull, document.getElementById('font-size-val')?.value || DEFAULT_SONG_FULL_FONT),
         lineHeightFull: pickNumber(liveProjection.lineHeightFull, document.getElementById('line-height-full')?.value || 1.1),
         lineHeightLT: pickNumber(liveProjection.lineHeightLT, document.getElementById('line-height-lt')?.value || 1.1),
@@ -1667,7 +1671,9 @@
       const p = passageSnapshot || pages[liveLineCursor]; if (!p) return false;
       const mode = effectiveLiveRatio;
       const fontFamily = ui.fontFamily;
-      const fontWeight = ui.fontWeight;
+      const fontWeightFull = ui.fontWeightFull || ui.fontWeight || '700';
+      const fontWeightLT = ui.fontWeightLT || ui.fontWeight || '700';
+      const fontWeight = mode === 'lt' ? fontWeightLT : fontWeightFull;
       const scheduleFontOverride = (livePointer.source === 'schedule' && liveItem && Number.isFinite(liveItem.fontSizeSnapshot))
         ? Number(liveItem.fontSizeSnapshot)
         : null;
@@ -1947,6 +1953,8 @@
         isBible: livePointer.kind === 'bible',
         fontFamily,
         fontWeight,
+        fontWeightFull,
+        fontWeightLT,
         fontSizeFull: fontSizeFullAdjusted,
         fontSizeLT: fontSizeAdjusted,
         lineHeightFull: lineHeightFullAdjusted,
