@@ -1554,6 +1554,7 @@
       if (!currentItem) return;
       const isBible = getIsBibleItem(currentItem);
       const passageSnapshot = (opts && opts.passageSnapshot) || null;
+      const wordStudy = (opts && opts.wordStudy) || null;
       const scheduleProjectIndex = isCurrentItemFromScheduleList() ? currentIndex : -1;
       if (!isBible && activeRatio === 'custom') {
         activeRatio = 'full';
@@ -1574,7 +1575,9 @@
           version: currentItem.version,
           index: currentIndex,
           source: isScheduleItem ? 'schedule' : 'bible',
-          passageSnapshot
+          passageSnapshot,
+          wordStudy,
+          wordStudySourceRef: (opts && opts.wordStudySourceRef) || ''
         };
       } else {
         livePointer = {
@@ -1582,6 +1585,9 @@
           index: currentIndex,
           source: isScheduleItem ? 'schedule' : 'songs'
         };
+      }
+      if (typeof onWordStudyProjectionChange === 'function') {
+        onWordStudyProjectionChange(wordStudy, (opts && opts.wordStudyReturnTarget) || null);
       }
       liveLineCursor = lineCursor;
       liveLinesPerPage = linesPerPage;

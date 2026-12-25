@@ -223,6 +223,7 @@
 
     let wordStudyPinned = false;
     let wordStudyHoverTimer = 0;
+    let wordStudySourceContext = null;
 
     function wordStudyCardElement() {
       let card = document.getElementById('word-study-card');
@@ -330,6 +331,75 @@
       positionWordStudyCard(clientX, clientY);
     }
 
+    /* The panel's own theme tokens, resolved once and sent with the word study
+       so the display's card follows Skyline, Paperlight, Liquid Glass and the
+       rest without a second copy of the theme table. */
+    function getWordStudyThemeTokens() {
+      const root = document.documentElement;
+      const body = document.body;
+      const rootStyles = getComputedStyle(root);
+      const bodyStyles = getComputedStyle(body);
+      const read = (name, fallback) => {
+        const value = bodyStyles.getPropertyValue(name).trim() || rootStyles.getPropertyValue(name).trim();
+        return value || fallback;
+      };
+      const rawTheme = document.getElementById('theme-select')?.value || 'skyline';
+      const theme = (typeof normalizeThemeId === 'function') ? normalizeThemeId(rawTheme) : rawTheme;
+      const isLight = root.getAttribute('data-theme-mode') === 'light' || theme === 'paperlight' || theme === 'liquid-glass';
+      return {
+        theme,
+        isLight,
+        surface: read('--bsp-surface-raised', read('--bg-panel', '#1c1f26')),
+        border: read('--border', read('--bsp-border', '#2a3343')),
+        text: read('--text', read('--bsp-text', '#ffffff')),
+        textSecondary: read('--text-secondary', read('--bsp-text-secondary', '#a6afc2')),
+        accent: read('--accent', read('--bsp-accent', '#2f6df6')),
+        accentInk: read('--bsp-accent-ink', '#ffffff')
+      };
+    }
+
+    /* The verse a number was clicked in, so taking the study down returns to
+       that verse rather than to whatever was live before. */
+    function captureWordStudySourceContext(tag) {
+      const row = tag && tag.closest ? tag.closest('.lyric-btn') : null;
+      const rawPageIndex = row && row.dataset ? Number(row.dataset.pageIndex) : NaN;
+      const pageIndex = Number.isFinite(rawPageIndex) ? rawPageIndex : lineCursor;
+      let sourceRef = '';
+      if (currentItem && typeof getIsBibleItem === 'function' && getIsBibleItem(currentItem)) {
+        const pages = getPagesFromItem(currentItem, true);
+        const page = pages[Math.max(0, Math.min(pageIndex, pages.length - 1))];
+        if (page) sourceRef = getBibleRefForPage(currentItem, page.raw, page.verseCount);
+      }
+      return {
+        code: tag && tag.dataset ? String(tag.dataset.strongs || '') : '',
+        item: currentItem,
+        index: currentIndex,
+        pageIndex,
+        sourceRef
+      };
+    }
+
+    function getCurrentWordStudySourceRef() {
+      if (!currentItem || typeof getIsBibleItem !== 'function' || !getIsBibleItem(currentItem)) return '';
+      const pages = getPagesFromItem(currentItem, true);
+      const page = pages[Math.max(0, Math.min(lineCursor, pages.length - 1))];
+      return page ? getBibleRefForPage(currentItem, page.raw, page.verseCount) : '';
+    }
+
+    function onWordStudyProjectionChange(wordStudy, returnTarget) {
+      if (!wordStudy) {
+        wordStudySourceContext = null;
+        return;
+      }
+      if (returnTarget && Number.isFinite(returnTarget.pageIndex)) {
+        wordStudySourceContext = {
+          ...(wordStudySourceContext || {}),
+          code: wordStudy.strongs,
+          pageIndex: returnTarget.pageIndex
+        };
+      }
+    }
+
     /* The card is one delegated listener on the verse list: the rows are
        rebuilt on every step, so a listener per tag would be rebuilt with them. */
     function setupWordStudyCard() {
@@ -341,6 +411,7 @@
         const tag = event.target && event.target.closest ? event.target.closest('.strongs-tag') : null;
         if (!tag) return;
         clearTimeout(wordStudyHoverTimer);
+        wordStudySourceContext = captureWordStudySourceContext(tag);
         showWordStudyForCode(tag.dataset.strongs, event.clientX, event.clientY);
       });
       container.addEventListener('mouseout', (event) => {
@@ -355,9 +426,28 @@
         const tag = event.target && event.target.closest ? event.target.closest('.strongs-tag') : null;
         if (!tag) return;
         event.stopPropagation();
+        const code = tag.dataset.strongs;
+        const entry = strongsEntry(code);
+        if (!entry) return;
+        const ctx = captureWordStudySourceContext(tag);
+        wordStudySourceContext = ctx;
+        const isProjected = !!(isLive && livePointer && livePointer.wordStudy &&
+          livePointer.wordStudy.strongs === entry.strongs);
         wordStudyPinned = true;
-        showWordStudyForCode(tag.dataset.strongs, event.clientX, event.clientY);
-      });
+        showWordStudyForCode(code, event.clientX, event.clientY);
+        if (isProjected) {
+          if (Number.isFinite(ctx.pageIndex)) lineCursor = ctx.pageIndex;
+          projectLive(true);
+          showToast(`Word study off: ${entry.strongs}`);
+          return;
+        }
+        projectLive(true, {
+          wordStudy: entry,
+          wordStudySourceRef: ctx.sourceRef,
+          wordStudyReturnTarget: { pageIndex: ctx.pageIndex }
+        });
+        showToast(`Word study live: ${entry.strongs}`);
+      }, true);
       container.addEventListener('contextmenu', (event) => {
         if (!isBibleStrongsOn()) return;
         const tag = event.target && event.target.closest ? event.target.closest('.strongs-tag') : null;
@@ -373,20 +463,17 @@
       window.addEventListener('resize', () => { if (!wordStudyPinned) hideWordStudyCard(); });
     }
 
-    /* A word study goes to the wall as one page, the way the reference app
-       projects it: the lemma, the number and the definition. */
+    /* A word study goes to the wall as its own shape — the original-language
+       writing, derivation, definition and translation usage — rather than as a
+       passage of text. */
     function projectWordStudy(entry) {
-      if (!entry || !currentItem) return;
-      const label = `Word Study: ${entry.transliteration || entry.strongs} (${entry.strongs})`;
-      const body = `${entry.lemma} (${entry.transliteration} • ${entry.strongs}) — ${entry.gloss}: ${entry.definition}`;
-      const snapshot = {
-        text: escapeStrongsWord(body),
-        raw: body,
-        tag: 'Scripture',
-        verseCount: 1,
-        startVerse: null,
-        referenceLabel: label
-      };
-      projectLive(true, { passageSnapshot: snapshot });
+      if (!entry || !currentItem || typeof getIsBibleItem !== 'function' || !getIsBibleItem(currentItem)) return;
+      const ctx = wordStudySourceContext || null;
+      const sourceRef = ctx ? ctx.sourceRef : getCurrentWordStudySourceRef();
+      projectLive(true, {
+        wordStudy: entry,
+        wordStudySourceRef: sourceRef,
+        wordStudyReturnTarget: (ctx && Number.isFinite(ctx.pageIndex)) ? { pageIndex: ctx.pageIndex } : null
+      });
       showToast(`Word study live: ${entry.strongs}`);
     }

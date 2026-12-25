@@ -1472,7 +1472,7 @@
     
     // ===== ANIMATIONS =====
     function applyTransitionEffects(d, mode, isBible) {
-      const t = (d.transitionType || 'fade').toLowerCase();
+      const t = (d.wordStudy ? 'fade' : (d.transitionType || 'fade')).toLowerCase();
       const baseDuration = clamp(Number(d.transitionDuration || 0.8), 0.1, 10);
       const isZoomType = (t === 'zoom-type');
       const usesType = (t === 'type' || isZoomType);
@@ -1508,7 +1508,7 @@
         clearTypeTimers();
       }
       
-      const textKey = plainTextKey(d.text);
+      const textKey = wordStudyDisplayKey(d);
       const now = performance.now();
       const sameTransition = transitionState.textKey === textKey && transitionState.type === t && transitionState.duration === zoomDuration && transitionState.startTime > 0;
       const startTime = sameTransition ? transitionState.startTime : now;
@@ -1572,6 +1572,221 @@
       });
     }
     
+    /* ── The word study shape ────────────────────────────────────────────
+       A word study is its own surface, not a passage: the original-language
+       writing, derivation and etymology, Strong's definition and translation
+       usage, in that order. The panel sends the entry and its theme tokens;
+       the display lays the four blocks out and fits them to the frame. */
+    function escapeWordStudyHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function wordStudyDisplayKey(d) {
+      if (d && d.wordStudy) return `word-study:${d.wordStudy.strongs || ''}`;
+      return plainTextKey(d && d.text);
+    }
+
+    function buildWordStudyDisplayHtml(entry, sourceRef) {
+      const lemma = escapeWordStudyHtml(entry.lemma || '');
+      const translit = escapeWordStudyHtml(entry.transliteration || '');
+      const strongs = escapeWordStudyHtml(entry.strongs || '');
+      const language = escapeWordStudyHtml(entry.language || '');
+      const isHebrew = String(entry.language || '').toLowerCase() === 'hebrew' ||
+        /[\u0590-\u05FF]/.test(String(entry.lemma || ''));
+      const etymology = entry.etymology || `from Strong's ${entry.strongs || ''}`;
+      const definition = entry.definition || '';
+      const usage = entry.kjvUsage || String(entry.gloss || '').toLowerCase();
+      const dir = isHebrew ? 'rtl' : 'ltr';
+      const lang = isHebrew ? 'he' : 'grc';
+      const meta = [];
+      if (translit) meta.push(`<span class="ws-translit">/ ${escapeWordStudyHtml(translit.toLowerCase())} /</span>`);
+      if (strongs) meta.push(`<span class="ws-badge">${strongs}${language ? ` · ${language}` : ''}</span>`);
+      return `
+        <div class="word-study-display${isHebrew ? ' ws-rtl' : ''}" data-strongs="${strongs}">
+          <section class="ws-block ws-original${isHebrew ? ' is-rtl' : ''}">
+            <div class="ws-label">Original language${language ? ` · ${language}` : ''}</div>
+            <div class="ws-lemma" dir="${dir}" lang="${lang}">${lemma}</div>
+            ${meta.length ? `<div class="ws-meta">${meta.join('')}</div>` : ''}
+          </section>
+          <section class="ws-block ws-etymology">
+            <div class="ws-label">Derivation &amp; etymology</div>
+            <div class="ws-body">${escapeWordStudyHtml(etymology)}</div>
+          </section>
+          <section class="ws-block ws-definition">
+            <div class="ws-label">Strong's definition</div>
+            <div class="ws-body">${escapeWordStudyHtml(definition)}</div>
+          </section>
+          <section class="ws-block ws-usage">
+            <div class="ws-label">Translation usage</div>
+            <div class="ws-body">${escapeWordStudyHtml(usage)}</div>
+          </section>
+          ${sourceRef ? `<div class="ws-source">${escapeWordStudyHtml(sourceRef)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderWordStudyDisplay(d, entry, mode) {
+      const sourceRef = d.bibleRef || '';
+      elements.txt.innerHTML = `<div class="text-anim-content"><div class="word-study-display-host">${buildWordStudyDisplayHtml(entry, sourceRef)}</div></div>`;
+      const card = elements.txt.querySelector('.word-study-display');
+      if (card) {
+        const theme = d.wordStudyTheme || {};
+        const setVar = (name, value) => { if (value) card.style.setProperty(name, value); };
+        setVar('--ws-surface', theme.surface);
+        setVar('--ws-border', theme.border);
+        setVar('--ws-text', theme.text);
+        setVar('--ws-text-secondary', theme.textSecondary);
+        setVar('--ws-accent', theme.accent);
+        setVar('--ws-accent-ink', theme.accentInk);
+        card.classList.toggle('ws-light', !!theme.isLight);
+        card.classList.toggle('ws-in-lt', mode === 'lt');
+        card.classList.toggle('ws-in-custom', mode === 'custom');
+        card.dataset.theme = theme.theme || '';
+      }
+      const s = elements.txt.style;
+      s.display = 'flex';
+      s.opacity = '1';
+      s.textShadow = 'none';
+      s.textTransform = 'none';
+      s.direction = 'ltr';
+      s.unicodeBidi = 'normal';
+      s.fontWeight = '400';
+      s.fontSize = '';
+      s.lineHeight = '1.4';
+      s.color = (d.wordStudyTheme && d.wordStudyTheme.text) || d.textColor || '#ffffff';
+      s.background = '';
+      s.borderRadius = '';
+      s.boxShadow = '';
+      s.backdropFilter = '';
+      s.webkitBackdropFilter = '';
+      s.maxHeight = '';
+      s.height = '';
+      s.overflow = '';
+      s.transform = '';
+      s.transformOrigin = '';
+    }
+
+    function applyWordStudyLayout(d, mode) {
+      elements.customRefBox.style.display = 'none';
+      if (elements.customVersionBar) elements.customVersionBar.style.display = 'none';
+      elements.customMainBar.style.display = 'none';
+      const s = elements.txt.style;
+      s.opacity = '1';
+      s.display = 'flex';
+      s.flexDirection = 'column';
+      s.position = 'absolute';
+      s.left = '0';
+      s.right = '0';
+      s.width = '100%';
+      s.boxSizing = 'border-box';
+      s.textAlign = 'left';
+      s.alignItems = 'center';
+      s.justifyContent = 'center';
+      s.transform = 'none';
+      s.transformOrigin = 'center center';
+      s.fontFamily = "'Inter', 'Montserrat', sans-serif";
+      s.fontSize = '';
+      s.lineHeight = '1.4';
+      s.textTransform = 'none';
+      s.textShadow = 'none';
+      s.direction = 'ltr';
+      s.unicodeBidi = 'normal';
+      s.overflow = 'hidden';
+      if (mode === 'lt') {
+        s.top = 'auto';
+        s.bottom = '0';
+        s.height = 'auto';
+        s.maxHeight = '';
+        s.padding = '0';
+        s.alignItems = 'stretch';
+        s.justifyContent = 'flex-end';
+        elements.ltWrap.style.opacity = '1';
+      } else {
+        applyLtCardOff();
+        elements.ltWrap.style.opacity = '0';
+        elements.ltWrap.style.height = '0';
+        elements.ltWrap.style.bottom = '0';
+        elements.ltWrap.style.top = 'auto';
+        s.top = '0';
+        s.bottom = '0';
+        s.height = '100%';
+        s.maxHeight = 'none';
+        s.padding = '3.2vh 5vw';
+        const fsOffsetX = getFsOffsetX(d);
+        const fsOffsetY = getFsOffsetY(d);
+        s.transform = (fsOffsetX || fsOffsetY)
+          ? `translate(${fsOffsetX}px, ${fsOffsetY}px)`
+          : 'none';
+      }
+    }
+
+    function resetWordStudyTextStyles() {
+      const s = elements.txt.style;
+      s.textShadow = '';
+      s.textTransform = '';
+      s.direction = '';
+      s.unicodeBidi = '';
+      s.maxHeight = '';
+      s.overflow = '';
+      s.backdropFilter = '';
+      s.webkitBackdropFilter = '';
+      s.boxShadow = '';
+      s.borderRadius = '';
+      s.background = '';
+      s.transformOrigin = '';
+      s.fontSize = '';
+      s.lineHeight = '';
+      s.fontFamily = '';
+      s.padding = '';
+      s.height = '';
+      s.width = '';
+      s.left = '';
+      s.right = '';
+      s.top = '';
+      s.bottom = '';
+      s.position = '';
+      s.display = '';
+      s.alignItems = '';
+      s.justifyContent = '';
+      s.flexDirection = '';
+      s.margin = '';
+      s.boxSizing = '';
+      s.transform = '';
+      delete elements.txt.dataset.bspWordStudyScaled;
+    }
+
+    /* The card is fitted as one piece: the four blocks keep their order and
+       proportions and the whole shape scales down if a long definition would
+       otherwise cross the frame. */
+    function fitWordStudyDisplay() {
+      const host = elements.txt;
+      const card = host ? host.querySelector('.word-study-display') : null;
+      if (!host || !card) return;
+      card.style.transform = 'none';
+      const styles = getComputedStyle(host);
+      const padX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+      const padY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+      const boxW = host.clientWidth - padX;
+      const boxH = host.clientHeight - padY;
+      if (!(boxW > 0) || !(boxH > 0)) return;
+      const contentW = Math.max(card.scrollWidth, card.offsetWidth);
+      const contentH = Math.max(card.scrollHeight, card.offsetHeight);
+      if (!(contentW > 0) || !(contentH > 0)) return;
+      const scale = Math.min(1, boxW / contentW, boxH / contentH);
+      if (scale < 0.999) {
+        const rounded = Math.floor(scale * 1000) / 1000;
+        card.style.transformOrigin = 'center center';
+        card.style.transform = `scale(${rounded})`;
+        host.dataset.bspWordStudyScaled = String(rounded);
+      } else {
+        delete host.dataset.bspWordStudyScaled;
+      }
+    }
+
     // ===== RENDERER =====
     // Handle update with proper sequencing
     function handleUpdate(d) {
@@ -1581,6 +1796,7 @@
       
       const mode = (d.mode === 'full') ? 'full' : (d.mode === 'custom' ? 'custom' : 'lt');
       const isBible = !!d.isBible;
+      const wordStudy = d.wordStudy || null;
       const useCustomStyle = (mode === 'custom');
       const ltAnchorMode = getLtAnchorMode(d);
       currentState.transitionType = (d.transitionType || currentState.transitionType || '');
@@ -1589,7 +1805,9 @@
       prevBgState = { full: bgActivePrev, lt: ltBgActivePrev, custom: customBgActivePrev };
       
       // Update container classes
-      elements.cont.className = `mode-${mode} ${isBible ? 'lt-bible' : 'lt-song'} lt-anchor-${ltAnchorMode} hardware-accelerated`;
+      elements.cont.className = `mode-${mode} ${isBible ? 'lt-bible' : 'lt-song'} lt-anchor-${ltAnchorMode} hardware-accelerated${wordStudy ? ' word-study-mode' : ''}`;
+      elements.txt.classList.toggle('word-study-mode', !!wordStudy);
+      if (!wordStudy) resetWordStudyTextStyles();
       applyLtAnchorMode(ltAnchorMode);
       
       // Ensure LT layers are fully hidden in custom mode
@@ -1612,9 +1830,11 @@
       }
       
       // Set text content based on mode
-      const incomingTextKey = plainTextKey(d.text);
+      const incomingTextKey = wordStudy ? `word-study:${wordStudy.strongs || ''}` : plainTextKey(d.text);
       const wordsUnchanged = lastRenderedTextKey !== null && incomingTextKey === lastRenderedTextKey;
-      if (mode === 'custom') {
+      if (wordStudy) {
+        renderWordStudyDisplay(d, wordStudy, mode);
+      } else if (mode === 'custom') {
         elements.txt.innerHTML = '';
         elements.txt.style.display = 'none';
       } else {
@@ -1632,14 +1852,18 @@
         elements.cont.classList.toggle('dual-mode', isDualMode);
         elements.txt.style.display = 'flex';
       }
-      elements.txt.style.color = d.textColor || '#ffffff';
+      elements.txt.style.color = wordStudy
+        ? ((d.wordStudyTheme && d.wordStudyTheme.text) || d.textColor || '#ffffff')
+        : (d.textColor || '#ffffff');
       const modeFontWeight = mode === 'full'
         ? (d.fontWeightFull || d.fontWeight)
         : (mode === 'lt' ? (d.fontWeightLT || d.fontWeight) : (d.fontWeight || d.fontWeightFull || d.fontWeightLT));
-      elements.txt.style.fontWeight = modeFontWeight || '700';
+      elements.txt.style.fontWeight = wordStudy ? '400' : (modeFontWeight || '700');
       
       // Handle different modes
-      if (mode === 'custom' && useCustomStyle) {
+      if (wordStudy) {
+        applyWordStudyLayout(d, mode);
+      } else if (mode === 'custom' && useCustomStyle) {
         handleCustomMode(d, isBible);
       } else {
         handleStandardMode(d, mode, isBible);
@@ -1653,6 +1877,13 @@
       if (wordsUnchanged) clearTypeTimers();
       else applyTransitionEffects(d, mode, isBible);
       lastRenderedTextKey = incomingTextKey;
+      if (wordStudy) {
+        fitWordStudyDisplay();
+        setTimeout(fitWordStudyDisplay, 0);
+        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+          document.fonts.ready.then(fitWordStudyDisplay).catch(() => {});
+        }
+      }
 
       // Log applied font info for diagnostics
       try {
@@ -3064,7 +3295,9 @@
       if (elements.customVersionBar) elements.customVersionBar.style.display = 'none';
       elements.customMainBar.style.display = 'none';
       elements.txt.innerHTML = '';
-      elements.txt.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write', 'slide-up', 'scale-in');
+      elements.txt.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write', 'slide-up', 'scale-in', 'word-study-mode');
+      elements.cont.classList.remove('word-study-mode');
+      delete elements.txt.dataset.bspWordStudyScaled;
       elements.customMainBar.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
       elements.customRefBox.classList.remove('transition-anim', 'anim-fade', 'anim-zoom', 'anim-write');
       if (elements.customVersionBar) {
@@ -3142,6 +3375,7 @@
     function handleResize() {
       resizeYoutubeFrames();
       relayoutLtBand();
+      if (elements.txt && elements.txt.querySelector('.word-study-display')) fitWordStudyDisplay();
       if (currentState.mode === 'lt' && currentState.isBible) {
         // Recalculate positioning for Bible LT mode
         const textX = Number(currentState.textX || 0);
