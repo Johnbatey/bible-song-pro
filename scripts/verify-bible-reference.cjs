@@ -996,13 +996,15 @@ test('panel find matches resolves spoken and space references', () => {
   assert.strictEqual(corinthians[0].chapter, '13');
 });
 
-test('panel keeps Book Chapter and legacy verse prefix resolution', () => {
+test('panel resolves a single verse to exactly that verse', () => {
   const chapter = panel.findBibleReferenceMatches(panel.parseBibleReferenceQuery('John 3'), { versionId: 'KJV' });
   expectEqual(chapter.map((entry) => entry.verse), verseNumbersFor(kjvChapters, 'John', 3));
-  const legacyPrefix = panel.findBibleReferenceMatches(panel.parseBibleReferenceQuery('Genesis 3:1'), { versionId: 'KJV' });
-  const expectedPrefix = verseNumbersFor(kjvChapters, 'Genesis', 3).filter((verse) => verse.startsWith('1'));
-  expectEqual(legacyPrefix.map((entry) => entry.verse), expectedPrefix);
-  assert.ok(expectedPrefix.length > 1);
+  const john = panel.findBibleReferenceMatches(panel.parseBibleReferenceQuery('John 3:1'), { versionId: 'KJV' });
+  expectEqual(john.map((entry) => entry.verse), ['1']);
+  const genesis = panel.findBibleReferenceMatches(panel.parseBibleReferenceQuery('Genesis 3:1'), { versionId: 'KJV' });
+  expectEqual(genesis.map((entry) => entry.verse), ['1']);
+  assert.ok(verseNumbersFor(kjvChapters, 'Genesis', 3).some((verse) => verse.startsWith('1') && verse !== '1'),
+    'the chapter should still have verses that share the prefix, so the exact match is meaningful');
 });
 
 test('panel resolves chapter ranges across real KJV chapters', () => {

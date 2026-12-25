@@ -429,7 +429,9 @@
           }];
       const hasExplicitVerse = parsed.verseStart != null
         || (Array.isArray(parsed.ranges) && parsed.ranges.some(range => range.verseStart != null));
-      const isSingleVersePrefix = !!parsed.versePrefix &&
+      /* A single verse is that verse. It used to match by prefix, so "John 3:1"
+         listed verses 1 and 10-19 while Enter projected verse 1 exactly. */
+      const isSingleVerse = !!parsed.versePrefix &&
         !parsed.isRange && !parsed.isList && !parsed.isCrossChapter && !parsed.isVerseRange &&
         parsed.verseEnd == null;
       const results = [];
@@ -443,8 +445,8 @@
           const verseNumber = parseInt(verse, 10);
           if (!Number.isFinite(verseNumber)) return;
           let include = false;
-          if (isSingleVersePrefix) {
-            include = verse.startsWith(parsed.versePrefix);
+          if (isSingleVerse) {
+            include = verseNumber === Number(parsed.versePrefix);
           } else if (hasExplicitVerse) {
             include = ranges.some(range => {
               const startChapter = Number(range.chapterStart);
