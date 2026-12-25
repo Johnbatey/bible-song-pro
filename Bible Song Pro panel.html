@@ -1466,6 +1466,10 @@
                               <input type="text" id="ref-color-hex" value="#000000" class="settings-input" oninput="syncRefColorFromHex();onAnyControlChange()">
                               <input type="color" id="ref-color" value="#000000" onchange="syncRefColorFromPicker();onAnyControlChange()">
                             </div>
+                            <label class="mini-toggle settings-match-toggle" title="Use the verse text colour for the reference">
+                              <span data-i18n="settings_match_verse">Match verse</span>
+                              <input type="checkbox" id="ref-color-match" onchange="handleRefColorMatchChange()">
+                            </label>
                           </div>
                         </div>
           </div>

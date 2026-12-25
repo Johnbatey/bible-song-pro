@@ -14792,6 +14792,39 @@
       color: var(--bsp-text-muted);
     }
 
+    /* Match-verse switch beside the reference colour resolves from the same
+       theme tokens, so it reads on every theme instead of the dark-only sheet. */
+    #settingsModal .settings-match-toggle {
+      margin-top: 8px;
+      min-height: 28px;
+      font-size: 11.5px;
+      color: var(--bsp-text-muted) !important;
+    }
+
+    #settingsModal .settings-match-toggle:hover {
+      color: var(--bsp-text) !important;
+    }
+
+    #settingsModal .settings-match-toggle input[type="checkbox"] {
+      background: var(--bsp-border-strong) !important;
+    }
+
+    #settingsModal .settings-match-toggle input[type="checkbox"]::after {
+      background: var(--bsp-text) !important;
+    }
+
+    #settingsModal .settings-match-toggle input[type="checkbox"]:checked {
+      background: var(--bsp-accent) !important;
+    }
+
+    #settingsModal #ref-color-field.is-synced .color-row {
+      opacity: 0.55;
+    }
+
+    #settingsModal #ref-color-field.is-synced .color-row input {
+      cursor: not-allowed;
+    }
+
     @media (max-width: 760px) {
       #settingsModal .settings-row,
       #settingsModal .settings-row.keep-two-cols,

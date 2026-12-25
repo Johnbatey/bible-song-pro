@@ -58,6 +58,8 @@
       'lineHeightLT',
       'textColor',
       'refColor',
+      'syncRefColor',
+      'savedRefColor',
       'refBgColor'
     ];
     const MODE_SETTINGS_KEYS = [
@@ -277,6 +279,8 @@
     let versionSwitchUpdatesLive = true;
     let ltRefBgColor = '#FFD500';
     let refBgEnabled = true;
+    let syncRefColor = false;
+    let savedRefColor = null;
     let verseShadowEnabled = false;
     let referenceShadowEnabled = false;
     let referenceTextCapitalized = true;

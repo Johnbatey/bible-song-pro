@@ -760,6 +760,8 @@
         lineHeightLT: document.getElementById('line-height-lt')?.value,
         textColor: document.getElementById('text-color')?.value,
         refColor: document.getElementById('ref-color')?.value,
+        syncRefColor: !!syncRefColor,
+        savedRefColor: savedRefColor || null,
         refBgColor: document.getElementById('ref-bg-color')?.value,
         dualVersionModeEnabled,
         dualVersionSecondaryId
@@ -880,6 +882,8 @@
       'lineHeightLT',
       'textColor',
       'refColor',
+      'syncRefColor',
+      'savedRefColor',
       'refBgColor',
       'bgType',
       'bgImageSource',
@@ -967,6 +971,8 @@
         lineHeightLT: document.getElementById('line-height-lt')?.value,
         textColor: document.getElementById('text-color')?.value,
         refColor: document.getElementById('ref-color')?.value,
+        syncRefColor: !!syncRefColor,
+        savedRefColor: savedRefColor || null,
         refBgColor: document.getElementById('ref-bg-color')?.value,
         linesPerPage, activeRatio,
         fullTextTransform: document.getElementById('full-text-transform')?.value || fullTextTransform,
@@ -1095,6 +1101,8 @@
       ltVAlignBible = next.vAlignLTBible || ltVAlignBible;
       ltHAlignBibleVerse = next.hAlignLTBibleVerse || ltHAlignBibleVerse;
       if (next.refBgEnabled != null) refBgEnabled = !!next.refBgEnabled;
+      if (next.syncRefColor != null) syncRefColor = !!next.syncRefColor;
+      if (Object.prototype.hasOwnProperty.call(next, 'savedRefColor')) savedRefColor = next.savedRefColor || null;
       if (next.referenceShadowEnabled != null) referenceShadowEnabled = !!next.referenceShadowEnabled;
       if (next.verseShadowEnabled != null) verseShadowEnabled = !!next.verseShadowEnabled;
       if (next.referenceTextCapitalized != null) referenceTextCapitalized = !!next.referenceTextCapitalized;
@@ -1268,6 +1276,9 @@
       if (next.textColor && document.getElementById('text-color-hex')) document.getElementById('text-color-hex').value = String(next.textColor).toUpperCase();
       if (next.refColor && document.getElementById('ref-color')) document.getElementById('ref-color').value = next.refColor;
       if (next.refColor && document.getElementById('ref-color-hex')) document.getElementById('ref-color-hex').value = String(next.refColor).toUpperCase();
+      if (Object.prototype.hasOwnProperty.call(next, 'savedRefColor')) savedRefColor = next.savedRefColor || null;
+      if (next.syncRefColor != null) syncRefColor = !!next.syncRefColor;
+      if (typeof syncRefColorMatchUi === 'function') syncRefColorMatchUi();
       if (next.refBgColor && document.getElementById('ref-bg-color')) document.getElementById('ref-bg-color').value = next.refBgColor;
       if (next.refBgColor && document.getElementById('ref-bg-color-hex')) document.getElementById('ref-bg-color-hex').value = String(next.refBgColor).toUpperCase();
       if (next.linesPerPage != null) linesPerPage = normalizeLinesPerPage(Number(next.linesPerPage) || 1, targetTab === 'bible' ? 'bible' : 'songs');
@@ -1517,6 +1528,8 @@
         versionSwitchUpdatesLive: document.getElementById('version-switch-updates-live').checked,
         textColor: document.getElementById('text-color').value,
         refColor: document.getElementById('ref-color').value,
+        syncRefColor: !!syncRefColor,
+        savedRefColor: savedRefColor || null,
         linesPerPage,
         activeRatio,
         lineHeightFull: document.getElementById('line-height-full').value,
