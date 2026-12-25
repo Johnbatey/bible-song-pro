@@ -265,13 +265,33 @@ check('a slow model keeps the phrase that arrived while it transcribed', () => {
   const engine = loadEngine();
   const keep = engine.bspLocalKeepAfterFinal;
   assert.strictEqual(typeof keep, 'function', 'the engine does not expose how much of the buffer it keeps');
-  assert.strictEqual(keep(13, 13, 8, 47), 8, 'a fast model should keep only the overlap tail');
-  assert.strictEqual(keep(31, 13, 8, 47), 26, 'the audio that arrived during the transcription is not kept');
-  assert.strictEqual(keep(108, 13, 8, 47), 47, 'the buffer is not bounded by one final window');
-  assert.strictEqual(keep(60, 120, 8, 47), 8, 'a buffer capped while transcribing should fall back to the overlap');
+  assert.strictEqual(keep(13, 13, 8, 480), 8, 'a fast model should keep only the overlap tail');
+  assert.strictEqual(keep(31, 13, 8, 480), 26, 'the audio that arrived during the transcription is not kept');
+  assert.strictEqual(keep(108, 13, 8, 480), 103, 'the whole arrived audio should be kept for the backlog');
+  assert.strictEqual(keep(600, 13, 8, 480), 488, 'the backlog is not bounded by the backlog cap');
+  assert.strictEqual(keep(60, 120, 8, 480), 8, 'a buffer capped while transcribing should fall back to the overlap');
   const source = fs.readFileSync(ENGINE_PATH, 'utf8');
   assert.ok(/_keepAfterFinal\(/.test(source), 'the engine no longer calls the keep formula');
   assert.ok(!/BUSY_BUFFER_KEEP/.test(source), 'the busy-buffer trim that discarded the next phrase is back');
+});
+
+check('a backlog is transcribed in order, not from the end of the buffer', () => {
+  const engine = loadEngine();
+  const build = engine.bspLocalBuildWindow;
+  assert.strictEqual(typeof build, 'function', 'the engine does not expose the window builder');
+  const chunk = (value) => Float32Array.from({ length: 2048 }, () => value);
+  const chunks = [chunk(1), chunk(2), chunk(3), chunk(4)];
+  const fromEnd = build(chunks, 2048 * 2, false);
+  assert.strictEqual(fromEnd.output.length, 4096);
+  assert.strictEqual(fromEnd.output[0], 3, 'the last window should start at the newest audio');
+  assert.strictEqual(fromEnd.output[4095], 4);
+  const fromStart = build(chunks, 2048 * 2, true);
+  assert.strictEqual(fromStart.output.length, 4096);
+  assert.strictEqual(fromStart.output[0], 1, 'a backlog window should start at the oldest audio');
+  assert.strictEqual(fromStart.output[4095], 2);
+  const source = fs.readFileSync(ENGINE_PATH, 'utf8');
+  assert.ok(/const backlog\s+= pending > FINAL_WINDOW_CHUNKS/.test(source), 'the engine no longer detects a backlog');
+  assert.ok(/_buildWindow\(windowChunks, target, backlog\)/.test(source), 'the engine no longer builds the backlog window from the start');
 });
 
 // ---------------------------------------------------------------------------
