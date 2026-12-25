@@ -749,7 +749,8 @@
       if (!familyEl) return null;
       return {
         fontFamily: familyEl.value,
-        fontWeight: document.getElementById('font-weight')?.value,
+        fontWeightFull,
+        fontWeightLT,
         fontSizeFull: document.getElementById('font-size-val')?.value,
         fullTextTransform,
         ltFontSongs,
@@ -768,6 +769,16 @@
       };
     }
 
+    function migrateFontWeightFields(raw, target) {
+      if (!raw || typeof raw !== 'object' || !target) return target;
+      const legacy = raw.fontWeight;
+      if (raw.fontWeightFull == null && legacy != null) target.fontWeightFull = legacy;
+      if (raw.fontWeightLT == null && legacy != null) target.fontWeightLT = legacy;
+      if (target.fontWeightFull == null && target.fontWeightLT != null) target.fontWeightFull = target.fontWeightLT;
+      if (target.fontWeightLT == null && target.fontWeightFull != null) target.fontWeightLT = target.fontWeightFull;
+      return target;
+    }
+
     function applyTypographySnapshot(target, snapshot) {
       if (!target || !snapshot) return;
       TYPOGRAPHY_SETTINGS_KEYS.forEach(key => {
@@ -775,6 +786,7 @@
           target[key] = snapshot[key];
         }
       });
+      migrateFontWeightFields(snapshot, target);
     }
 
     function extractTypographySnapshot(settings) {
@@ -785,6 +797,7 @@
           snapshot[key] = settings[key];
         }
       });
+      migrateFontWeightFields(settings, snapshot);
       return Object.keys(snapshot).length ? snapshot : null;
     }
 
@@ -883,7 +896,8 @@
 
     const PROJECTION_SETTINGS_PROFILE_KEYS = Array.from(new Set([
       'fontFamily',
-      'fontWeight',
+      'fontWeightFull',
+      'fontWeightLT',
       'fontSizeFull',
       'fullTextTransform',
       'ltFontSongs',
@@ -1040,11 +1054,14 @@
       PROJECTION_SETTINGS_PROFILE_KEYS.forEach((key) => {
         if (Object.prototype.hasOwnProperty.call(source, key) && source[key] != null) next[key] = source[key];
       });
+      migrateFontWeightFields(source, next);
       return next;
     }
 
     function createDefaultProjectionSettingsProfiles(seed = null) {
       const base = normalizeProjectionSettingsSnapshot(seed || captureProjectionSettingsSnapshot(), {});
+      if (!base.fontWeightFull) base.fontWeightFull = '700';
+      if (!base.fontWeightLT) base.fontWeightLT = '700';
       return {
         bible: {
           ...base,
@@ -1124,6 +1141,8 @@
       if (next.ltFontSongs != null) ltFontSongs = Number(next.ltFontSongs);
       if (next.ltFontBible != null) ltFontBible = Number(next.ltFontBible);
       if (next.ltFontCustom != null) ltFontCustom = Number(next.ltFontCustom);
+      if (next.fontWeightFull) fontWeightFull = next.fontWeightFull;
+      if (next.fontWeightLT) fontWeightLT = next.fontWeightLT;
       if (next.ltRefFontSize != null) ltRefFontSize = Number(next.ltRefFontSize);
       if (next.linesPerPage != null) linesPerPage = normalizeLinesPerPage(Number(next.linesPerPage) || 1, sidebarTab === 'bible' ? 'bible' : 'songs');
       if (next.activeRatio) activeRatio = next.activeRatio === '16-9' ? '16-9' : 'full';
@@ -1287,7 +1306,11 @@
         if (fontFamilyEl) fontFamilyEl.value = next.fontFamily;
         if (typeof renderFontFamilyOptions === 'function') renderFontFamilyOptions(next.fontFamily);
       }
-      if (next.fontWeight && document.getElementById('font-weight')) document.getElementById('font-weight').value = next.fontWeight;
+      if (next.fontWeightFull) fontWeightFull = next.fontWeightFull;
+      if (next.fontWeightLT) fontWeightLT = next.fontWeightLT;
+      if (typeof syncFontWeightControlForSettingsTab === 'function') {
+        syncFontWeightControlForSettingsTab(document.querySelector('.sm-sidebar-item.active[data-sm-tab]')?.dataset.smTab);
+      }
       if (next.fontSizeFull != null && document.getElementById('font-size-val')) document.getElementById('font-size-val').value = next.fontSizeFull;
       if (typeof next.fullTextTransform !== 'undefined') updateFullTextTransformValue(next.fullTextTransform);
       if (typeof next.fullRefTextTransform !== 'undefined') updateReferenceTextTransformValue('full', next.fullRefTextTransform);
@@ -1511,7 +1534,8 @@
       return {
         language: currentLanguage,
         fontFamily: document.getElementById('font-family').value,
-        fontWeight: document.getElementById('font-weight').value,
+        fontWeightFull,
+        fontWeightLT,
         fontSizeFull: document.getElementById('font-size-val').value,
         ltFontSongs, ltFontBible, ltFontCustom,
         refFontSize: document.getElementById('ref-font-size-val').value,
