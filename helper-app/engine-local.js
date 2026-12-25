@@ -134,6 +134,12 @@
   const INTERIM_OVERLAP_CHUNKS      = 12;
   const FINAL_OVERLAP_CHUNKS        = 8;
   const VOICE_ACTIVITY_THRESHOLD    = 0.006;
+  /* One final window in chunks (2048 samples each), and the most audio that
+     can wait in the backlog before the oldest is dropped. The cap is a little
+     over the 60 s transcribe timeout, so a model that answers slowly still
+     finds the phrase that arrived while it was working. */
+  const FINAL_WINDOW_CHUNKS         = Math.ceil(FINAL_TARGET_SAMPLES / 2048);
+  const MAX_BACKLOG_CHUNKS          = 480;
 
   // ---------------------------------------------------------------------------
   // Shared worker singleton — keeps the model in memory across Start/Stop
@@ -366,21 +372,38 @@
 
   /* How much of the buffer to keep after a transcription: the audio that
      arrived while the model was working, plus the overlap tail of the window
-     that was transcribed, bounded by one final window. Slicing to the overlap
-     when the window was built threw away the next phrase whenever a slow model
-     took longer to answer than the buffer held: Whisper Tiny (English) lost
-     "Hebrews eleven one" after the pause and never transcribed it. */
-  function _keepAfterFinal(bufferLength, windowChunkCount, overlap, windowChunks) {
+     that was transcribed. Slicing to the overlap when the window was built
+     threw away the next phrase whenever a slow model took longer to answer
+     than the buffer held: Whisper Tiny (English) lost "Hebrews eleven one"
+     after the pause and never transcribed it. The arrived audio is kept whole
+     so the next window can start at its oldest chunk, bounded by the backlog
+     cap so a model slower than real time cannot grow the buffer without end. */
+  function _keepAfterFinal(bufferLength, windowChunkCount, overlap, maxBacklog) {
     const arrived = Math.max(0, bufferLength - windowChunkCount);
-    return Math.min(bufferLength, arrived + overlap, windowChunks);
+    return Math.min(bufferLength, Math.min(arrived, maxBacklog) + overlap);
   }
 
-  function _buildWindow(chunks, targetLength) {
+  /* The last `targetLength` samples of the buffer, or — for a backlog, where
+     the audio that arrived during a slow transcription is older than one
+     window — the first `targetLength` samples, so it is transcribed in order
+     rather than dropped. */
+  function _buildWindow(chunks, targetLength, fromStart) {
     const total = chunks.reduce((n, c) => n + (c ? c.length : 0), 0);
     if (!total) return { output: new Float32Array(0), totalLength: 0 };
     const outLen = Math.min(total, Math.max(1, targetLength));
     const out    = new Float32Array(outLen);
-    let wo       = outLen;
+    if (fromStart) {
+      let wo = 0;
+      for (let i = 0; i < chunks.length && wo < outLen; i++) {
+        const c = chunks[i];
+        if (!c || !c.length) continue;
+        const take = Math.min(c.length, outLen - wo);
+        out.set(c.subarray(0, take), wo);
+        wo += take;
+      }
+      return { output: out, totalLength: total };
+    }
+    let wo = outLen;
     for (let i = chunks.length - 1; i >= 0 && wo > 0; i--) {
       const c = chunks[i];
       if (!c || !c.length) continue;
@@ -422,6 +445,7 @@
       this._processorNode  = null;
       this._muteNode       = null;
       this._audioChunks    = [];
+      this._pendingChunks  = 0;
       this._processingTimer = 0;
       this._transcribing   = false;
       this._stateHandler   = null;
@@ -477,13 +501,17 @@
         this._processorNode = processorNode;
         this._muteNode      = muteNode;
         this._audioChunks   = [];
+        this._pendingChunks = 0;
 
         processorNode.onaudioprocess = (ev) => {
           if (!this._running) return;
           const data = ev && ev.inputBuffer && ev.inputBuffer.getChannelData(0);
           if (!data || !data.length) return;
           this._audioChunks.push(new Float32Array(data));
-          if (this._audioChunks.length > MAX_AUDIO_CHUNKS) {
+          /* While a transcription is in flight the buffer is the backlog: it
+             must not be trimmed, or the phrase that arrived during the wait is
+             lost before the next window can read it. */
+          if (!this._transcribing && this._audioChunks.length > MAX_AUDIO_CHUNKS) {
             this._audioChunks = this._audioChunks.slice(-Math.floor(MAX_AUDIO_CHUNKS / 2));
           }
         };
@@ -517,6 +545,7 @@
       if (this._audioContext)  { try { this._audioContext.close();        } catch (_) {} this._audioContext  = null; }
       if (this._stream)        { this._stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} }); this._stream = null; }
       this._audioChunks  = [];
+      this._pendingChunks = 0;
       this._transcribing = false;
     }
 
@@ -542,14 +571,21 @@
         if (this._audioChunks.length > NO_VOICE_CONTEXT_CHUNKS) {
           this._audioChunks = this._audioChunks.slice(-NO_VOICE_CONTEXT_CHUNKS);
         }
+        this._pendingChunks = 0;
         return;
       }
       const chunks       = this._audioChunks.slice();
       const windowChunkCount = chunks.length;
       const silent       = _trailingSilent(chunks);
-      const finalize     = silent >= FINALIZE_SILENCE_CHUNKS;
+      const pending      = Math.min(this._pendingChunks || 0, chunks.length);
+      /* Audio that arrived while a slow model was transcribing is a backlog:
+         it is older than one window, so the next window starts at its oldest
+         chunk instead of at the end of the buffer. */
+      const backlog      = pending > FINAL_WINDOW_CHUNKS;
+      const finalize     = silent >= FINALIZE_SILENCE_CHUNKS || backlog;
       const target       = finalize ? FINAL_TARGET_SAMPLES : INTERIM_TARGET_SAMPLES;
-      const { output, totalLength } = _buildWindow(chunks, target);
+      const windowChunks = backlog ? chunks.slice(chunks.length - pending) : chunks;
+      const { output, totalLength } = _buildWindow(windowChunks, target, backlog);
       if (totalLength < MIN_AUDIO_SAMPLES) return;
       if (!finalize) {
         // Local Moonshine is cleaner when we wait for a short silence and emit
@@ -569,13 +605,21 @@
         }
       } finally {
         this._transcribing = false;
-        const keep = _keepAfterFinal(
-          this._audioChunks.length,
-          windowChunkCount,
-          overlap,
-          Math.ceil(FINAL_TARGET_SAMPLES / 2048)
-        );
-        this._audioChunks = this._audioChunks.slice(-keep);
+        if (backlog) {
+          /* The window covered the oldest FINAL_WINDOW_CHUNKS of the pending
+             audio; the rest is still waiting, in order. */
+          this._audioChunks = this._audioChunks.slice(windowChunkCount - pending + FINAL_WINDOW_CHUNKS);
+          this._pendingChunks = this._audioChunks.length;
+        } else {
+          const arrived = Math.max(0, this._audioChunks.length - windowChunkCount);
+          const keep = _keepAfterFinal(this._audioChunks.length, windowChunkCount, overlap, MAX_BACKLOG_CHUNKS);
+          this._audioChunks = this._audioChunks.slice(-keep);
+          this._pendingChunks = Math.min(arrived, MAX_BACKLOG_CHUNKS);
+        }
+        if (this._pendingChunks > MAX_BACKLOG_CHUNKS) {
+          this._audioChunks = this._audioChunks.slice(-MAX_BACKLOG_CHUNKS);
+          this._pendingChunks = MAX_BACKLOG_CHUNKS;
+        }
       }
     }
   }
@@ -593,6 +637,7 @@
   };
   root.bspLocalFallbackNotice = fallbackNotice;
   root.bspLocalKeepAfterFinal = _keepAfterFinal;
+  root.bspLocalBuildWindow = _buildWindow;
 
   // Point the engine at the bundled library and model served by the helper over
   // loopback; called by the helper page after it reads its server info.
