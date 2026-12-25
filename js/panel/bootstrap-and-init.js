@@ -5320,6 +5320,12 @@
         ? await idbGet(STORE_BIBLES, preferredBibleVersion).catch(() => null)
         : null;
       const bootBibleVersion = firstBibleRecord ? preferredBibleVersion : null;
+      /* The other translations arrive after the state is restored, so the
+         restore has to know they are on their way: dual mode and its second
+         translation are saved against versions that are not in memory yet. */
+      const remainingBibleVersions = bibleVersionKeys.filter(version => version !== bootBibleVersion);
+      pendingBibleVersions = remainingBibleVersions.slice();
+      window.BSP_BIBLE_LOAD_STATE = remainingBibleVersions.length ? 'loading' : 'complete';
 
       applyLoadedState(
         (stateEntry && stateEntry.value) ? stateEntry.value : null,
@@ -5394,12 +5400,10 @@
         firstReadyAt: Math.round(performance.now())
       });
       // Not awaited: the other translations arrive while the panel is already usable.
-      const remainingBibleVersions = bibleVersionKeys.filter(version => version !== bootBibleVersion);
       if (remainingBibleVersions.length) {
         loadRemainingBibles(remainingBibleVersions)
           .catch(err => console.error('Bible versions: background load failed', err));
       } else {
-        window.BSP_BIBLE_LOAD_STATE = 'complete';
         noteBibleTiming({ allReadyAt: Math.round(performance.now()) });
       }
       // Not awaited: parsing the bundled bibles must not hold up startup.

@@ -313,6 +313,7 @@
     let referenceTextCapitalized = true;
     let ltRefFontSize = 30;
     let dualVersionModeEnabled = false;
+    let dualVersionModePending = false;
     let dualLayout = 'vertical';
     let dualVersionSecondaryId = null;
     let dualVersionLastSecondaryId = null;
@@ -474,6 +475,8 @@
         ui_search_setlist: "Search setlist...",
         ui_search_generic: "Search...",
         ui_dual_bible_versions: "Dual Bible Versions",
+        ui_dual_needs_second_version: "Dual needs a second Bible version — import one in the Bible dock",
+        ui_dual_import_action: "Import Bible",
         ui_primary_version: "Primary Version",
         ui_secondary_version: "Secondary Version",
         ui_select_secondary_version: "Select secondary version",
