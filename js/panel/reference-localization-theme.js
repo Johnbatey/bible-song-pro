@@ -8140,6 +8140,47 @@ isiSembulo
             root.style.setProperty('--studio-pane-title-bg', '#1a212d');
             root.style.setProperty('--program-panel-bg', 'linear-gradient(180deg, #0b1020, #090e1a)');
             break;
+          case 'charcoal':
+            // Charcoal: the AI helper's warm dark palette, with the brand's
+            // signal orange as the accent.
+            root.style.setProperty('--bg-dark', '#0c0b0b');
+            root.style.setProperty('--bg-panel', '#151312');
+            root.style.setProperty('--accent', '#ff5500');
+            root.style.setProperty('--accent-light', '#ff7a33');
+            root.style.setProperty('--accent-dark', '#c2410c');
+            root.style.setProperty('--accent-hover', '#e64c00');
+            root.style.setProperty('--text', '#f4f1ee');
+            root.style.setProperty('--text-secondary', '#b3aba4');
+            root.style.setProperty('--text-tertiary', '#8a847e');
+            root.style.setProperty('--border', '#2b2724');
+            root.style.setProperty('--border-elevated', '#3a3531');
+            root.style.setProperty('--panel-content-bg', '#1e1b19');
+            root.style.setProperty('--panel-section-bg', 'linear-gradient(180deg, rgba(244, 241, 238, 0.035), rgba(244, 241, 238, 0))');
+            root.style.setProperty('--section-label-color', '#ff7a33');
+            root.style.setProperty('--settings-footer-color', '#b3aba4');
+            root.style.setProperty('--settings-footer-link-color', '#ff7a33');
+            root.style.setProperty('--tab-active-color', '#ff7a33');
+            root.style.setProperty('--button-border', 'rgba(244, 241, 238, 0.16)');
+            root.style.setProperty('--button-live-border', 'rgba(229, 72, 59, 0.65)');
+            root.style.setProperty('--button-shadow', 'rgba(0, 0, 0, 0.45)');
+            root.style.setProperty('--header-toolbar-bg', '#12100f');
+            root.style.setProperty('--header-btn-bg', '#1e1b19');
+            root.style.setProperty('--activity-bar-bg', 'linear-gradient(180deg, #12100f, #0c0b0b)');
+            root.style.setProperty('--body-bg', 'linear-gradient(180deg, #0c0b0b 0%, #0f0e0d 100%)');
+            root.style.setProperty('--body-radial', 'radial-gradient(1200px 700px at 10% -20%, rgba(255, 85, 0, 0.08), transparent 55%)');
+            root.style.setProperty('--studio-dock-bg', '#151312');
+            root.style.setProperty('--footer-bar-bg', '#0f0e0d');
+            root.style.setProperty('--studio-pane-bg', '#12100f');
+            root.style.setProperty('--studio-pane-title-bg', '#1e1b19');
+            root.style.setProperty('--program-panel-bg', 'linear-gradient(180deg, #0c0b0b, #090808)');
+            root.style.setProperty('--material-chrome', 'rgba(21, 19, 18, 0.78)');
+            root.style.setProperty('--material-thin', 'rgba(30, 27, 25, 0.6)');
+            root.style.setProperty('--material-thick', 'rgba(12, 11, 11, 0.92)');
+            root.style.setProperty('--material-ultrathin', 'rgba(244, 241, 238, 0.03)');
+            root.style.setProperty('--danger', '#e5483b');
+            root.style.setProperty('--success', '#35c46b');
+            root.style.setProperty('--warning', '#ff9a4d');
+            break;
           case 'skyline':
             // Skyline theme (default)
             root.style.setProperty('--bg-dark', '#0e1117');
