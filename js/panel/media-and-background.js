@@ -137,8 +137,8 @@
       if (videoSettings) videoSettings.style.display = (t === 'video') ? 'block' : 'none';
       if (mediaEffects) mediaEffects.style.display = (t === 'image' || t === 'video') ? 'block' : 'none';
       bgMode = (t === 'gradient') ? 'gradient' : 'solid';
-      if (t === 'image') handleBgImageSourceChange();
-      if (t === 'video') handleBgVideoSourceChange();
+      if (t === 'image') { handleBgImageSourceChange(); renderBgLibrary('image'); }
+      if (t === 'video') { handleBgVideoSourceChange(); renderBgLibrary('video'); }
       updateBgModeUi();
       updateBgTypePicker();
     }
@@ -263,6 +263,115 @@
       el.value = '';
       onAnyControlChange();
     }
+
+    function renderBgLibrary(kind) {
+      const body = document.getElementById(`bg-${kind}-library-body`);
+      if (!body) return;
+      const items = (window.bspMedia && typeof window.bspMedia.getLibraryItems === 'function')
+        ? window.bspMedia.getLibraryItems(kind)
+        : [];
+      body.textContent = '';
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'bg-library-empty';
+        const msg = document.createElement('span');
+        msg.textContent = `No ${kind === 'video' ? 'videos' : 'images'} in the library yet.`;
+        const hint = document.createElement('span');
+        hint.className = 'bg-library-drop-hint';
+        hint.textContent = 'or drop a file here';
+        empty.appendChild(msg);
+        empty.appendChild(hint);
+        body.appendChild(empty);
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'bg-library-grid';
+      const selectedSrc = kind === 'image' ? bgUploadDataUrl : bgVideoUploadDataUrl;
+      items.forEach((item, idx) => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'bg-library-tile' + (selectedSrc && item.src === selectedSrc ? ' selected' : '');
+        tile.title = item.name || '';
+        tile.onclick = () => selectBgLibraryItem(kind, idx);
+        const img = document.createElement('img');
+        img.className = 'bg-library-thumb';
+        img.src = item.thumb || item.src;
+        img.alt = '';
+        img.loading = 'lazy';
+        tile.appendChild(img);
+        const label = document.createElement('span');
+        label.className = 'bg-library-name';
+        label.textContent = (kind === 'video' ? '▶ ' : '') + (item.name || '');
+        tile.appendChild(label);
+        grid.appendChild(tile);
+      });
+      body.appendChild(grid);
+    }
+
+    function selectBgLibraryItem(kind, index) {
+      const items = (window.bspMedia && typeof window.bspMedia.getLibraryItems === 'function')
+        ? window.bspMedia.getLibraryItems(kind)
+        : [];
+      const item = items[index];
+      if (!item) return;
+      if (kind === 'image') {
+        bgUploadDataUrl = item.src;
+        const source = document.getElementById('bg-image-source');
+        if (source) source.value = 'upload';
+        handleBgImageSourceChange();
+        const hint = document.getElementById('bg-upload-hint');
+        if (hint) hint.innerText = item.name || 'Image selected ✓';
+      } else {
+        bgVideoUploadDataUrl = item.src;
+        const source = document.getElementById('bg-video-source');
+        if (source) source.value = 'upload';
+        handleBgVideoSourceChange();
+        const hint = document.getElementById('bg-video-upload-hint');
+        if (hint) hint.innerText = item.name || 'Video selected ✓';
+      }
+      renderBgLibrary(kind);
+      saveToStorageDebounced();
+      onAnyControlChange();
+      persistBackgroundState();
+      showToast(kind === 'image' ? 'Background image selected' : 'Background video selected');
+    }
+
+    async function importBgLibraryFiles(kind, files) {
+      if (!window.bspMedia || typeof window.bspMedia.importLibraryFiles !== 'function') {
+        showToast('Media library is not ready');
+        return;
+      }
+      const added = await window.bspMedia.importLibraryFiles(files, kind);
+      renderBgLibrary(kind);
+      if (added && added.length) {
+        const items = window.bspMedia.getLibraryItems(kind) || [];
+        const idx = items.findIndex((it) => it.src === added[0].src);
+        if (idx >= 0) selectBgLibraryItem(kind, idx);
+      } else {
+        showToast(`No ${kind === 'video' ? 'video' : 'image'} files in that selection`);
+      }
+    }
+
+    async function handleBgLibraryImport(kind, input) {
+      const files = input && input.files ? Array.from(input.files) : [];
+      if (!files.length) return;
+      await importBgLibraryFiles(kind, files);
+      if (input) input.value = '';
+    }
+
+    async function handleBgLibraryDrop(event, kind) {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      const files = event && event.dataTransfer && event.dataTransfer.files
+        ? Array.from(event.dataTransfer.files)
+        : [];
+      if (!files.length) return;
+      await importBgLibraryFiles(kind, files);
+    }
+
+    window.addEventListener('bsp-media-library-changed', () => {
+      renderBgLibrary('image');
+      renderBgLibrary('video');
+    });
     
     function getScheduleLineHint(entry) {
       if (!entry) return null;

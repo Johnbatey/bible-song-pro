@@ -103,9 +103,9 @@
       const payload = JSON.stringify({ slides: persistable, currentIndex, outputVolume, isLooping, coverPos, libraryOpen });
       // A slide deck can be larger than the whole storage quota; keep it in
       // memory then, rather than losing the session to a silent throw.
-      if (payload.length > 4_000_000) return;
-      localStorage.setItem(AUTOSAVE_KEY, payload);
+      if (payload.length <= 4_000_000) localStorage.setItem(AUTOSAVE_KEY, payload);
     } catch (_) {}
+    try { window.dispatchEvent(new CustomEvent('bsp-media-library-changed')); } catch (_) {}
   }
 
   function loadAutosave() {
@@ -1722,6 +1722,38 @@
     applyPreviewVisibility();
   }
 
+  function libraryKindOf(slide) {
+    if (!slide) return null;
+    if (slide.type === 'video') return 'video';
+    if (slide.type === 'img') {
+      if (slide.pdfDeck || slide.kind === 'pdf' || slide.kind === 'pptx' || slide.kind === 'docx' || slide.kind === 'file') return null;
+      if (slide.kind === 'image' || !slide.kind) return 'image';
+    }
+    return null;
+  }
+
+  function getLibraryItems(kind) {
+    const want = kind === 'video' ? 'video' : 'image';
+    return slides
+      .map((slide, index) => ({ slide, index }))
+      .filter(({ slide }) => libraryKindOf(slide) === want && slide.src)
+      .map(({ slide, index }) => ({
+        id: `${index}:${slide.name || ''}`,
+        index,
+        name: slide.name || (want === 'video' ? 'Video' : 'Image'),
+        src: slide.src,
+        thumb: slide.thumb || slide.src,
+        type: want
+      }));
+  }
+
+  async function importLibraryFiles(fileList, kind) {
+    const want = kind === 'video' ? 'video' : 'image';
+    const before = new Set(slides);
+    await handleFiles(fileList);
+    return slides.filter((slide) => !before.has(slide) && libraryKindOf(slide) === want);
+  }
+
   window.bspMedia = {
     handleFiles,
     importDeck,
@@ -1752,7 +1784,9 @@
     onOutputOptionChange,
     onSettingsChange,
     syncSettingsForm,
-    getSettings: () => ({ ...mediaSettings })
+    getSettings: () => ({ ...mediaSettings }),
+    getLibraryItems,
+    importLibraryFiles
   };
 
   // The toolbar "+" is shared with Songs: on the Media tab it adds media instead.
