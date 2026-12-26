@@ -171,6 +171,24 @@
       else bibleSearchCache.clear();
     }
 
+    /* A verse can wrap over several lines (the restored NASB, NKJV and NLT put
+       poetry on its own lines), and only the first line carries the number.
+       Continuation lines belong to the verse above them, so search and
+       reference matching read the whole verse, not just its first line. */
+    function parseChapterVerses(content) {
+      const verses = [];
+      String(content || '').split('\n').forEach((line) => {
+        const match = String(line || '').match(/^(\d+)\s+(.+)/);
+        if (match) {
+          verses.push({ verse: match[1], text: match[2] });
+          return;
+        }
+        const trimmed = String(line || '').trim();
+        if (trimmed && verses.length) verses[verses.length - 1].text += ` ${trimmed}`;
+      });
+      return verses;
+    }
+
     function buildBibleSearchIndex(versionId) {
       const list = (versionId && bibles[versionId]) ? bibles[versionId] : [];
       const entries = [];
@@ -178,12 +196,7 @@
         const extracted = extractBookAndChapter(item);
         const book = item?.book || extracted.book || '';
         const chap = item?.chapter || extracted.chap || '';
-        const lines = String(item?.content || '').split('\n');
-        lines.forEach((line) => {
-          const match = line.match(/^(\d+)\s+(.+)/);
-          if (!match) return;
-          const verse = match[1];
-          const text = match[2];
+        parseChapterVerses(item?.content).forEach(({ verse, text }) => {
           const searchText = normalizeSearchText(`${book} ${chap}:${verse} ${text}`);
           entries.push({ chapterIndex, book, chapter: chap, verse, text, searchText });
         });
@@ -438,10 +451,7 @@
 
       chapterMatches.forEach(({ chapterIndex, chapterItem, chapter }) => {
         const chapterNumber = Number(chapter);
-        String(chapterItem.content || '').split('\n').forEach(line => {
-          const match = String(line || '').match(/^(\d+)\s+(.+)/);
-          if (!match) return;
-          const verse = match[1];
+        parseChapterVerses(chapterItem.content).forEach(({ verse, text }) => {
           const verseNumber = parseInt(verse, 10);
           if (!Number.isFinite(verseNumber)) return;
           let include = false;
@@ -472,7 +482,7 @@
             book: chapterItem.book || extractBookAndChapter(chapterItem).book,
             chapter: String(chapter),
             verse,
-            text: match[2]
+            text
           });
         });
       });
