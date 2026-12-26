@@ -4,7 +4,7 @@
 /* Licensing gate for bundled scripture.
  *
  *   node scripts/check-bible-licensing.cjs            # report
- *   node scripts/check-bible-licensing.cjs --strict   # exit 1 unless the bundle is public domain only
+ *   node scripts/check-bible-licensing.cjs --strict   # exit 1 unless every bundled translation is public domain or owner-approved
  *
  * Bible Song Pro ships the King James (public domain) plus NASB, NKJV and NLT,
  * which ship by the owner's decision (2026-12-26) so the bundle is complete
@@ -15,12 +15,13 @@
  *
  * `--strict` is the gate. `npm run verify:bible-licensing` runs it, and the
  * release workflow runs it before it builds anything, so a release cannot carry a
- * copyrighted translation. Without `--strict` the script only reports, which is
- * what you want while adding a public-domain translation.
+ * copyrighted translation nobody approved. Without `--strict` the script only
+ * reports, which is what you want while adding a public-domain translation.
  *
- * The allowlist and the denylist are the same ones Bible Song Pro Studio uses
- * (scripts/check-bible-licensing.cjs there), so the two projects agree on what
- * "public domain" means.
+ * The public-domain allowlist and the copyrighted denylist are the same ones Bible
+ * Song Pro Studio uses (scripts/check-bible-licensing.cjs there), so the two
+ * projects agree on what "public domain" means; the owner-approved set is this
+ * project's own.
  */
 
 const fs = require('fs');
@@ -125,8 +126,8 @@ function report(result) {
   });
   if (result.review.length) {
     console.log(`\n  ${result.review.length} bundled translation(s) are copyrighted: ${result.review.join(', ')}.`);
-    console.log('  The bundle ships public-domain scripture only, so these must not be in bibles/.');
-    console.log('  Remove them, or record the licence that allows redistributing them.');
+    console.log('  The bundle ships public-domain scripture plus the owner-approved translations, so these must not be in bibles/.');
+    console.log('  Remove them, or add them to OWNER_APPROVED with the owner\'s decision recorded.');
   }
   if (result.unknown.length) {
     console.log(`\n  ${result.unknown.length} bundled translation(s) have no licence on record: ${result.unknown.join(', ')}.`);
@@ -150,7 +151,7 @@ if (require.main === module) {
     console.error('✗ --strict: a bundled translation has no licence decision on record.');
     process.exit(1);
   }
-  console.log(`✓ Licensing check ran: ${result.bundled.length} bundled translation(s), ${result.review.length} copyrighted.`);
+  console.log(`✓ Licensing check ran: ${result.bundled.length} bundled translation(s), ${result.review.length} awaiting a decision.`);
 }
 
 module.exports = { audit, classify, PUBLIC_DOMAIN, COPYRIGHTED, OWNER_APPROVED };

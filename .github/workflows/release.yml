@@ -16,10 +16,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The bundle ships public-domain scripture only. This runs before anything is
-  # built, so a release cannot carry a copyrighted translation: bibles/ holds the
-  # King James, and a copyrighted code in the manifest, a built wrapper or a
-  # source XML stops the workflow here.
+  # The bundle ships the King James (public domain) plus NASB, NKJV and NLT,
+  # which ship by the owner's decision (2026-12-26). This runs before anything is
+  # built, so a release cannot carry any other copyrighted translation: a
+  # copyrighted code in the manifest, a built wrapper or a source XML stops the
+  # workflow here.
   licensing:
     name: Check bundled scripture licensing
     runs-on: ubuntu-latest
