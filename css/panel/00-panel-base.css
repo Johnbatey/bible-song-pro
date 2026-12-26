@@ -21599,6 +21599,11 @@ code,
 kbd,
 samp,
 #lyric-editor,
+.lyric-btn,
+#search-autocomplete,
+#new-song-search-results,
+#auto-lyrics-results,
+#ai-debug-strip,
 .bsp-selectable,
 .bsp-transcript,
 .transcript,
@@ -21606,6 +21611,15 @@ samp,
 #log {
   -webkit-user-select: text;
   user-select: text;
+}
+.lyric-btn .verse-drag-handle {
+  cursor: grab;
+}
+.lyric-btn.dragging .verse-drag-handle {
+  cursor: grabbing;
+}
+#ai-debug-strip .ai-debug-value {
+  pointer-events: auto;
 }
 
 /* The brand mark lives in the footer nav bar, lower left, rather than the top

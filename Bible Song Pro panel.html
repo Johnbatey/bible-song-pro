@@ -4187,7 +4187,7 @@
       }
 
       dragHandle.addEventListener('mousedown', function (e) {
-        if (e.target.closest('button')) return; // don't drag on buttons
+        if (e.target.closest('button, #ls-hud-transcript')) return; // don't drag on buttons or the selectable transcript
         dragging = true;
         startX = e.clientX;
         startY = e.clientY;
