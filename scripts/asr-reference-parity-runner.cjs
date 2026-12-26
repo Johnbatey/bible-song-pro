@@ -62,8 +62,9 @@ app.whenReady().then(async () => {
   await sleep(1500);
   const js = (code) => win.webContents.executeJavaScript(code, true);
 
-  const ready = await js(`typeof window.BSPLocalEngine === 'function'`);
-  if (!ready) throw new Error('window.BSPLocalEngine is not on the helper page');
+  const engineGlobal = job.cloud ? 'BSPDeepgramEngine' : 'BSPLocalEngine';
+  const ready = await js(`typeof window.${engineGlobal} === 'function'`);
+  if (!ready) throw new Error(`window.${engineGlobal} is not on the helper page`);
 
   const results = [];
   for (const [modelId, label] of job.models) {
@@ -79,6 +80,10 @@ app.whenReady().then(async () => {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(dest);
+        /* The helper page warms the shared capture with the real microphone on
+           load. Release it so the engine builds a fresh capture on the stream
+           this harness feeds, instead of listening to the room. */
+        try { if (window.BSPAudioCapture && window.BSPAudioCapture.release) window.BSPAudioCapture.release(); } catch (_) {}
         const realGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
         navigator.mediaDevices.getUserMedia = async () => dest.stream;
         const finals = [];
@@ -96,6 +101,7 @@ app.whenReady().then(async () => {
             done = true;
             if (settle) clearTimeout(settle);
             try { engine.stop(); } catch (_) {}
+            try { if (window.BSPAudioCapture && window.BSPAudioCapture.release) window.BSPAudioCapture.release(); } catch (_) {}
             try { ctx.close(); } catch (_) {}
             navigator.mediaDevices.getUserMedia = realGetUserMedia;
             mark('finish');
@@ -113,8 +119,11 @@ app.whenReady().then(async () => {
             if (settle) clearTimeout(settle);
             settle = setTimeout(() => finish(''), ${SETTLE_MS});
           };
-          const engine = new window.BSPLocalEngine({
-            modelId: ${JSON.stringify(modelId)},
+          const engine = ${job.cloud ? `new window.BSPDeepgramEngine({
+            apiKey: ${JSON.stringify(process.env.DEEPGRAM_API_KEY || '')},
+            modelId: 'nova-2',
+            language: 'en',` : `new window.BSPLocalEngine({
+            modelId: ${JSON.stringify(modelId)},`}
             onTranscript: ({ text, isFinal }) => {
               if (!text) return;
               if (isFinal) { finals.push(text); mark('final'); maybeFinish(); }
