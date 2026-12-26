@@ -65,6 +65,7 @@
       --card-radius: 60px;
       --mini-radius: 60px;
       --shell-radius: 10px;
+      --shell-radius-bottom: 76px;
       --shell-bg: rgba(52, 49, 46, 0.94);
       --card-edge: rgba(0, 0, 0, 0.5);
       --header-h: 38px;
@@ -251,7 +252,7 @@
     .shell {
       position: absolute;
       inset: 0;
-      border-radius: var(--shell-radius);
+      border-radius: var(--shell-radius) var(--shell-radius) var(--shell-radius-bottom) var(--shell-radius-bottom);
       background: var(--shell-bg);
       overflow: hidden;
     }
