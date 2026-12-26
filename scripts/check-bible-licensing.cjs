@@ -6,12 +6,12 @@
  *   node scripts/check-bible-licensing.cjs            # report
  *   node scripts/check-bible-licensing.cjs --strict   # exit 1 unless the bundle is public domain only
  *
- * Bible Song Pro ships public-domain scripture only, the same rule Bible Song Pro
- * Studio follows. The King James is the one translation in bibles/, and a
- * copyrighted translation is not redistributed with the app. This script is what
- * holds that line: it names every bundled translation, says whether it is public
- * domain, and fails when a copyrighted code appears in bibles/ — in the manifest,
- * as a built wrapper, or as a source XML waiting to be built.
+ * Bible Song Pro ships the King James (public domain) plus NASB, NKJV and NLT,
+ * which ship by the owner's decision (2026-12-26) so the bundle is complete
+ * against v2.2.0. Every other copyrighted translation is still refused. This
+ * script names every bundled translation, says whether it is public domain or
+ * owner-approved, and fails when any other copyrighted code appears in bibles/
+ * — in the manifest, as a built wrapper, or as a source XML waiting to be built.
  *
  * `--strict` is the gate. `npm run verify:bible-licensing` runs it, and the
  * release workflow runs it before it builds anything, so a release cannot carry a
@@ -31,6 +31,10 @@ const BIBLES_DIR = path.join(REPO_ROOT, 'bibles');
 
 /* Vetted: public domain, 66-book Protestant canon. */
 const PUBLIC_DOMAIN = new Set(['ASV', 'DARBY', 'DBY', 'KJV', 'LSG', 'OST', 'RV1909', 'RVR', 'YLT']);
+
+/* Copyrighted, shipped by the owner's decision (2026-12-26) so the bundle
+   matches v2.2.0: NASB, NKJV and NLT. */
+const OWNER_APPROVED = new Set(['NASB', 'NKJV', 'NLT']);
 
 /* Copyrighted. Never redistributed without a licence. */
 const COPYRIGHTED = new Set([
@@ -56,6 +60,7 @@ function bundledIds() {
 function classify(id) {
   const code = String(id || '').toUpperCase();
   if (PUBLIC_DOMAIN.has(code)) return 'public-domain';
+  if (OWNER_APPROVED.has(code)) return 'owner-approved';
   if (COPYRIGHTED.has(code)) return 'review';
   return 'unknown';
 }
@@ -113,6 +118,7 @@ function report(result) {
   console.log('Bundled scripture licensing\n');
   result.bundled.forEach((entry) => {
     const label = entry.status === 'public-domain' ? 'public domain'
+      : entry.status === 'owner-approved' ? 'copyrighted — ships by owner decision'
       : entry.status === 'review' ? 'AWAITING A DECISION — copyrighted'
         : 'UNRECOGNISED — no licence recorded';
     console.log(`  ${entry.id.padEnd(6)} ${label}`);
@@ -132,7 +138,7 @@ function report(result) {
   if (!result.bundled.length) {
     console.log('\n  No bundled translation. bibles/manifest.js names nothing, so the panel has no scripture.');
   } else if (!result.review.length && !result.unknown.length && !result.strays.length) {
-    console.log('\n  Every bundled translation is public domain.');
+    console.log('\n  Every bundled translation is public domain or ships by owner decision.');
   }
   console.log('');
 }
@@ -141,10 +147,10 @@ if (require.main === module) {
   const result = audit();
   report(result);
   if (process.argv.includes('--strict') && !result.ok) {
-    console.error('✗ --strict: bundled scripture is not all public domain.');
+    console.error('✗ --strict: a bundled translation has no licence decision on record.');
     process.exit(1);
   }
   console.log(`✓ Licensing check ran: ${result.bundled.length} bundled translation(s), ${result.review.length} copyrighted.`);
 }
 
-module.exports = { audit, classify, PUBLIC_DOMAIN, COPYRIGHTED };
+module.exports = { audit, classify, PUBLIC_DOMAIN, COPYRIGHTED, OWNER_APPROVED };

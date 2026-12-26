@@ -21578,3 +21578,45 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   filter: none !important;
   cursor: default !important;
 }
+
+/* The panel's chrome is not a document: dragging across labels, tabs, toolbars,
+   settings rows and the footer must not highlight them, and Cmd/Ctrl+A with
+   nothing focused must select nothing. Text the operator actually reads or
+   edits — fields, the lyric editor, verse text, transcripts and copyable
+   readouts — stays selectable. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable=""],
+[contenteditable="plaintext-only"],
+pre,
+code,
+kbd,
+samp,
+#lyric-editor,
+.bsp-selectable,
+.bsp-transcript,
+.transcript,
+.log,
+#log {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The brand mark lives in the footer nav bar, lower left, rather than the top
+   toolbar: the toolbar is for actions, the footer carries the identity. */
+#page-nav-bar .toolbar-brand {
+  border-right: none;
+  padding-right: 0;
+  margin-right: 0;
+  padding-left: 2px;
+  align-self: center;
+}
+[data-theme-mode="light"] #app-topbar-logo rect[fill="#FFFFFF"] {
+  fill: #1a1917;
+}

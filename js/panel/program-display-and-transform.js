@@ -3049,7 +3049,7 @@
         populateLanguageSelect();
         buildAbLangSubmenu();
         // sync active theme indicator
-        const currentTheme = document.getElementById('theme-select')?.value || 'skyline';
+        const currentTheme = document.getElementById('theme-select')?.value || 'charcoal';
         syncActiveThemeIndicator(currentTheme);
         popup.classList.add('open');
         backdrop.classList.add('open');
