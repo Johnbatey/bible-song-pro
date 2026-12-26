@@ -283,6 +283,9 @@ jobs:
       - name: Create or fill the draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          # This job checks nothing out, so gh has no git directory to read the
+          # repository from; GH_REPO names it instead.
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           NOTES=$(cat <<'EOF'
