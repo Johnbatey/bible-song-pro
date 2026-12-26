@@ -25,7 +25,7 @@ const SETTINGS_DEFAULTS = {
   deepgramModel: 'nova-2',
   micId: '',
   theme: 'dark',
-  inputMode: 'remote',
+  inputMode: 'desktop',
   autoStopSilenceSec: 180,
   sessionCapMin: 0,
   volume: 100,

@@ -1727,8 +1727,8 @@
                     <div class="row" id="input-mode-row">
                       <label>Input</label>
                       <div class="segmented">
-                        <button id="input-mode-remote" type="button" class="active">This Device</button>
-                        <button id="input-mode-desktop" type="button">Desktop App</button>
+                        <button id="input-mode-remote" type="button">This Device</button>
+                        <button id="input-mode-desktop" type="button" class="active">Desktop App</button>
                       </div>
                       <span class="mode-note" id="input-mode-note">Local mic</span>
                     </div>
@@ -2035,7 +2035,7 @@
     let themeMode = 'dark';
     let suppressRemoteDispatch = false;
     let lastMicInputs = [];
-    let inputMode = REMOTE_CONTROL_MODE ? 'remote' : 'desktop';
+    let inputMode = 'desktop';
     let aiDetectionMode = 'bible';
     let engineStartedAt = 0;
     let lastTranscriptAt = 0;
