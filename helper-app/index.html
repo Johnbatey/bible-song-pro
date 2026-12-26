@@ -137,6 +137,7 @@
     }
 
     body[data-theme="light"] {
+      color-scheme: light;
       --ground: #f1f0ee;
       --surface: #ffffff;
       --raised: #f6f5f3;
@@ -212,6 +213,7 @@
       margin: 0;
       overflow: hidden;
       background: transparent;
+      color-scheme: dark;
       color: var(--ink);
       font-family: var(--font-ui);
       font-size: 12px;
@@ -1152,6 +1154,10 @@
     }
     body[data-theme="light"] .sheet select {
       background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.8 6 6.2l4.5-4.4' fill='none' stroke='%2357534d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), var(--btn-bg);
+    }
+    .sheet select option {
+      background-color: var(--sheet-bg);
+      color: var(--ink);
     }
     .sheet input {
       background: var(--groove-bg);

@@ -66,6 +66,13 @@
   src: url('../../assets/fonts/FjallaOne-latin-400.woff2') format('woff2');
 }
 
+:root { color-scheme: dark; }
+:root[data-theme-mode="light"] { color-scheme: light; }
+:where(select) option {
+  background-color: var(--bsp-surface-raised, #1e1b19);
+  color: var(--bsp-text, #f4f1ee);
+}
+
 :root {
   /* ══ Bible Song Pro Design Tokens v1.0 ══ */
   --bsp-booth: #0C0B0B;
