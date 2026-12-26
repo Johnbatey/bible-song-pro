@@ -151,7 +151,9 @@
         .replace(/[\u2018\u2019]/g, "'")
         .toLowerCase()
         // Keep ":" for chapter:verse refs; normalize other separators/punctuation.
-        .replace(/[^\p{L}\p{N}:]+/gu, ' ')
+        // Combining marks stay: Sinhala 'මාක්' (Mark) and 'මීකා' (Micah) differ
+        // only in their vowel signs, and dropping them made the two names equal.
+        .replace(/[^\p{L}\p{N}\p{M}:]+/gu, ' ')
         .replace(/\s+/g, ' ')
         .trim();
     }

@@ -136,7 +136,11 @@
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      /* Combining marks are letters in Indic, Arabic and Hebrew scripts: the
+         vowel signs of Sinhala 'මාක්' (Mark) and 'මීකා' (Micah) are marks, and
+         stripping them collapsed both to 'ම ක'. Latin accents are already gone
+         from the NFD pass above. */
+      .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -182,40 +186,109 @@
   /* The named languages a file's own title gives away. These patterns are
      distinctive phrases, so they are safe to look for in the text as well. */
   const LANGUAGE_PATTERNS = [
-    { key: 'yoruba', patterns: ['yoruba', 'bibeli mimo', 'yor'] },
+    /* 'yor' alone matched 'Nyoro' and 'New York'; the language's own name and
+       its Bible title are distinctive enough. */
+    { key: 'yoruba', patterns: ['yoruba', 'yorùbá', 'bibeli mimo'] },
     { key: 'french', patterns: ['french', 'français', 'francais', ' segond', ' ostervald', 'lsg'] },
     { key: 'spanish', patterns: ['spanish', 'español', 'espanol', ' reina', ' valera', 'rvr'] },
-    { key: 'chinese', patterns: ['chinese', '中文', '汉语', '繁體', '和合本'] },
+    /* Traditional Chinese has its own table (創世記, 約翰福音). Studio's list
+       sends 繁體 and 'Chinese Traditional' to the simplified table, so a
+       traditional Bible imported with simplified names; these patterns come
+       first so the right table wins. */
+    { key: 'chinese_traditional', patterns: ['traditional chinese', 'chinese traditional', '繁體', '繁体', '正體', '正体', 'zh-tw', 'zh_tw', 'zh-hk', 'zh_hk'] },
+    { key: 'chinese', patterns: ['chinese', '中文', '汉语', '漢語', '简体', 'simplified', 'zh-cn', 'zh_cn', '和合本'] },
     { key: 'german', patterns: ['german', 'deutsch', 'luther'] },
-    { key: 'portuguese', patterns: ['portuguese', 'português', 'almeida'] },
+    { key: 'portuguese', patterns: ['portuguese', 'português', 'portugues', 'almeida'] },
     { key: 'tagalog', patterns: ['tagalog', 'filipino', 'ang biblia'] },
     { key: 'russian', patterns: ['russian', 'русский', 'синодальный'] },
     { key: 'swahili', patterns: ['swahili', 'kiswahili', 'biblia takatifu'] },
     { key: 'amharic', patterns: ['amharic', 'አማርኛ'] },
     { key: 'arabic', patterns: ['arabic', 'العربية'] },
-    { key: 'hindi', patterns: ['hindi', 'हिंदी'] },
+    { key: 'hindi', patterns: ['hindi', 'हिंदी', 'हिन्दी'] },
     { key: 'igbo', patterns: ['igbo'] },
     { key: 'hausa', patterns: ['hausa'] },
     { key: 'zulu', patterns: ['zulu', 'ibhayibheli'] },
+    /* Table keys that carry an underscore are written with a space in a title
+       ('Tok Pisin Bible'); Studio's detector only looks for the underscored key
+       and returns null, or matches the shorter 'gaelic' key and gives a Scots
+       Gaelic Bible English book names. */
+    { key: 'scots_gaelic', patterns: ['scots gaelic', 'gàidhlig', 'gaidhlig'] },
+    { key: 'northern_sotho', patterns: ['northern sotho', 'sepedi', 'sesotho sa lebowa'] },
+    { key: 'tok_pisin', patterns: ['tok pisin'] },
+    { key: 'nigerian_pidgin', patterns: ['nigerian pidgin'] },
+    { key: 'liberian_kreyol', patterns: ['liberian kreyol', 'liberian creole'] },
+    { key: 'mauritian_creole', patterns: ['mauritian creole', 'morisyen'] },
+    { key: 'iu_mien', patterns: ['iu mien', 'iumien'] },
   ];
 
+  /* The language a file's own metadata names, without reading its verse text.
+     Studio scans the first 4000 characters of the file, which finds a language
+     named in a JSON field or an XML attribute but also matches ordinary words
+     in scripture ('more' is a Gur language in the table) and book names
+     ('Hebrews' contains 'hebrew', 'hebrajams' contains 'braj'), renaming a
+     whole Bible to the wrong language. Reading only the metadata keeps the
+     first and drops the second. */
+  function languageMetadataHint(text) {
+    const body = typeof text === 'string' ? text.slice(0, 4000) : '';
+    if (!body) return '';
+    const trimmed = body.trimStart();
+    const parts = [];
+    if (trimmed.startsWith('<')) {
+      const withoutDecl = trimmed
+        .replace(/^<\?xml[\s\S]*?\?>\s*/i, '')
+        .replace(/^(?:<!--[\s\S]*?-->\s*)+/, '');
+      const rootMatch = withoutDecl.match(/^<([a-zA-Z][\w:-]*)\b([^>]*)>/);
+      if (rootMatch) {
+        const attrs = parseXmlAttributes(rootMatch[2] || '');
+        ['translation', 'biblename', 'title', 'name', 'language', 'lang', 'abbreviation', 'abbrev'].forEach((key) => {
+          if (attrs[key]) parts.push(attrs[key]);
+        });
+      }
+      const firstBook = withoutDecl.search(/<(?:biblebook|book|b|div|chapter|c)\b/i);
+      const head = firstBook === -1 ? withoutDecl : withoutDecl.slice(0, firstBook);
+      const titleMatch = head.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+      if (titleMatch) parts.push(stripTags(titleMatch[1]));
+      const metaRegex = /<(language|lang|description)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+      let metaMatch = null;
+      while ((metaMatch = metaRegex.exec(head))) parts.push(stripTags(metaMatch[2]));
+      return parts.join(' ');
+    }
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      const fieldRegex = /"(?:language|lang|name|id|abbreviation|title)"\s*:\s*"([^"]{1,120})"/gi;
+      let fieldMatch = null;
+      while ((fieldMatch = fieldRegex.exec(body))) parts.push(fieldMatch[1]);
+      return parts.join(' ');
+    }
+    if (trimmed.startsWith('\\')) {
+      body.split(/\r?\n/).forEach((line) => {
+        const match = line.match(/^\\mt\d?\s+(.+)$/);
+        if (match) parts.push(match[1].trim());
+      });
+      return parts.join(' ');
+    }
+    return '';
+  }
+
   /* Which language a library is in. The named patterns are looked for in the
-     title and in the opening of the text, because they are phrases no other
-     language uses. A bare table key is only looked for in the title: several of
-     the 227 keys are ordinary English words ('more' is a Gur language here), and
-     matching those against verse text renamed an English Bible's books. */
+     title and in the file's metadata, because they are phrases no other
+     language uses. A bare table key is only looked for in the title and
+     metadata: several of the 227 keys are ordinary English words ('more' is a
+     Gur language here), and matching those against verse text renamed an
+     English Bible's books. */
   function detectBibleLanguage(text, nameHint) {
     const hint = String(nameHint == null ? '' : nameHint);
-    const body = typeof text === 'string' ? text.slice(0, 4000) : '';
-    const haystack = `${hint} ${body}`.toLowerCase();
+    const metadata = languageMetadataHint(text);
+    const haystack = `${hint} ${metadata}`.toLowerCase();
     for (const entry of LANGUAGE_PATTERNS) {
       if (entry.patterns.some((p) => haystack.includes(p))) return entry.key;
     }
     const tables = bookTables();
-    const title = hint.toLowerCase();
-    if (!title) return null;
+    if (!haystack.trim()) return null;
     for (const langKey of Object.keys(tables)) {
-      if (langKey.length > 3 && new RegExp(`(^|[^\\p{L}])${langKey.toLowerCase()}($|[^\\p{L}])`, 'u').test(title)) return langKey;
+      /* Short keys are real languages too (Fon, Ewe, Edo, Ika, Lao, Luo, Tiv,
+         Twi, MSL, and the fr/hi table aliases); the word boundary keeps 'edo'
+         out of 'Toledo' and 'hi' out of 'chhattisgarhi'. */
+      if (langKey.length >= 2 && new RegExp(`(^|[^\\p{L}])${langKey.toLowerCase()}($|[^\\p{L}])`, 'u').test(haystack)) return langKey;
     }
     return null;
   }
@@ -237,6 +310,41 @@
 
     const canonical = CANONICAL_BOOKS[bNumber - 1];
     return canonical ? canonical.name : `Book ${bNumber}`;
+  }
+
+  /* A file's own name for a book, looked up in the one language the file was
+     detected as. This runs before the English alias table because a localized
+     name can be another book's English alias: Tok Pisin 'Jon' is John (43),
+     while English 'Jon' is Jonah (32), and Ngambay 'Ma-lá' is Acts (44), not
+     Malachi (39). The language table is the file's own vocabulary, so it wins
+     when the language is known; an undetected file still reads English. */
+  function localizedBookNumberInLanguage(name, language) {
+    const translationMap = tableForLanguage(language);
+    if (!translationMap) return null;
+    const key = fold(name);
+    if (!key) return null;
+    const matches = [];
+    Object.keys(translationMap).forEach((number) => {
+      if (fold(translationMap[number]) === key) matches.push(Number(number));
+    });
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  /* With no language named in the file, a localized name that collides with
+     another book's English alias is still placed by where it stands: Tok Pisin
+     'Jon' at book 43 is John, while English 'Jon' at book 32 is Jonah. The
+     lookup only answers when some table spells this exact name at this exact
+     position, so an English file's own abbreviations keep their English
+     meaning. */
+  function localizedBookNumberAtPosition(name, position) {
+    const key = fold(name);
+    if (!key || !position) return null;
+    const tables = bookTables();
+    for (const table of Object.values(tables)) {
+      const hit = Object.entries(table || {}).some(([number, localized]) => Number(number) === position && fold(localized) === key);
+      if (hit) return position;
+    }
+    return null;
   }
 
   /* Two canonical books can resolve to the same label: about thirty language
@@ -270,6 +378,7 @@
     const bibleData = {};
     const localizedBookNames = [];
     const bookOwners = new Map();
+    const rawCanonical = new Map();
 
     const bibleTagMatch = xmlText.match(/<bible\b([^>]*)>/i) || xmlText.match(/<xmlbible\b([^>]*)>/i);
     const sysAttrs = bibleTagMatch ? parseXmlAttributes(bibleTagMatch[1] || '') : {};
@@ -299,10 +408,18 @@
         .find((value) => /^\d+$/.test(String(value == null ? '' : value).trim()));
       const bNumber = numericAttr === undefined ? null : parseInt(String(numericAttr).trim(), 10);
       const rawIdentifier = attrs.bname || attrs.name || attrs.n || attrs.osisid || attrs.id || '';
+      const rawKey = fold(rawIdentifier);
+      const priorCanonical = rawKey ? rawCanonical.get(rawKey) : null;
+      const localizedNumber = detectedLang
+        ? localizedBookNumberInLanguage(rawIdentifier, detectedLang)
+        : (priorCanonical ? null : localizedBookNumberAtPosition(rawIdentifier, bookIndex));
       const canonical = (bNumber ? CANONICAL_BOOKS[bNumber - 1] : null)
+        || (localizedNumber ? CANONICAL_BOOKS[localizedNumber - 1] : null)
+        || priorCanonical
         || matchCanonicalBook(rawIdentifier)
         || CANONICAL_BOOKS[bookIndex - 1]
         || { name: `Book ${bookIndex}`, code: `B${bookIndex}` };
+      if (rawKey && !rawCanonical.has(rawKey)) rawCanonical.set(rawKey, canonical);
 
       const bookNumber = canonical.number || bookIndex;
       const localizedName = uniqueBookName(
@@ -550,29 +667,39 @@
 
     const lines = String(usfmText || '').split(/\r?\n/);
     let currentBookName = '';
+    let currentBookKey = '';
     let currentBookCanonical = null;
     let currentChapter = '';
     let currentVerse = '';
     let bookIndex = 1;
 
-    const flushBook = () => {
-      if (!currentBookName) return;
-      if (localizedBookNames.some((b) => b.name === currentBookName)) return;
-      localizedBookNames.push({
-        number: currentBookCanonical ? currentBookCanonical.number : bookIndex,
-        code: currentBookCanonical ? currentBookCanonical.code : `B${bookIndex}`,
-        name: currentBookName,
-      });
-      bookIndex += 1;
+    /* A book is named when its first chapter or verse opens, and the name goes
+       through uniqueBookName so two books a file spells alike stay two books
+       (Studio's USFM reader merges them). */
+    const startBook = () => {
+      if (currentBookKey) return;
+      const bookNumber = currentBookCanonical ? currentBookCanonical.number : bookIndex;
+      const wanted = currentBookName
+        || resolveLocalizedBookName(currentBookCanonical ? currentBookCanonical.name : '', bookNumber, detectedLang);
+      currentBookKey = uniqueBookName(bibleData, bookOwners, wanted, bookNumber);
+      if (!localizedBookNames.some((b) => b.name === currentBookKey)) {
+        localizedBookNames.push({
+          number: currentBookCanonical ? currentBookCanonical.number : bookIndex,
+          code: currentBookCanonical ? currentBookCanonical.code : `B${bookIndex}`,
+          name: currentBookKey,
+        });
+        bookIndex += 1;
+      }
+      if (!bibleData[currentBookKey]) bibleData[currentBookKey] = {};
     };
 
     const appendVerse = (text) => {
       const clean = stripUsfmMarkers(text);
-      if (!clean || !currentBookName || !currentChapter || !currentVerse) return;
-      if (!bibleData[currentBookName]) bibleData[currentBookName] = {};
-      if (!bibleData[currentBookName][currentChapter]) bibleData[currentBookName][currentChapter] = {};
-      const existing = bibleData[currentBookName][currentChapter][currentVerse];
-      bibleData[currentBookName][currentChapter][currentVerse] = existing ? `${existing} ${clean}` : clean;
+      if (!clean || !currentBookKey || !currentChapter || !currentVerse) return;
+      if (!bibleData[currentBookKey]) bibleData[currentBookKey] = {};
+      if (!bibleData[currentBookKey][currentChapter]) bibleData[currentBookKey][currentChapter] = {};
+      const existing = bibleData[currentBookKey][currentChapter][currentVerse];
+      bibleData[currentBookKey][currentChapter][currentVerse] = existing ? `${existing} ${clean}` : clean;
     };
 
     for (let i = 0; i < lines.length; i += 1) {
@@ -580,29 +707,30 @@
       if (!line) continue;
 
       if (line.startsWith('\\id ')) {
-        flushBook();
         const code = (line.split(/\s+/)[1] || '').toUpperCase();
         currentBookCanonical = matchCanonicalBook(code) || CANONICAL_BOOKS[bookIndex - 1] || { name: code, code };
         currentBookName = resolveLocalizedBookName(currentBookCanonical.name, currentBookCanonical.number || bookIndex, detectedLang);
+        currentBookKey = '';
         currentChapter = '';
         currentVerse = '';
         continue;
       }
       if (line.startsWith('\\h ') || line.startsWith('\\toc2 ') || line.startsWith('\\toc1 ')) {
         const heading = stripUsfmMarkers(line.replace(/^\\[a-z0-9]+\s+/, '')).trim();
-        if (heading) {
+        if (heading && !currentBookKey) {
           currentBookName = resolveLocalizedBookName(heading, currentBookCanonical ? currentBookCanonical.number : bookIndex, detectedLang);
         }
         continue;
       }
       if (line.startsWith('\\c ')) {
-        flushBook();
+        startBook();
         currentChapter = (line.split(/\s+/)[1] || '1').replace(/[^\d]/g, '') || '1';
         currentVerse = '';
-        if (currentBookName && !bibleData[currentBookName]) bibleData[currentBookName] = {};
+        if (!bibleData[currentBookKey][currentChapter]) bibleData[currentBookKey][currentChapter] = {};
         continue;
       }
       if (line.startsWith('\\v ')) {
+        startBook();
         const rest = line.slice(3);
         const parts = rest.split(/\s+/);
         currentVerse = String(parts[0] || '').replace(/[^\d]/g, '');
@@ -618,7 +746,6 @@
       }
       appendVerse(line);
     }
-    flushBook();
 
     return { name: fallbackId, bibleData, localizedBookNames };
   }
@@ -689,7 +816,13 @@
       const text = stripTags(String(cells[textCol] || '').trim());
       if (!bookName || !chapter || !verse || !text) return;
 
-      const canonical = matchCanonicalBook(bookName) || CANONICAL_BOOKS[bookIndex - 1] || { name: bookName, code: `B${bookIndex}` };
+      const localizedNumber = detectedLang
+        ? localizedBookNumberInLanguage(bookName, detectedLang)
+        : localizedBookNumberAtPosition(bookName, bookIndex);
+      const canonical = (localizedNumber ? CANONICAL_BOOKS[localizedNumber - 1] : null)
+        || matchCanonicalBook(bookName)
+        || CANONICAL_BOOKS[bookIndex - 1]
+        || { name: bookName, code: `B${bookIndex}` };
       const bookNumber = canonical.number || bookIndex;
       const localizedName = uniqueBookName(
         bibleData,
@@ -724,7 +857,13 @@
       Object.keys(root).forEach((bName) => {
         const chaptersObj = root[bName];
         if (!chaptersObj || typeof chaptersObj !== 'object' || Array.isArray(chaptersObj)) return;
-        const canonical = matchCanonicalBook(bName) || CANONICAL_BOOKS[bookIndex - 1] || { name: bName, code: `B${bookIndex}` };
+        const localizedNumber = detectedLang
+          ? localizedBookNumberInLanguage(bName, detectedLang)
+          : localizedBookNumberAtPosition(bName, bookIndex);
+        const canonical = (localizedNumber ? CANONICAL_BOOKS[localizedNumber - 1] : null)
+          || matchCanonicalBook(bName)
+          || CANONICAL_BOOKS[bookIndex - 1]
+          || { name: bName, code: `B${bookIndex}` };
         const bookNumber = canonical.number || bookIndex;
         const localizedName = uniqueBookName(
           bibleData,
@@ -1279,11 +1418,14 @@
     const key = fold(name);
     if (!key) return null;
     const tables = bookTables();
+    const numbers = new Set();
     for (const table of Object.values(tables)) {
       const hit = Object.entries(table || {}).find(([, localized]) => fold(localized) === key);
-      if (hit) return Number(hit[0]);
+      if (hit) numbers.add(Number(hit[0]));
     }
-    return null;
+    /* A name two languages give to different books ('Lo' is Proverbs in Fon
+       and Deuteronomy in Tok Pisin) is not evidence for either. */
+    return numbers.size === 1 ? [...numbers][0] : null;
   }
 
   /* ── licensing ────────────────────────────────────────────
@@ -1712,34 +1854,134 @@
   /* The names a translation gives its own books, as [name, folded, canonical]
      triples, longest first so a name that opens another one is not the one that
      matches. A name that is already the canonical one is left out: it needs no
-     rewriting. */
+     rewriting. A folded name two books share, or one that is another book's
+     canonical English name, is left out too: rewriting with it could send a
+     reference to the wrong book. */
   function bookAliasesForVersion(localizedBookNames) {
+    const canonicalByFold = new Map(CANONICAL_BOOKS.map((book) => [fold(book.name), book.name]));
+    const owners = new Map();
+    (localizedBookNames || []).forEach((entry) => {
+      const canonical = entry && entry.number ? CANONICAL_BOOKS[entry.number - 1] : null;
+      if (!canonical || !entry.name) return;
+      const folded = fold(entry.name);
+      if (!folded) return;
+      if (!owners.has(folded)) owners.set(folded, new Set());
+      owners.get(folded).add(canonical.name);
+    });
     return (localizedBookNames || [])
       .map((entry) => {
         const canonical = entry && entry.number ? CANONICAL_BOOKS[entry.number - 1] : null;
         if (!canonical || !entry.name) return null;
-        const folded = fold(entry.name);
-        if (!folded || folded === fold(canonical.name)) return null;
-        return { name: String(entry.name), folded, canonical: canonical.name };
+        const name = String(entry.name);
+        const folded = fold(name);
+        if (!folded || name === canonical.name) return null;
+        const shared = owners.get(folded);
+        if (shared && shared.size > 1) return null;
+        const englishOwner = canonicalByFold.get(folded);
+        if (englishOwner && englishOwner !== canonical.name) return null;
+        return { name, folded, canonical: canonical.name };
       })
       .filter(Boolean)
       .sort((a, b) => b.folded.length - a.folded.length);
   }
 
+  /* Fold a string while remembering which character of the original produced
+     each folded character, so a match can be cut from the original text even
+     when the spelling differs in case, accents, punctuation or spacing. */
+  function foldWithMap(text) {
+    const source = String(text == null ? '' : text);
+    const foldedChars = [];
+    const offsets = [];
+    let offset = 0;
+    for (const cp of source) {
+      const normalized = cp.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      for (const ch of normalized) {
+        foldedChars.push(ch);
+        offsets.push({ start: offset, end: offset + cp.length });
+      }
+      offset += cp.length;
+    }
+    let folded = '';
+    const map = [];
+    let pendingSpace = false;
+    let pendingSpaceOffset = null;
+    for (let i = 0; i < foldedChars.length; i += 1) {
+      const ch = foldedChars[i];
+      if (/[\p{L}\p{N}\p{M}]/u.test(ch)) {
+        if (pendingSpace && folded.length) {
+          folded += ' ';
+          map.push(pendingSpaceOffset);
+        }
+        pendingSpace = false;
+        folded += ch;
+        map.push(offsets[i]);
+      } else if (!pendingSpace) {
+        pendingSpace = true;
+        pendingSpaceOffset = offsets[i];
+      }
+    }
+    return { folded, map, source };
+  }
+
   /* A reference typed in the translation's own language — "Mose I 1:1" against a
      Dangme Bible — is rewritten into the canonical name before the grammar sees
      it, so the parser stays the English one it is and the library's own spelling
-     still finds its book. */
+     still finds its book.
+   *
+   * The cut is made on the folded text and mapped back to the original, because
+   * the spelling in the box can differ from the table's ('1 Mose' for '1. Mose',
+   * extra spaces, lower case, accents). A name that ends in a number (Estonian
+   * 'Johannese 1' is 1 John) is only taken when what follows is a reference for
+   * it: 'Johannese 3:16' is John 3:16, not 3 John 16, and 'Johannese 1 1:1' is
+   * 1 John 1:1. */
   function localizeReferenceInput(raw, localizedBookNames) {
-    const text = String(raw == null ? '' : raw);
+    const text = String(raw == null ? '' : raw).trim();
     const aliases = bookAliasesForVersion(localizedBookNames);
-    if (!aliases.length) return text;
-    const folded = fold(text);
+    if (!aliases.length || !text) return text;
+    const { folded, map, source } = foldWithMap(text);
     if (!folded) return text;
-    const hit = aliases.find((entry) => folded === entry.folded || folded.startsWith(`${entry.folded} `));
-    if (!hit) return text;
-    const rest = text.trim().slice(hit.name.length);
-    return `${hit.canonical}${rest}`;
+    const candidates = [];
+    aliases.forEach((alias) => {
+      let matchedLength = 0;
+      if (folded === alias.folded) matchedLength = folded.length;
+      else if (folded.startsWith(`${alias.folded} `)) matchedLength = alias.folded.length;
+      if (!matchedLength) return;
+      const last = map[matchedLength - 1];
+      if (!last) return;
+      let end = last.end;
+      /* A combining mark after the last base letter belongs to that letter
+         ('Nǔnywɛ́tɔ́'), not to the chapter that follows it. */
+      while (end < source.length && /[\p{M}\u200d]/u.test(source[end])) end += 1;
+      let rest = source.slice(end);
+      /* Punctuation that belonged to the name ('1 थिस्स.', 'Massu’') sits
+         between the last letter and the chapter; it is not part of the rest. */
+      rest = rest.replace(/^[^\p{L}\p{N}\p{M}:]+/u, '');
+      if (rest && !rest.startsWith(':')) rest = ` ${rest}`;
+      const restTrim = rest.trim();
+      const aliasEndsDigit = /(\d+)\s*$/.test(alias.name);
+      let score = 0;
+      let rewritten = '';
+      if (!restTrim) {
+        score = 1;
+        rewritten = alias.canonical;
+      } else if (/^\d/.test(restTrim)) {
+        if (/^\d+\s*:/.test(restTrim)) score = 4;
+        else score = (restTrim.match(/\d+/g) || []).length >= 2 ? 3 : 2;
+        rewritten = `${alias.canonical}${rest}`;
+      } else if (/^:/.test(restTrim) && aliasEndsDigit) {
+        const trailing = alias.name.match(/(\d+)\s*$/)[1];
+        score = 2.5;
+        rewritten = `${alias.canonical} ${trailing}${rest}`;
+      }
+      if (score > 0) candidates.push({ score, length: alias.folded.length, canonical: alias.canonical, rewritten });
+    });
+    if (!candidates.length) return text;
+    candidates.sort((a, b) => (b.score - a.score) || (b.length - a.length));
+    const best = candidates[0];
+    const tied = candidates.find((entry) => entry !== best && entry.score === best.score
+      && entry.length === best.length && entry.canonical !== best.canonical);
+    if (tied) return text;
+    return best.rewritten;
   }
 
   return {

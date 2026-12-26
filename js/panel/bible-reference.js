@@ -239,8 +239,21 @@
       .trim();
   }
 
+  /* The same normalisation without folding diacritics, so a localized name
+     whose accent carries its identity ('Jọn' is John in Igbo, 'Jon' is Jonah
+     in English) is not mistaken for a different English alias. */
+  function normalizeBookInputRaw(value) {
+    return String(value == null ? '' : value)
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   const BOOK_LOOKUP = new Map();
   const BOOK_LOOKUP_COMPACT = new Map();
+  const BOOK_LOOKUP_RAW = new Map();
 
   function addBookAlias(alias, canonical) {
     const key = normalizeBookInput(alias);
@@ -248,6 +261,8 @@
     if (!BOOK_LOOKUP.has(key)) BOOK_LOOKUP.set(key, canonical);
     const compact = key.replace(/\s+/g, '');
     if (compact && !BOOK_LOOKUP_COMPACT.has(compact)) BOOK_LOOKUP_COMPACT.set(compact, canonical);
+    const rawKey = normalizeBookInputRaw(alias);
+    if (rawKey && !BOOK_LOOKUP_RAW.has(rawKey)) BOOK_LOOKUP_RAW.set(rawKey, canonical);
   }
 
   ALL_BOOKS.forEach((book) => {
@@ -280,11 +295,40 @@
     return null;
   }
 
+  let localizedLookup = null;
+
+  function localizedBookNumbers(rawKey) {
+    if (!localizedLookup) {
+      localizedLookup = new Map();
+      const tables = (typeof root !== 'undefined' && root && root.BSP_BIBLE_BOOK_TRANSLATIONS) || {};
+      Object.keys(tables).forEach((language) => {
+        const table = tables[language] || {};
+        Object.keys(table).forEach((number) => {
+          const key = normalizeBookInputRaw(table[number]);
+          if (!key) return;
+          if (!localizedLookup.has(key)) localizedLookup.set(key, new Set());
+          localizedLookup.get(key).add(Number(number));
+        });
+      });
+    }
+    return localizedLookup.get(rawKey) || null;
+  }
+
   function normalizeBookName(input) {
     if (!input) return null;
     const key = normalizeBookInput(input);
     if (!key) return null;
-    return lookupBookKey(key);
+    const hit = lookupBookKey(key);
+    if (!hit) return null;
+    const rawKey = normalizeBookInputRaw(input);
+    if (rawKey && rawKey !== key && !BOOK_LOOKUP_RAW.has(rawKey)) {
+      const localized = localizedBookNumbers(rawKey);
+      if (localized && localized.size === 1) {
+        const book = ALL_BOOKS[[...localized][0] - 1];
+        if (book && book.name !== hit) return book.name;
+      }
+    }
+    return hit;
   }
 
   function isValidChapter(book, chapter) {
@@ -1080,7 +1124,7 @@
     /(?:the\s+)?(?:apostle|prophet|author)\s+(?:paul|peter|john|james|jude|luke|matthew|mark|isaiah|jeremiah|moses|david|solomon)\s+(?:says|wrote|writes)\s+(?:in\s+)?/gi
   ];
 
-  function extractContextualHints(text) {
+  function extractContextualHints(text, resolveBook) {
     const source = String(text == null ? '' : text);
     const hints = [];
     CONTEXTUAL_PATTERNS.forEach((pattern) => {
@@ -1089,7 +1133,7 @@
       while ((match = pattern.exec(source)) !== null) {
         const bookName = match[1];
         if (!bookName) continue;
-        const book = normalizeBookName(bookName);
+        const book = (typeof resolveBook === 'function' ? resolveBook(bookName) : null) || normalizeBookName(bookName);
         if (book) {
           hints.push({
             book,

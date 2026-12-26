@@ -57,11 +57,55 @@
   let pickerIndex = -1;
 
   function normalize(value) {
-    return String(value || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      /* Combining marks stay: Sinhala 'මාක්' (Mark) and 'මීකා' (Micah) differ
+         only in their vowel signs, and an ASCII-only filter erased both. */
+      .replace(/[^\p{L}\p{N}\p{M} ]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function compact(value) {
     return normalize(value).replace(/\s+/g, '');
+  }
+
+  /* Fold a string to the same letters `normalize` compares, keeping each
+     folded character's offset in the original so the ghost preview can cut
+     the completion at the right place even when the typed text differs in
+     accents, case or punctuation ("1. Joh" → "1. Johannes"). */
+  function foldedCharsWithOffsets(value) {
+    const source = String(value || '');
+    const chars = [];
+    let offset = 0;
+    for (const cp of source) {
+      const folded = cp.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      for (const ch of folded) {
+        if (/[\p{L}\p{N}\p{M} ]/u.test(ch)) chars.push({ ch, start: offset, end: offset + cp.length });
+      }
+      offset += cp.length;
+    }
+    const out = [];
+    chars.forEach((entry) => {
+      if (entry.ch === ' ') {
+        if (!out.length || out[out.length - 1].ch === ' ') return;
+      }
+      out.push(entry);
+    });
+    while (out.length && out[out.length - 1].ch === ' ') out.pop();
+    return out;
+  }
+
+  function completionRest(typed, completion) {
+    const a = foldedCharsWithOffsets(typed);
+    const b = foldedCharsWithOffsets(completion);
+    let common = 0;
+    while (common < a.length && common < b.length && a[common].ch === b[common].ch) common += 1;
+    if (common <= 0) return '';
+    if (common >= b.length) return '';
+    return String(completion || '').slice(b[common - 1].end);
   }
 
   // Canonical order. The panel's own list is used when it is reachable, so the
@@ -156,7 +200,7 @@
      ("Ecc 3:16", "1 The 4") is left exactly as typed. */
   function typedBookPart(value) {
     const text = String(value || '');
-    const match = text.match(/^\s*((?:[1-3]\s*)?[A-Za-z][A-Za-z ]*)$/);
+    const match = text.match(/^\s*((?:[1-3]\s*\.?\s*)?[\p{L}\p{M}][\p{L}\p{M} .'’-]*)$/u);
     if (!match) return null;
     return { typed: match[1], tail: '' };
   }
@@ -188,15 +232,7 @@
     const node = ensureGhost();
     const style = getComputedStyle(input);
     const rect = input.getBoundingClientRect();
-    const common = (() => {
-      const a = normalize(typed);
-      const b = normalize(completion);
-      let i = 0;
-      while (i < a.length && i < b.length && a[i] === b[i]) i++;
-      return i;
-    })();
-    if (common <= 0) { hideGhost(); return; }
-    const rest = completion.slice(common);
+    const rest = completionRest(typed, completion);
     if (!rest) { hideGhost(); return; }
 
     // The box centres its single line of text vertically; a block-level copy
@@ -434,9 +470,9 @@
     }
 
     // A reference already under way ("Ecc 3:16", "Ps 23") is done being typed:
-    // chapters and verses are numbers, not book names.
-    if (/[:\d]/.test(text)) { hideGhost(); hidePicker(); return; }
-
+    // chapters and verses are numbers, not book names. typedBookPart rejects
+    // digits after the book word while still allowing a numbered book's own
+    // leading digit ("1. Joh" completes "1. Johannes").
     const part = typedBookPart(text);
     if (!part) { hideGhost(); hidePicker(); return; }
     const typed = part.typed;

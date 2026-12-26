@@ -215,7 +215,7 @@
    * spoken-reference-normaliser.js, which every model's transcript goes through
    * the same way. Keeping them there is what stops a model added next year
    * needing its own special case here. */
-  function normalizeTranscript(value) {
+  function normalizeTranscript(value, options) {
     const cleaned = String(value == null ? '' : value)
       .toLowerCase()
       .replace(/([a-z])\s*-\s*([a-z])/g, '$1 $2')
@@ -228,7 +228,7 @@
     if (!cleaned) return cleaned;
     const normaliser = root.BSPReferenceNormaliser;
     if (!normaliser || typeof normaliser.normalize !== 'function') return cleaned;
-    return normaliser.normalize(cleaned).text;
+    return normaliser.normalize(cleaned, options).text;
   }
 
   function numberToWords(value) {
@@ -305,7 +305,9 @@
 
   function tokenizeWithOffsets(text) {
     const tokens = [];
-    const re = /[\p{L}\p{N}]+/gu;
+    /* Combining marks belong to the word: Sinhala vowel signs are marks, and
+       splitting them off turns 'මාක්' (Mark) into 'ම' and 'ක'. */
+    const re = /[\p{L}\p{N}\p{M}]+/gu;
     let match;
     while ((match = re.exec(text)) !== null) {
       tokens.push({ text: match[0], start: match.index, end: match.index + match[0].length });
@@ -358,6 +360,9 @@
     const contextTtlMs = Number(options.contextTtlMs) > 0 ? Number(options.contextTtlMs) : CONTEXT_EXPIRY_MS;
     const now = typeof options.now === 'function' ? options.now : () => Date.now();
     const getChapters = typeof options.getChapters === 'function' ? options.getChapters : () => null;
+    const getLocalizedBookNames = typeof options.getLocalizedBookNames === 'function'
+      ? options.getLocalizedBookNames
+      : () => [];
     const verseIndexes = new Map();
     let referenceContext = null;
     /* The two looks a guess needs before the wall may show it. `pendingGuess`
@@ -398,6 +403,49 @@
       });
       aliasEntriesCache = entries;
       return aliasEntriesCache;
+    }
+
+    function localizedAliasesFor(versionId, opts) {
+      if (opts && Array.isArray(opts.localizedBookNames)) return opts.localizedBookNames;
+      if (!versionId) return [];
+      try {
+        const names = getLocalizedBookNames(versionId);
+        return Array.isArray(names) ? names : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function foldForVersion(value) {
+      const api = root.BSPBibleImport;
+      if (api && typeof api.fold === 'function') return api.fold(value);
+      return String(value == null ? '' : value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function versionAliasMap(localizedBookNames) {
+      const map = new Map();
+      if (!Array.isArray(localizedBookNames) || !localizedBookNames.length) return map;
+      const api = root.BSPBibleImport;
+      if (api && typeof api.bookAliasesForVersion === 'function') {
+        api.bookAliasesForVersion(localizedBookNames).forEach((entry) => {
+          if (entry && entry.folded && entry.canonical && !map.has(entry.folded)) {
+            map.set(entry.folded, entry.canonical);
+          }
+        });
+      }
+      return map;
+    }
+
+    function resolveBookNameFor(versionAliases, candidate) {
+      const key = foldForVersion(candidate);
+      if (key && versionAliases.has(key)) return versionAliases.get(key);
+      return refApi.normalizeBookName(candidate);
     }
 
     function validContext(versionId) {
@@ -444,7 +492,7 @@
       const pieces = String(restText || '').trim().split(/\s+/).filter(Boolean);
       const kept = [];
       pieces.forEach((piece) => {
-        const cleaned = piece.replace(/^[^\p{L}\p{N}]+/u, '').replace(/[^\p{L}\p{N}]+$/u, '');
+        const cleaned = piece.replace(/^[^\p{L}\p{N}\p{M}]+/u, '').replace(/[^\p{L}\p{N}\p{M}]+$/u, '');
         if (!cleaned) return;
         const lower = cleaned.toLowerCase();
         if (isAllowedRestToken(lower)) kept.push(lower);
@@ -468,17 +516,31 @@
       return attemptParse(book, cleaned);
     }
 
-    function findChapterItem(versionId, book, chapter) {
+    function findChapterItem(versionId, book, chapter, localizedBookNames) {
       const chapters = getChapters(versionId);
       if (!Array.isArray(chapters) || !chapters.length) return null;
       const canonical = refApi.normalizeBookName(book);
       const wantedChapter = String(chapter);
+      const localized = Array.isArray(localizedBookNames) ? localizedBookNames : [];
+      const api = root.BSPBibleImport;
+      let wantedLocalized = '';
+      if (canonical && localized.length && api && typeof api.versionBookFor === 'function') {
+        const books = [];
+        chapters.forEach((item) => {
+          const meta = chapterMeta(item);
+          if (meta && meta.book && !books.includes(meta.book)) books.push(meta.book);
+        });
+        const canon = typeof api.matchCanonicalBook === 'function' ? api.matchCanonicalBook(canonical) : null;
+        if (canon) wantedLocalized = api.versionBookFor(books, canon, localized) || '';
+      }
+      const wantedLocalizedKey = wantedLocalized ? foldForVersion(wantedLocalized) : '';
       for (let i = 0; i < chapters.length; i += 1) {
         const item = chapters[i];
         const meta = chapterMeta(item);
         if (!meta) continue;
         if (meta.chapter !== wantedChapter) continue;
         if (item.book && item.book === book) return item;
+        if (wantedLocalizedKey && foldForVersion(meta.book) === wantedLocalizedKey) return item;
         const itemCanonical = refApi.normalizeBookName(meta.book);
         if (canonical && itemCanonical && canonical === itemCanonical) return item;
         if (!canonical && meta.book.toLowerCase() === String(book).toLowerCase()) return item;
@@ -489,6 +551,7 @@
     function makeMatch(parsed, meta = {}) {
       const verseGiven = parsed.verseStart != null;
       const versionId = meta.versionId || '';
+      const localizedBookNames = Array.isArray(meta.localizedBookNames) ? meta.localizedBookNames : [];
       const displayRef = parsed.displayRef || `${parsed.book} ${parsed.chapterStart}`;
       const match = {
         book: parsed.book,
@@ -519,7 +582,7 @@
       if (meta.matchStart != null) match.matchStart = meta.matchStart;
       if (meta.matchEnd != null) match.matchEnd = meta.matchEnd;
       if (versionId) {
-        const chapterItem = findChapterItem(versionId, match.book, match.chapter);
+        const chapterItem = findChapterItem(versionId, match.book, match.chapter, localizedBookNames);
         if (chapterItem) {
           match.excerpt = extractVerseExcerpt(chapterItem, match.verseStart == null ? 1 : match.verseStart);
         }
@@ -527,7 +590,7 @@
       return match;
     }
 
-    function scanLiteralReferences(text) {
+    function scanLiteralReferences(text, resolveBookName, localizedBookNames) {
       const tokens = tokenizeWithOffsets(text);
       const results = [];
       const seen = new Set();
@@ -546,12 +609,12 @@
           if (!contiguous) continue;
           const lastTokenText = tokens[i + count - 1].text;
           if (count > 1 && /^\d+$/.test(lastTokenText)
-            && refApi.normalizeBookName(tokens.slice(i, i + count - 1).map((token) => token.text).join(' '))) {
+            && resolveBookName(tokens.slice(i, i + count - 1).map((token) => token.text).join(' '))) {
             continue;
           }
           const candidate = tokens.slice(i, i + count).map((token) => token.text).join(' ');
           const cleanCandidate = candidate.replace(/[.\u2019']+$/g, '').replace(/^[.\u2019']+/g, '');
-          const book = refApi.normalizeBookName(cleanCandidate);
+          const book = resolveBookName(cleanCandidate);
           if (!book) continue;
           const restStart = i + count;
           if (restStart >= tokens.length) continue;
@@ -618,7 +681,8 @@
           results.push(makeMatch(parsed, {
             raw: text.slice(matched.bookStart, end),
             matchStart: matched.bookStart,
-            matchEnd: end
+            matchEnd: end,
+            localizedBookNames
           }));
         }
         i = matched.restStart + matched.best.restCount;
@@ -627,13 +691,16 @@
       return { references: results, literalSeen };
     }
 
-    function findPhoneticBook(heardTokens) {
+    function findPhoneticBook(heardTokens, versionAliases) {
       const raw = heardTokens.join(' ');
       const key = phonetic(raw);
       if (!key || key.length < 3) return '';
       let bestBook = '';
       let bestScore = -Infinity;
-      const aliases = getAliasEntries();
+      const aliases = getAliasEntries().slice();
+      if (versionAliases && versionAliases.size) {
+        versionAliases.forEach((book, folded) => aliases.push([folded, book]));
+      }
       for (let i = 0; i < aliases.length; i += 1) {
         const alias = aliases[i][0];
         const book = aliases[i][1];
@@ -681,7 +748,7 @@
       return groups.length === 3 && groups[1].connector;
     }
 
-    function tryPhoneticDetection(text, versionId) {
+    function tryPhoneticDetection(text, versionId, versionAliases, localizedBookNames) {
       const tokens = tokenizeWithOffsets(text);
       if (tokens.length < 3) return null;
       const hasNumber = tokens.some((token) => {
@@ -696,7 +763,7 @@
       for (let start = startMin; start < tokens.length - 2; start += 1) {
         for (let count = 1; count <= Math.min(3, tokens.length - start - 2); count += 1) {
           const heardTokens = tokens.slice(start, start + count).map((token) => token.text);
-          const book = findPhoneticBook(heardTokens);
+          const book = findPhoneticBook(heardTokens, versionAliases);
           if (!book) continue;
           const restStart = start + count;
           const maxRest = Math.min(16, tokens.length - restStart);
@@ -717,7 +784,8 @@
               reason: 'phonetic-reference',
               confidence: 0.94,
               matchStart: tokens[start].start,
-              matchEnd: tokens[restStart + restCount - 1].end
+              matchEnd: tokens[restStart + restCount - 1].end,
+              localizedBookNames
             });
             return match;
           }
@@ -726,15 +794,18 @@
       return null;
     }
 
-    function extractContextHints(text) {
+    function extractContextHints(text, resolveBook) {
       if (typeof refApi.extractContextualHints !== 'function') return [];
-      try { return refApi.extractContextualHints(text) || []; } catch (_) { return []; }
+      try { return refApi.extractContextualHints(text, resolveBook) || []; } catch (_) { return []; }
     }
 
     function detectDirect(text, versionId, opts = {}) {
       const rawText = String(text == null ? '' : text);
-      const normalized = normalizeTranscript(rawText);
-      const hints = extractContextHints(rawText);
+      const localizedBookNames = localizedAliasesFor(versionId, opts);
+      const versionAliases = versionAliasMap(localizedBookNames);
+      const resolveBookName = (candidate) => resolveBookNameFor(versionAliases, candidate);
+      const normalized = normalizeTranscript(rawText, { localizedBookNames });
+      const hints = extractContextHints(rawText, resolveBookName);
       const contextualBooks = Array.from(new Set(hints.map((hint) => hint.book).filter(Boolean)));
       if (!normalized) {
         return { references: [], bestMatch: null, citedBooks: contextualBooks, contextualBooks, normalized, text: rawText };
@@ -742,7 +813,7 @@
 
       let context = validContext(versionId);
       if (!context && opts.fallbackContext && typeof opts.fallbackContext === 'object') {
-        const fallbackBook = refApi.normalizeBookName(opts.fallbackContext.book) || String(opts.fallbackContext.book || '').trim();
+        const fallbackBook = resolveBookName(opts.fallbackContext.book) || String(opts.fallbackContext.book || '').trim();
         const fallbackChapter = Number(opts.fallbackContext.chapter);
         if (fallbackBook && Number.isFinite(fallbackChapter) && fallbackChapter >= 1) {
           context = { book: fallbackBook, chapter: fallbackChapter, versionId: versionId || '', at: now() };
@@ -757,7 +828,8 @@
             raw: normalized,
             versionId,
             reason: 'context-verse-reference',
-            confidence: 1.02
+            confidence: 1.02,
+            localizedBookNames
           });
           return {
             references: [match],
@@ -770,7 +842,7 @@
         }
       }
 
-      const scan = scanLiteralReferences(normalized);
+      const scan = scanLiteralReferences(normalized, resolveBookName, localizedBookNames);
       if (scan.references.length) {
         const last = scan.references[scan.references.length - 1];
         setContext(last.book, last.chapter, versionId);
@@ -778,7 +850,7 @@
           const versionMatch = match;
           if (versionId && !versionMatch.versionId) versionMatch.versionId = versionId;
           if (versionId && !versionMatch.excerpt) {
-            const chapterItem = findChapterItem(versionId, versionMatch.book, versionMatch.chapter);
+            const chapterItem = findChapterItem(versionId, versionMatch.book, versionMatch.chapter, localizedBookNames);
             if (chapterItem) {
               versionMatch.excerpt = extractVerseExcerpt(chapterItem, versionMatch.verseStart == null ? 1 : versionMatch.verseStart);
             }
@@ -791,7 +863,7 @@
       }
 
       if (!scan.literalSeen && opts.allowPhonetic !== false) {
-        const phoneticMatch = tryPhoneticDetection(normalized, versionId);
+        const phoneticMatch = tryPhoneticDetection(normalized, versionId, versionAliases, localizedBookNames);
         if (phoneticMatch) {
           const citedBooks = Array.from(new Set([phoneticMatch.book].concat(contextualBooks)));
           return {

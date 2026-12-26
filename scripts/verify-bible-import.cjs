@@ -600,6 +600,31 @@ async function run() {
     /* 'more' is a Gur language in the table and an ordinary English word; the
        body text must not be what decides the language. */
     eq(B.detectBibleLanguage('and there was more than enough for them all', 'King James Version'), null);
+    /* Three-letter language keys are real languages, matched as whole words. */
+    eq(B.detectBibleLanguage('', 'Fon Bible'), 'fon');
+    eq(B.detectBibleLanguage('', 'Ewe Bible'), 'ewe');
+    eq(B.detectBibleLanguage('', 'Edo Bible'), 'edo');
+    eq(B.detectBibleLanguage('', 'Ika Bible'), 'ika');
+    eq(B.detectBibleLanguage('', 'Lao Bible'), 'lao');
+    eq(B.detectBibleLanguage('', 'Luo Bible'), 'luo');
+    eq(B.detectBibleLanguage('', 'Tiv Bible'), 'tiv');
+    eq(B.detectBibleLanguage('', 'Twi Bible'), 'twi');
+    eq(B.detectBibleLanguage('', 'MSL Bible'), 'msl');
+    eq(B.detectBibleLanguage('', 'Nyoro Bible'), 'nyoro');
+    eq(B.detectBibleLanguage('', 'New York Bible'), null);
+    /* Traditional Chinese has its own table; the simplified pattern must not
+       win when the title says traditional. */
+    eq(B.detectBibleLanguage('', 'Chinese Traditional Bible'), 'chinese_traditional');
+    eq(B.detectBibleLanguage('', 'Traditional Chinese Bible'), 'chinese_traditional');
+    eq(B.detectBibleLanguage('', 'Chinese Bible'), 'chinese');
+    eq(B.detectBibleLanguage('', 'Scots Gaelic Bible'), 'scots_gaelic');
+    eq(B.detectBibleLanguage('', 'Tok Pisin Bible'), 'tok_pisin');
+    eq(B.detectBibleLanguage('', 'Northern Sotho Bible'), 'northern_sotho');
+    /* The file's own metadata names the language even when the title does not. */
+    eq(B.detectBibleLanguage('<bible language="afrikaans"><BIBLEBOOK n="Genesis"></BIBLEBOOK></bible>', 'Unknown'), 'afrikaans');
+    eq(B.detectBibleLanguage('<bible><title>Afrikaans Bible</title><BIBLEBOOK n="Genesis"></BIBLEBOOK></bible>', 'Unknown'), 'afrikaans');
+    eq(B.detectBibleLanguage('{"language":"afrikaans","books":{}}', 'Unknown'), 'afrikaans');
+    eq(B.detectBibleLanguage('\\id GEN\n\\mt Afrikaans Bible\n\\c 1\n\\v 1 In die begin', 'Unknown'), 'afrikaans');
   });
 
   /* ── 10. EasyWorship and SQLite row mapping ──────────────── */
