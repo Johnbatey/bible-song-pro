@@ -6318,6 +6318,32 @@
       color: var(--accent-light, #60a5fa);
     }
 
+    /* Manage sits beside the pin editor in the Bible dock's version bar. */
+    .version-manage-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
+      padding: 0 8px;
+      margin-left: 2px;
+      border: 1px solid var(--bsp-border);
+      border-radius: 4px;
+      background: var(--bsp-control);
+      color: var(--bsp-text-secondary);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+    }
+    .version-manage-btn:hover {
+      background: var(--bsp-control-hover);
+      color: var(--bsp-text);
+      border-color: var(--bsp-border-strong);
+    }
+
     #version-pins-popover {
       position: fixed;
       display: none;
@@ -7050,6 +7076,47 @@
       overflow: hidden;
       text-overflow: ellipsis;
       text-align: right;
+    }
+
+    /* The version picker and Manage sit together at the right of the Bible
+       workspace header, the way the reference window's dock header carries
+       them. The button is hidden on every tab but Bible. */
+    .focused-editor-banner-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 0 1 auto;
+    }
+
+    .focused-bible-manage-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      padding: 0 10px;
+      border: 1px solid var(--bsp-border);
+      border-radius: var(--bsp-r-max);
+      background: var(--bsp-control);
+      color: var(--bsp-text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+    }
+
+    .focused-bible-manage-btn:hover {
+      background: var(--bsp-control-hover);
+      color: var(--bsp-text);
+      border-color: var(--bsp-border-strong);
+    }
+
+    .focused-bible-manage-btn[hidden] {
+      display: none;
     }
 
     #focused-editor-banner-main {
@@ -19932,6 +19999,236 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   border-color: var(--bsp-accent);
   background: var(--bsp-accent);
   color: var(--accent-ink, #ffffff);
+}
+
+/* ── Manage Bible Translations dialog ────────────────────────────────────
+   The Bible dock's own surface for renaming a translation and removing an
+   imported one. It shares the new-song dialog's frame and draws every row
+   from the panel tokens, so it follows all themes. */
+.bsp-dialog-card.mbv-card {
+  width: min(620px, 94vw);
+  background: var(--bsp-surface-raised);
+  border-color: var(--bsp-border);
+}
+
+.mbv-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mbv-subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bsp-text-secondary);
+}
+
+.mbv-body {
+  gap: 8px;
+  padding: 16px 24px;
+}
+
+.mbv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bsp-control);
+  border: 1px solid var(--bsp-border);
+  border-radius: var(--bsp-r-field);
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+
+.mbv-row:hover {
+  border-color: var(--bsp-border-strong);
+}
+
+.mbv-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mbv-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.mbv-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bsp-text);
+  overflow-wrap: anywhere;
+}
+
+.mbv-id {
+  font-size: 11px;
+  color: var(--bsp-text-secondary);
+  background: var(--bsp-surface-raised);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.mbv-badge {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.mbv-badge-renamed {
+  color: var(--bsp-accent);
+  background: color-mix(in srgb, var(--bsp-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bsp-accent) 35%, transparent);
+}
+
+.mbv-badge-imported {
+  color: color-mix(in srgb, #3b82f6 70%, var(--bsp-text));
+  background: color-mix(in srgb, #3b82f6 16%, transparent);
+}
+
+.mbv-badge-standard {
+  color: var(--bsp-text-secondary);
+  background: var(--bsp-surface-raised);
+}
+
+.mbv-language {
+  font-size: 11px;
+  color: var(--bsp-text-secondary);
+}
+
+.mbv-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mbv-btn {
+  height: 28px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bsp-text-secondary);
+  background: var(--bsp-surface-raised);
+  border: 1px solid var(--bsp-border);
+  border-radius: var(--bsp-r-max);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.mbv-btn:hover {
+  color: var(--bsp-text);
+  border-color: var(--bsp-border-strong);
+  background: var(--bsp-control-hover);
+}
+
+.mbv-btn-primary {
+  color: var(--bsp-accent);
+  border-color: var(--bsp-accent);
+  background: color-mix(in srgb, var(--bsp-accent) 12%, transparent);
+}
+
+.mbv-btn-primary:hover {
+  color: var(--bsp-accent);
+  border-color: var(--bsp-accent);
+  background: color-mix(in srgb, var(--bsp-accent) 20%, transparent);
+}
+
+.mbv-btn-danger {
+  color: var(--danger, #ef4444);
+  border-color: color-mix(in srgb, #ef4444 35%, transparent);
+  background: color-mix(in srgb, #ef4444 10%, transparent);
+}
+
+.mbv-btn-danger:hover {
+  color: var(--danger, #ef4444);
+  border-color: color-mix(in srgb, #ef4444 55%, transparent);
+  background: color-mix(in srgb, #ef4444 18%, transparent);
+}
+
+.mbv-builtin {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--bsp-text-secondary);
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.mbv-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mbv-fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mbv-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  box-sizing: border-box;
+  background: var(--bsp-surface-raised);
+  border: 1px solid var(--bsp-border);
+  border-radius: var(--bsp-r-field);
+  color: var(--bsp-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.mbv-input:focus {
+  border-color: var(--bsp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bsp-accent) 26%, transparent);
+}
+
+.mbv-abbrev-input {
+  flex: 0 0 92px;
+  text-transform: uppercase;
+}
+
+.mbv-hint {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--bsp-text-secondary);
+}
+
+.mbv-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--bsp-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #manageBibleVersionsModal,
+  #manageBibleVersionsModal .modal-content,
+  #manageBibleVersionsModal .mbv-row,
+  #manageBibleVersionsModal .mbv-btn,
+  #manageBibleVersionsModal .mbv-input {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ── Normalised primitives ───────────────────────────────────────────────

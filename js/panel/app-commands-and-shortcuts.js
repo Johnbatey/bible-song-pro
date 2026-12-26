@@ -173,6 +173,13 @@
           tag === 'select' ||
           (typeof target.closest === 'function' && target.closest('[contenteditable="true"]'))
         ));
+        /* The Manage Bible Translations dialog owns its own keys: Tab moves
+           through its controls and Enter activates the focused button. */
+        const manageModal = document.getElementById('manageBibleVersionsModal');
+        if (manageModal && manageModal.style.display === 'flex') return;
+        /* The dock's Manage control is a real button: Enter and Space open the
+           dialog and Tab moves focus on, rather than the global shortcuts. */
+        if (target && (target.id === 'focused-bible-manage-btn' || target.id === 'version-manage-btn')) return;
 
         const isMod = e.ctrlKey || e.metaKey;
         const keyLower = (e.key || '').toLowerCase();

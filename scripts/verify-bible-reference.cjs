@@ -1234,7 +1234,7 @@ test('a translation the bundle no longer carries is named, not swapped in silenc
   }
 });
 
-test('the version bar builds five pills and the editor button', () => {
+test('the version bar builds five pills, the editor button and Manage', () => {
   const box = enter.sandbox;
   const added = ['NKJV', 'NASB', 'NLT', 'ESV', 'ASV'];
   added.forEach((id) => { box.bibles[id] = kjvChapters; });
@@ -1246,9 +1246,13 @@ test('the version bar builds five pills and the editor button', () => {
     const pills = row.children.filter((child) => child.className.startsWith('version-wrapper'));
     assert.strictEqual(pills.length, 5, 'five pills');
     expectEqual(pills.map((pill) => pill.children[0].innerText), ['KJV', 'NKJV', 'NASB', 'NLT', 'ESV']);
-    const edit = row.children[row.children.length - 1];
+    const edit = row.children[row.children.length - 2];
     assert.strictEqual(edit.id, 'version-pin-edit');
     assert.strictEqual(edit.getAttribute('aria-label'), 'Choose fast versions');
+    const manage = row.children[row.children.length - 1];
+    assert.strictEqual(manage.id, 'version-manage-btn');
+    assert.strictEqual(manage.textContent, 'Manage');
+    assert.strictEqual(manage.getAttribute('aria-haspopup'), 'dialog');
 
     box.toggleVersionPinsPopover(true);
     const pop = box.__nodes['version-pins-popover'];

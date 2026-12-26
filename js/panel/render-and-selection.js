@@ -212,6 +212,239 @@
       return { ok: true, versionId: id };
     }
 
+    /* ── Manage Bible Translations ───────────────────────────────
+       The Bible dock's own surface for the two verbs the footer popover
+       carries: rename a translation (only the label is stored — the id saved
+       scenes resolve through never changes) and remove an imported one. A
+       bundled translation is listed as Standard and cannot be deleted. */
+    let editingManageBibleVersionId = null;
+
+    function focusManageBibleRow(versionId, selector) {
+      setTimeout(() => {
+        const row = document.querySelector(`#manage-bible-versions-list .mbv-row[data-version-row="${versionId}"]`);
+        const target = row && row.querySelector(selector);
+        if (target) {
+          try { target.focus(); } catch (_) {}
+        }
+      }, 0);
+    }
+
+    function renderManageBibleVersions() {
+      const list = document.getElementById('manage-bible-versions-list');
+      if (!list) return;
+      list.innerHTML = '';
+      const versions = Object.keys(bibles || {});
+      if (!versions.length) {
+        const empty = document.createElement('div');
+        empty.className = 'mbv-empty';
+        empty.textContent = 'No Bible versions loaded';
+        list.appendChild(empty);
+        return;
+      }
+      versions.forEach((ver) => {
+        const row = document.createElement('div');
+        row.className = 'mbv-row';
+        row.dataset.versionRow = ver;
+        const isEditing = editingManageBibleVersionId === ver;
+        const renamed = getBibleVersionLabelEntry(ver);
+        const bundled = isBundledBibleVersion(ver);
+        const meta = bibleVersionMeta[ver] || null;
+
+        if (isEditing) {
+          const edit = document.createElement('div');
+          edit.className = 'mbv-edit';
+          const fields = document.createElement('div');
+          fields.className = 'mbv-fields';
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.className = 'mbv-input mbv-name-input';
+          nameInput.dataset.versionNameInput = ver;
+          nameInput.placeholder = 'Display name';
+          nameInput.maxLength = 80;
+          nameInput.value = bibleVersionTitle(ver);
+          nameInput.setAttribute('aria-label', `Display name for ${ver}`);
+          const abbrevInput = document.createElement('input');
+          abbrevInput.type = 'text';
+          abbrevInput.className = 'mbv-input mbv-abbrev-input';
+          abbrevInput.dataset.versionAbbrevInput = ver;
+          abbrevInput.placeholder = 'Abbrev.';
+          abbrevInput.maxLength = 24;
+          abbrevInput.value = bibleVersionLabel(ver);
+          abbrevInput.setAttribute('aria-label', `Abbreviation for ${ver}`);
+          fields.appendChild(nameInput);
+          fields.appendChild(abbrevInput);
+          const hint = document.createElement('div');
+          hint.className = 'mbv-hint';
+          hint.textContent = `Saved scenes keep resolving through ${ver}; only the name on screen changes.`;
+          edit.appendChild(fields);
+          edit.appendChild(hint);
+          row.appendChild(edit);
+
+          const actions = document.createElement('div');
+          actions.className = 'mbv-actions';
+          const save = document.createElement('button');
+          save.type = 'button';
+          save.className = 'mbv-btn mbv-btn-primary';
+          save.dataset.versionSave = ver;
+          save.textContent = 'Save';
+          save.onclick = () => {
+            setBibleVersionLabel(ver, { name: nameInput.value, abbreviation: abbrevInput.value });
+            editingManageBibleVersionId = null;
+            renderManageBibleVersions();
+            focusManageBibleRow(ver, '.mbv-rename-btn');
+          };
+          const reset = document.createElement('button');
+          reset.type = 'button';
+          reset.className = 'mbv-btn';
+          reset.dataset.versionReset = ver;
+          reset.textContent = 'Reset';
+          reset.title = 'Go back to the name this translation\'s own file gives it';
+          reset.onclick = () => {
+            setBibleVersionLabel(ver, { name: '', abbreviation: '' });
+            editingManageBibleVersionId = null;
+            renderManageBibleVersions();
+            focusManageBibleRow(ver, '.mbv-rename-btn');
+          };
+          const cancel = document.createElement('button');
+          cancel.type = 'button';
+          cancel.className = 'mbv-btn';
+          cancel.dataset.versionCancel = ver;
+          cancel.textContent = 'Cancel';
+          cancel.onclick = () => {
+            editingManageBibleVersionId = null;
+            renderManageBibleVersions();
+            focusManageBibleRow(ver, '.mbv-rename-btn');
+          };
+          [nameInput, abbrevInput].forEach((input) => {
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                save.click();
+              }
+            });
+          });
+          actions.appendChild(save);
+          actions.appendChild(reset);
+          actions.appendChild(cancel);
+          row.appendChild(actions);
+          list.appendChild(row);
+          setTimeout(() => {
+            try { nameInput.focus(); nameInput.select(); } catch (_) {}
+          }, 0);
+          return;
+        }
+
+        const info = document.createElement('div');
+        info.className = 'mbv-info';
+        const titleLine = document.createElement('div');
+        titleLine.className = 'mbv-title-line';
+        const name = document.createElement('span');
+        name.className = 'mbv-name';
+        name.textContent = bibleVersionTitle(ver);
+        const idChip = document.createElement('span');
+        idChip.className = 'mbv-id';
+        idChip.textContent = ver;
+        titleLine.appendChild(name);
+        titleLine.appendChild(idChip);
+        if (renamed) {
+          const badge = document.createElement('span');
+          badge.className = 'mbv-badge mbv-badge-renamed';
+          badge.textContent = 'Renamed';
+          badge.title = "Renamed by the operator. Saved scenes still resolve through this translation's own id.";
+          titleLine.appendChild(badge);
+        }
+        const status = document.createElement('span');
+        status.className = `mbv-badge ${bundled ? 'mbv-badge-standard' : 'mbv-badge-imported'}`;
+        status.textContent = bundled ? 'Standard' : 'Imported';
+        titleLine.appendChild(status);
+        info.appendChild(titleLine);
+        if (meta && meta.language) {
+          const language = document.createElement('span');
+          language.className = 'mbv-language';
+          language.textContent = `Language: ${meta.language}`;
+          info.appendChild(language);
+        }
+        row.appendChild(info);
+
+        const actions = document.createElement('div');
+        actions.className = 'mbv-actions';
+        const rename = document.createElement('button');
+        rename.type = 'button';
+        rename.className = 'mbv-btn mbv-rename-btn';
+        rename.dataset.renameVersion = ver;
+        rename.title = 'Rename what this translation is called on screen';
+        rename.textContent = 'Rename';
+        rename.onclick = () => {
+          editingManageBibleVersionId = ver;
+          renderManageBibleVersions();
+        };
+        actions.appendChild(rename);
+        if (bundled) {
+          const builtIn = document.createElement('span');
+          builtIn.className = 'mbv-builtin';
+          builtIn.textContent = 'Built-in';
+          builtIn.title = `${bibleVersionTitle(ver)} ships with the panel and cannot be deleted`;
+          actions.appendChild(builtIn);
+        } else {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'mbv-btn mbv-btn-danger';
+          del.dataset.deleteVersion = ver;
+          del.title = `Delete ${ver}`;
+          del.setAttribute('aria-label', `Delete ${ver}`);
+          del.textContent = 'Delete';
+          del.onclick = () => {
+            showConfirm(
+              'Delete Bible Version',
+              `Remove "${bibleVersionTitle(ver)}" from imported Bible versions?`,
+              () => {
+                const result = deleteBibleVersion(ver);
+                if (!result.ok) {
+                  showToast(result.error);
+                  return;
+                }
+                renderManageBibleVersions();
+              }
+            );
+          };
+          actions.appendChild(del);
+        }
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+    }
+
+    let manageBibleVersionsReturnFocus = null;
+
+    function openManageBibleVersions(opener) {
+      editingManageBibleVersionId = null;
+      const active = document.activeElement;
+      manageBibleVersionsReturnFocus = (opener && opener.focus)
+        ? opener
+        : ((active && (active.id === 'focused-bible-manage-btn' || active.id === 'version-manage-btn')) ? active : null);
+      renderManageBibleVersions();
+      if (typeof openModal === 'function') openModal('manageBibleVersionsModal');
+      else {
+        const modal = document.getElementById('manageBibleVersionsModal');
+        if (modal) modal.style.display = 'flex';
+      }
+      setTimeout(() => {
+        const first = document.querySelector('#manage-bible-versions-list .mbv-rename-btn, #manage-bible-versions-list button');
+        if (first) {
+          try { first.focus(); } catch (_) {}
+        }
+      }, 0);
+    }
+
+    function closeManageBibleVersions() {
+      editingManageBibleVersionId = null;
+      if (typeof closeModal === 'function') closeModal('manageBibleVersionsModal');
+      else {
+        const modal = document.getElementById('manageBibleVersionsModal');
+        if (modal) modal.style.display = 'none';
+      }
+    }
+
     function renderVersionBar() {
       const bar = document.getElementById('version-bar');
       if (!bar) return;
@@ -252,6 +485,20 @@
         toggleVersionPinsPopover();
       };
       row.appendChild(edit);
+      const manage = document.createElement('button');
+      manage.type = 'button';
+      manage.id = 'version-manage-btn';
+      manage.className = 'version-manage-btn';
+      manage.title = 'Manage Bible translations';
+      manage.setAttribute('aria-label', 'Manage Bible translations');
+      manage.setAttribute('aria-haspopup', 'dialog');
+      manage.textContent = 'Manage';
+      manage.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openManageBibleVersions(manage);
+      };
+      row.appendChild(manage);
       bar.appendChild(row);
       updateBibleLists();
       updateDualVersionSelects();
@@ -343,7 +590,7 @@
         short.textContent = formatBibleVersionLabel(ver);
         const full = document.createElement('div');
         full.className = 'pin-name';
-        full.textContent = ver;
+        full.textContent = bibleVersionTitle(ver);
         label.appendChild(short);
         label.appendChild(full);
         row.appendChild(number);
@@ -369,7 +616,7 @@
         available.forEach((ver) => {
           const option = document.createElement('option');
           option.value = ver;
-          option.textContent = `${formatBibleVersionLabel(ver)} \u2014 ${ver}`;
+          option.textContent = `${formatBibleVersionLabel(ver)} \u2014 ${bibleVersionTitle(ver)}`;
           select.appendChild(option);
         });
         select.onchange = () => {

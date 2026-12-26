@@ -509,7 +509,10 @@
               </div>
               <div id="focused-editor-section-nav"></div>
             </div>
-            <div id="focused-editor-banner-subtitle"></div>
+            <div class="focused-editor-banner-tools">
+              <div id="focused-editor-banner-subtitle"></div>
+              <button class="focused-bible-manage-btn" id="focused-bible-manage-btn" type="button" onclick="openManageBibleVersions(this)" title="Manage Bible translations" aria-label="Manage Bible translations" aria-haspopup="dialog" hidden>Manage</button>
+            </div>
           </div>
           <div id="song-translation-actions" hidden>
             <span id="song-translation-status" class="song-translation-status" data-tone="idle">Idle</span>
@@ -3714,6 +3717,27 @@
           <div class="remote-show-detected-value" id="remote-show-debug-log" style="max-height:120px;overflow:auto;white-space:pre-wrap;font-size:11px;line-height:1.35" data-i18n="common_no_events_yet">No events yet.</div>
         </div>
         <div id="remote-show-warning" class="remote-show-warning"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Bible Translations Modal. The Bible dock's own surface for
+       renaming a translation and removing an imported one. It sits before the
+       confirm dialog so a delete confirmation stacks above it. -->
+  <div id="manageBibleVersionsModal" class="modal-overlay">
+    <div class="modal-content bsp-dialog-card mbv-card" role="dialog" aria-modal="true" aria-labelledby="manage-bible-versions-title">
+      <div class="nsm-head">
+        <div class="mbv-head-text">
+          <h3 class="nsm-title" id="manage-bible-versions-title">Manage Bible Translations</h3>
+          <p class="mbv-subtitle">Rename what a translation is called, and remove any custom Bibles you have imported into the app.</p>
+        </div>
+        <button class="nsm-close" type="button" onclick="closeManageBibleVersions()" aria-label="Close" title="Close">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
+        </button>
+      </div>
+      <div class="nsm-body mbv-body" id="manage-bible-versions-list"></div>
+      <div class="nsm-foot">
+        <button class="btn nsm-action" type="button" onclick="closeManageBibleVersions()">Close</button>
       </div>
     </div>
   </div>
