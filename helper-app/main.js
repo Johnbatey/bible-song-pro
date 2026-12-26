@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session, systemPreferences, Tray, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, session, systemPreferences, Tray, Menu, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -88,6 +88,13 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 let win = null;
+const CARD_WIDTH = 389;
+const CARD_HEIGHT = 843;
+const MINI_HEIGHT = 196;
+let windowZoomed = false;
+let windowNormalBounds = null;
+let windowCollapsed = false;
+let dragState = null;
 let httpServer = null;
 let relayServer = null;
 let ownsHttpPort = false;
@@ -468,15 +475,112 @@ function createTray() {
   tray.on('click', () => showWindow());
 }
 
+function windowWorkArea() {
+  if (!win || win.isDestroyed()) return screen.getPrimaryDisplay().workArea;
+  const display = screen.getDisplayMatching(win.getBounds());
+  return display ? display.workArea : screen.getPrimaryDisplay().workArea;
+}
+
+function clampWindowPosition(x, y, width, height) {
+  const area = windowWorkArea();
+  const maxX = area.x + Math.max(0, area.width - width);
+  const maxY = area.y + Math.max(0, area.height - height);
+  return {
+    x: Math.round(Math.min(Math.max(x, area.x), maxX)),
+    y: Math.round(Math.min(Math.max(y, area.y), maxY))
+  };
+}
+
+function zoomedWindowBounds() {
+  const area = windowWorkArea();
+  const margin = 24;
+  const availW = Math.max(200, area.width - margin * 2);
+  const availH = Math.max(200, area.height - margin * 2);
+  const scale = Math.min(availW / CARD_WIDTH, availH / CARD_HEIGHT);
+  const width = Math.round(CARD_WIDTH * scale);
+  const height = Math.round(CARD_HEIGHT * scale);
+  return {
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: Math.round(area.y + (area.height - height) / 2),
+    width,
+    height
+  };
+}
+
+function toggleWindowZoom() {
+  if (!win || win.isDestroyed()) return { zoomed: false, bounds: null };
+  if (windowZoomed && windowNormalBounds) {
+    windowZoomed = false;
+    const restored = windowNormalBounds;
+    windowNormalBounds = null;
+    win.setBounds(restored);
+    return { zoomed: false, bounds: win.getBounds() };
+  }
+  windowNormalBounds = win.getBounds();
+  windowZoomed = true;
+  win.setBounds(zoomedWindowBounds());
+  return { zoomed: true, bounds: win.getBounds() };
+}
+
+function setWindowCollapsed(collapsed) {
+  if (!win || win.isDestroyed()) return { collapsed: !!collapsed, bounds: null };
+  const next = !!collapsed;
+  if (next === windowCollapsed) return { collapsed: windowCollapsed, bounds: win.getBounds() };
+  const bounds = win.getBounds();
+  windowCollapsed = next;
+  windowZoomed = false;
+  windowNormalBounds = null;
+  const width = CARD_WIDTH;
+  const height = next ? MINI_HEIGHT : CARD_HEIGHT;
+  const pos = clampWindowPosition(bounds.x, bounds.y, width, height);
+  win.setBounds({ x: pos.x, y: pos.y, width, height });
+  return { collapsed: windowCollapsed, bounds: win.getBounds() };
+}
+
+function beginWindowDrag(payload) {
+  if (!win || win.isDestroyed()) return;
+  const bounds = win.getBounds();
+  const hasPoint = payload && Number.isFinite(payload.screenX) && Number.isFinite(payload.screenY);
+  const cursor = hasPoint ? { x: payload.screenX, y: payload.screenY } : screen.getCursorScreenPoint();
+  dragState = { startX: bounds.x, startY: bounds.y, cursorX: cursor.x, cursorY: cursor.y };
+}
+
+function moveWindowDrag(payload) {
+  if (!win || win.isDestroyed() || !dragState) return;
+  const hasPoint = payload && Number.isFinite(payload.screenX) && Number.isFinite(payload.screenY);
+  const cursor = hasPoint ? { x: payload.screenX, y: payload.screenY } : screen.getCursorScreenPoint();
+  win.setPosition(
+    Math.round(dragState.startX + (cursor.x - dragState.cursorX)),
+    Math.round(dragState.startY + (cursor.y - dragState.cursorY))
+  );
+}
+
+function endWindowDrag() {
+  dragState = null;
+}
+
 function createWindow() {
   const startHidden = headlessMode && !windowShownOnce;
+  windowZoomed = false;
+  windowNormalBounds = null;
+  windowCollapsed = false;
+  dragState = null;
   win = new BrowserWindow({
-    width: 490,
-    height: 820,
-    minWidth: 490,
-    minHeight: 820,
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    useContentSize: true,
+    minWidth: CARD_WIDTH,
+    minHeight: MINI_HEIGHT,
     title: 'Bible Song Pro AI Helper',
-    backgroundColor: '#0c0b0b',
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: true,
+    roundedCorners: true,
+    acceptFirstMouse: true,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
     autoHideMenuBar: true,
     show: !startHidden,
     skipTaskbar: startHidden,
@@ -499,7 +603,7 @@ function createWindow() {
       hideWindow();
     });
   }
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; dragState = null; });
 }
 
 function focusWindow() {
@@ -550,6 +654,21 @@ app.whenReady().then(() => {
   ipcMain.handle('helper:get-settings', () => readSettings());
   ipcMain.handle('helper:get-version', () => helperAppVersion());
   ipcMain.handle('helper:save-settings', (_event, patch) => saveSettings(patch));
+  ipcMain.on('helper:window-close', () => {
+    if (!win || win.isDestroyed()) return;
+    if (headlessMode) hideWindow();
+    else win.close();
+  });
+  ipcMain.on('helper:window-minimize', () => {
+    if (!win || win.isDestroyed()) return;
+    win.minimize();
+  });
+  ipcMain.handle('helper:window-zoom', () => toggleWindowZoom());
+  ipcMain.handle('helper:window-set-collapsed', (_event, collapsed) => setWindowCollapsed(collapsed));
+  ipcMain.handle('helper:window-get-bounds', () => (win && !win.isDestroyed() ? win.getBounds() : null));
+  ipcMain.on('helper:window-drag-start', (_event, payload) => beginWindowDrag(payload || {}));
+  ipcMain.on('helper:window-drag-move', (_event, payload) => moveWindowDrag(payload || {}));
+  ipcMain.on('helper:window-drag-end', () => endWindowDrag());
   /* The verse-embedding matrix, built a chunk at a time. Each chunk is appended
      and the count is written beside it, so a kill or a guard trip costs the
      chunk in flight and the next run resumes from the count. */
