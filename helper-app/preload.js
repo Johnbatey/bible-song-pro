@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('HelperBridge', {
+  platform: process.platform,
   focusSelf: () => ipcRenderer.send('helper:focus'),
   getLocalServerInfo: () => ipcRenderer.invoke('helper:get-local-server-info'),
   getSettings: () => ipcRenderer.invoke('helper:get-settings'),

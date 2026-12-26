@@ -91,6 +91,9 @@ let win = null;
 const CARD_WIDTH = 389;
 const CARD_HEIGHT = 843;
 const MINI_HEIGHT = 196;
+const SHELL_WIDTH = 401;
+const SHELL_HEIGHT = 887;
+const SHELL_COLLAPSED_HEIGHT = 240;
 let windowZoomed = false;
 let windowNormalBounds = null;
 let windowCollapsed = false;
@@ -496,9 +499,9 @@ function zoomedWindowBounds() {
   const margin = 24;
   const availW = Math.max(200, area.width - margin * 2);
   const availH = Math.max(200, area.height - margin * 2);
-  const scale = Math.min(availW / CARD_WIDTH, availH / CARD_HEIGHT);
-  const width = Math.round(CARD_WIDTH * scale);
-  const height = Math.round(CARD_HEIGHT * scale);
+  const scale = Math.min(availW / SHELL_WIDTH, availH / SHELL_HEIGHT);
+  const width = Math.round(SHELL_WIDTH * scale);
+  const height = Math.round(SHELL_HEIGHT * scale);
   return {
     x: Math.round(area.x + (area.width - width) / 2),
     y: Math.round(area.y + (area.height - height) / 2),
@@ -530,8 +533,8 @@ function setWindowCollapsed(collapsed) {
   windowCollapsed = next;
   windowZoomed = false;
   windowNormalBounds = null;
-  const width = CARD_WIDTH;
-  const height = next ? MINI_HEIGHT : CARD_HEIGHT;
+  const width = SHELL_WIDTH;
+  const height = next ? SHELL_COLLAPSED_HEIGHT : SHELL_HEIGHT;
   const pos = clampWindowPosition(bounds.x, bounds.y, width, height);
   win.setBounds({ x: pos.x, y: pos.y, width, height });
   return { collapsed: windowCollapsed, bounds: win.getBounds() };
@@ -566,15 +569,17 @@ function createWindow() {
   windowCollapsed = false;
   dragState = null;
   win = new BrowserWindow({
-    width: CARD_WIDTH,
-    height: CARD_HEIGHT,
+    width: SHELL_WIDTH,
+    height: SHELL_HEIGHT,
     useContentSize: true,
-    minWidth: CARD_WIDTH,
-    minHeight: MINI_HEIGHT,
+    minWidth: SHELL_WIDTH,
+    minHeight: SHELL_COLLAPSED_HEIGHT,
     title: 'Bible Song Pro AI Helper',
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
+    vibrancy: 'under-window',
+    visualEffectState: 'active',
     hasShadow: true,
     roundedCorners: true,
     acceptFirstMouse: true,
