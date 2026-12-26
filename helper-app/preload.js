@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('HelperBridge', {
   windowClose: () => ipcRenderer.send('helper:window-close'),
   windowMinimize: () => ipcRenderer.send('helper:window-minimize'),
   windowZoom: () => ipcRenderer.invoke('helper:window-zoom'),
+  windowSetShellVisible: (visible) => ipcRenderer.send('helper:window-set-shell-visible', !!visible),
   windowSetCollapsed: (collapsed) => ipcRenderer.invoke('helper:window-set-collapsed', !!collapsed),
   windowGetBounds: () => ipcRenderer.invoke('helper:window-get-bounds'),
   windowDragStart: (payload) => ipcRenderer.send('helper:window-drag-start', payload || {}),

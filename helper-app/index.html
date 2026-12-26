@@ -62,8 +62,8 @@
       --s5: 24px;
       --r: 6px;
       --r-pill: 999px;
-      --card-radius: 60px;
-      --mini-radius: 60px;
+      --card-radius: 74px;
+      --mini-radius: 74px;
       --shell-radius: 10px;
       --shell-radius-bottom: 76px;
       --shell-bg: rgba(52, 49, 46, 0.94);
@@ -255,9 +255,18 @@
       position: absolute;
       inset: 0;
       border-radius: var(--shell-radius) var(--shell-radius) var(--shell-radius-bottom) var(--shell-radius-bottom);
-      background: var(--shell-bg);
+      background: transparent;
       overflow: hidden;
     }
+    .shell-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: var(--shell-bg);
+      opacity: 0;
+      transition: opacity 90ms var(--ease-out);
+    }
+    .shell.is-revealed .shell-bg { opacity: 1; }
     .shell-edge, .card-edge {
       position: absolute;
       inset: 0;
@@ -265,13 +274,12 @@
       height: 100%;
       pointer-events: none;
     }
-    .shell-edge { z-index: 40; }
+    .shell-edge { z-index: 40; opacity: 0; transition: opacity 90ms var(--ease-out); }
+    .shell.is-revealed .shell-edge { opacity: 1; }
     .card-edge { z-index: 30; }
     .shell-edge path, .card-edge path { fill: none; stroke-width: 1; }
-    .shell-edge .edge-rim { stroke: rgba(255, 255, 255, 0.22); }
-    .shell-edge .edge-top { stroke: rgba(255, 255, 255, 0.55); }
-    .shell-edge .edge-top2 { stroke: rgba(255, 255, 255, 0.16); }
-    .shell-edge .edge-bottom { stroke: rgba(255, 255, 255, 0.18); }
+    .shell-edge .edge-rim { stroke: rgba(255, 255, 255, 0.10); }
+    .shell-edge .edge-top { stroke: url(#shell-edge-top-grad); }
     .card-edge .edge-rim { stroke: var(--card-edge); }
     .card-edge .edge-top { stroke: var(--card-edge-top); }
     .frame {
@@ -280,6 +288,7 @@
       top: 0;
       width: 389px;
       height: 843px;
+      z-index: 1;
       transform-origin: 0 0;
     }
     .card {
@@ -321,19 +330,17 @@
       height: var(--header-h);
       z-index: 30;
       opacity: 0;
-      transform: translateY(-8px);
       visibility: hidden;
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
-      transition: opacity 100ms var(--ease-out), transform 140ms var(--ease-out), visibility 0s linear 140ms;
+      transition: opacity 0s linear 200ms, visibility 0s linear 200ms;
     }
     .win-header.is-revealed {
       opacity: 1;
-      transform: translateY(0);
       visibility: visible;
       pointer-events: auto;
-      transition: opacity 160ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s;
+      transition: opacity 0s, visibility 0s;
     }
     .win-header-drag {
       position: absolute;
@@ -361,13 +368,13 @@
       color: var(--win-glyph);
       box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
       opacity: 0;
-      transform: translateY(-8px);
-      transition: opacity 100ms var(--ease-out), transform 120ms var(--ease-out), filter 120ms ease;
+      transform: translateY(18px);
+      transition: opacity 140ms var(--ease-out), transform 180ms var(--ease-out), filter 120ms ease;
     }
     .win-header.is-revealed .win-light {
       opacity: 1;
       transform: translateY(0);
-      transition: opacity 460ms var(--ease-out), transform 240ms var(--ease-out), filter 120ms ease;
+      transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out), filter 120ms ease;
     }
     .win-header.is-revealed .win-light:nth-child(1) { transition-delay: 0ms, 0ms, 0ms; }
     .win-header.is-revealed .win-light:nth-child(2) { transition-delay: 18ms, 18ms, 0ms; }
@@ -1520,6 +1527,7 @@
 <body data-theme="dark">
   <div class="stage" id="stage">
     <div class="shell" id="shell">
+      <div class="shell-bg" id="shell-bg"></div>
       <div class="frame" id="frame">
       <section class="card" id="card" aria-label="Helper controls">
         <button class="back" id="back" type="button" aria-label="Collapse panel" title="Collapse">
@@ -1830,10 +1838,22 @@
       </div>
     </div>
     <svg class="shell-edge" id="shell-edge" aria-hidden="true">
+      <defs>
+        <linearGradient id="shell-edge-top-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="10">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+          <stop offset="0.05" stop-color="#ffffff" stop-opacity="0.45"/>
+          <stop offset="0.1" stop-color="#ffffff" stop-opacity="0.35"/>
+          <stop offset="0.2" stop-color="#ffffff" stop-opacity="0.60"/>
+          <stop offset="0.4" stop-color="#ffffff" stop-opacity="0.47"/>
+          <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.20"/>
+          <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.12"/>
+          <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15"/>
+          <stop offset="0.8" stop-color="#ffffff" stop-opacity="0.06"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
       <path class="edge-rim" id="shell-edge-rim"/>
       <path class="edge-top" id="shell-edge-top"/>
-      <path class="edge-top2" id="shell-edge-top2"/>
-      <path class="edge-bottom" id="shell-edge-bottom"/>
     </svg>
   </div>
   </div>
@@ -1962,8 +1982,6 @@
       winZoom: document.getElementById('win-zoom'),
       shellEdgeRim: document.getElementById('shell-edge-rim'),
       shellEdgeTop: document.getElementById('shell-edge-top'),
-      shellEdgeTop2: document.getElementById('shell-edge-top2'),
-      shellEdgeBottom: document.getElementById('shell-edge-bottom'),
       cardEdgeRim: document.getElementById('card-edge-rim'),
       cardEdgeTop: document.getElementById('card-edge-top'),
       miniEdgeRim: document.getElementById('mini-edge-rim'),
@@ -2860,7 +2878,11 @@
         els.winHeader.classList.toggle('is-revealed', headerRevealed);
         els.winHeader.inert = !headerRevealed;
       }
+      if (els.shell) els.shell.classList.toggle('is-revealed', headerRevealed);
       if (els.frame) els.frame.classList.toggle('is-header-revealed', headerRevealed);
+      if (window.HelperBridge?.windowSetShellVisible) {
+        try { window.HelperBridge.windowSetShellVisible(headerRevealed); } catch (_) {}
+      }
     }
 
     function updateHeaderFromPointer(clientX, clientY) {
@@ -2890,6 +2912,9 @@
         return;
       }
       els.winHeader.inert = true;
+      if (bridge.windowSetShellVisible) {
+        try { bridge.windowSetShellVisible(false); } catch (_) {}
+      }
       window.addEventListener('pointermove', (e) => {
         updateHeaderFromPointer(e.clientX, e.clientY);
       }, { passive: true });
@@ -2946,7 +2971,7 @@
     }
 
     /* ---- Smooth (continuous) corners: superellipse paths ---------- */
-    const SQUIRCLE_N = 5;
+    const SQUIRCLE_N = 2.8;
     const SQUIRCLE_SEGS = 4;
 
     function squircleCorner(cx, cy, rx, ry, sx, sy, reverse) {
@@ -3031,22 +3056,6 @@
       return parts.join(' ');
     }
 
-    function squircleBottomPath(w, h, radii, inset) {
-      const x0 = inset, x1 = w - inset, y1 = h - inset;
-      const bl = [Math.max(0, radii.bl[0] - inset), Math.max(0, radii.bl[1] - inset)];
-      const br = [Math.max(0, radii.br[0] - inset), Math.max(0, radii.br[1] - inset)];
-      const f = (v) => v.toFixed(2);
-      const parts = [`M ${f(x0)} ${f(y1 - bl[1])}`];
-      for (const s of squircleCorner(x0 + bl[0], y1 - bl[1], bl[0], bl[1], -1, 1, true)) {
-        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
-      }
-      parts.push(`L ${f(x1 - br[0])} ${f(y1)}`);
-      for (const s of squircleCorner(x1 - br[0], y1 - br[1], br[0], br[1], 1, 1, false)) {
-        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
-      }
-      return parts.join(' ');
-    }
-
     function applySquircles() {
       if (!els.shell) return;
       const rootStyle = getComputedStyle(document.documentElement);
@@ -3059,10 +3068,8 @@
       const shellRadii = { tl: [shellTop, shellTop], tr: [shellTop, shellTop], br: [shellBottom, shellBottom], bl: [shellBottom, shellBottom] };
       els.shell.style.borderRadius = '0';
       els.shell.style.clipPath = `path("${squirclePath(sw, sh, shellRadii, 0)}")`;
-      if (els.shellEdgeRim) els.shellEdgeRim.setAttribute('d', squirclePath(sw, sh, shellRadii, 0.5));
+      if (els.shellEdgeRim) els.shellEdgeRim.setAttribute('d', squirclePath(sw, sh, shellRadii, 0));
       if (els.shellEdgeTop) els.shellEdgeTop.setAttribute('d', squircleTopPath(sw, sh, shellRadii, 0.5));
-      if (els.shellEdgeTop2) els.shellEdgeTop2.setAttribute('d', squircleTopPath(sw, sh, shellRadii, 1.5));
-      if (els.shellEdgeBottom) els.shellEdgeBottom.setAttribute('d', squircleBottomPath(sw, sh, shellRadii, 0.5));
       const cardRadii = { tl: [cardRadius, cardRadius], tr: [cardRadius, cardRadius], br: [cardRadius, cardRadius], bl: [cardRadius, cardRadius] };
       if (els.card) {
         els.card.style.borderRadius = '0';
