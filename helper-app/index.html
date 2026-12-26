@@ -68,6 +68,7 @@
       --shell-radius-bottom: 76px;
       --shell-bg: rgba(52, 49, 46, 0.94);
       --card-edge: rgba(0, 0, 0, 0.5);
+      --card-edge-top: rgba(255, 255, 255, 0.06);
       --header-h: 38px;
       --win-close: #ff5f57;
       --win-min: #febc2e;
@@ -156,6 +157,7 @@
       --focus: #c2410c;
       --shell-bg: rgba(196, 194, 191, 0.94);
       --card-edge: rgba(0, 0, 0, 0.16);
+      --card-edge-top: rgba(255, 255, 255, 0.7);
       --win-glyph: rgba(40, 30, 20, 0.72);
 
       --ground-bg:
@@ -256,19 +258,22 @@
       background: var(--shell-bg);
       overflow: hidden;
     }
-    .shell::after {
-      content: "";
+    .shell-edge, .card-edge {
       position: absolute;
       inset: 0;
-      border-radius: inherit;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
-      box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.55),
-        inset 0 2px 0 rgba(255, 255, 255, 0.16),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.18);
-      z-index: 40;
     }
+    .shell-edge { z-index: 40; }
+    .card-edge { z-index: 30; }
+    .shell-edge path, .card-edge path { fill: none; stroke-width: 1; }
+    .shell-edge .edge-rim { stroke: rgba(255, 255, 255, 0.22); }
+    .shell-edge .edge-top { stroke: rgba(255, 255, 255, 0.55); }
+    .shell-edge .edge-top2 { stroke: rgba(255, 255, 255, 0.16); }
+    .shell-edge .edge-bottom { stroke: rgba(255, 255, 255, 0.18); }
+    .card-edge .edge-rim { stroke: var(--card-edge); }
+    .card-edge .edge-top { stroke: var(--card-edge-top); }
     .frame {
       position: absolute;
       left: 0;
@@ -1652,6 +1657,10 @@
         </div>
 
         <div class="home" aria-hidden="true"></div>
+        <svg class="card-edge" id="card-edge" aria-hidden="true">
+          <path class="edge-rim" id="card-edge-rim"/>
+          <path class="edge-top" id="card-edge-top"/>
+        </svg>
       </section>
 
       <section class="mini" id="mini" aria-label="Collapsed helper">
@@ -1672,6 +1681,10 @@
             <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
           </svg>
         </div>
+        <svg class="card-edge" id="mini-edge" aria-hidden="true">
+          <path class="edge-rim" id="mini-edge-rim"/>
+          <path class="edge-top" id="mini-edge-top"/>
+        </svg>
       </section>
 
       <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-hidden="true">
@@ -1816,6 +1829,12 @@
         <button class="win-light zoom" id="win-zoom" type="button" aria-label="Maximise window" title="Maximise" disabled></button>
       </div>
     </div>
+    <svg class="shell-edge" id="shell-edge" aria-hidden="true">
+      <path class="edge-rim" id="shell-edge-rim"/>
+      <path class="edge-top" id="shell-edge-top"/>
+      <path class="edge-top2" id="shell-edge-top2"/>
+      <path class="edge-bottom" id="shell-edge-bottom"/>
+    </svg>
   </div>
   </div>
 
@@ -1940,7 +1959,15 @@
       winHeaderDrag: document.getElementById('win-header-drag'),
       winClose: document.getElementById('win-close'),
       winMin: document.getElementById('win-min'),
-      winZoom: document.getElementById('win-zoom')
+      winZoom: document.getElementById('win-zoom'),
+      shellEdgeRim: document.getElementById('shell-edge-rim'),
+      shellEdgeTop: document.getElementById('shell-edge-top'),
+      shellEdgeTop2: document.getElementById('shell-edge-top2'),
+      shellEdgeBottom: document.getElementById('shell-edge-bottom'),
+      cardEdgeRim: document.getElementById('card-edge-rim'),
+      cardEdgeTop: document.getElementById('card-edge-top'),
+      miniEdgeRim: document.getElementById('mini-edge-rim'),
+      miniEdgeTop: document.getElementById('mini-edge-top')
     };
     if (window.HelperBridge?.platform === 'darwin') document.body.classList.add('is-mac');
 
@@ -2918,6 +2945,142 @@
       }
     }
 
+    /* ---- Smooth (continuous) corners: superellipse paths ---------- */
+    const SQUIRCLE_N = 5;
+    const SQUIRCLE_SEGS = 4;
+
+    function squircleCorner(cx, cy, rx, ry, sx, sy, reverse) {
+      const n = SQUIRCLE_N, segs = SQUIRCLE_SEGS;
+      const at = (t) => ({
+        x: cx + sx * rx * Math.pow(Math.sin(t), 2 / n),
+        y: cy + sy * ry * Math.pow(Math.cos(t), 2 / n)
+      });
+      const tangent = (t, i) => {
+        let tx, ty;
+        if (!reverse && i === 0) { tx = sx; ty = 0; }
+        else if (!reverse && i === segs) { tx = 0; ty = -sy; }
+        else if (reverse && i === 0) { tx = 0; ty = sy; }
+        else if (reverse && i === segs) { tx = -sx; ty = 0; }
+        else {
+          tx = sx * rx * Math.pow(Math.sin(t), 2 / n - 1) * Math.cos(t);
+          ty = -sy * ry * Math.pow(Math.cos(t), 2 / n - 1) * Math.sin(t);
+          if (reverse) { tx = -tx; ty = -ty; }
+        }
+        const len = Math.hypot(tx, ty) || 1;
+        return { x: tx / len, y: ty / len };
+      };
+      const out = [];
+      for (let i = 0; i < segs; i++) {
+        const t0 = (Math.PI / 2) * (reverse ? 1 - i / segs : i / segs);
+        const t1 = (Math.PI / 2) * (reverse ? 1 - (i + 1) / segs : (i + 1) / segs);
+        const A = at(t0), B = at(t1), M = at((t0 + t1) / 2);
+        const ta = tangent(t0, i), tb = tangent(t1, i + 1);
+        const rhsx = 8 * M.x - 4 * A.x - 4 * B.x;
+        const rhsy = 8 * M.y - 4 * A.y - 4 * B.y;
+        const a11 = 3 * ta.x, a12 = -3 * tb.x, a21 = 3 * ta.y, a22 = -3 * tb.y;
+        const det = a11 * a22 - a12 * a21;
+        let a = 0, b = 0;
+        if (Math.abs(det) > 1e-9) {
+          a = (rhsx * a22 - a12 * rhsy) / det;
+          b = (a11 * rhsy - rhsx * a21) / det;
+        }
+        out.push({ c1x: A.x + ta.x * a, c1y: A.y + ta.y * a, c2x: B.x - tb.x * b, c2y: B.y - tb.y * b, x: B.x, y: B.y });
+      }
+      return out;
+    }
+
+    function squirclePath(w, h, radii, inset) {
+      const x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
+      const r = (k) => [Math.max(0, radii[k][0] - inset), Math.max(0, radii[k][1] - inset)];
+      const tl = r('tl'), tr = r('tr'), br = r('br'), bl = r('bl');
+      const f = (v) => v.toFixed(2);
+      const parts = [`M ${f(x0 + tl[0])} ${f(y0)}`];
+      parts.push(`L ${f(x1 - tr[0])} ${f(y0)}`);
+      for (const s of squircleCorner(x1 - tr[0], y0 + tr[1], tr[0], tr[1], 1, -1, false)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      parts.push(`L ${f(x1)} ${f(y1 - br[1])}`);
+      for (const s of squircleCorner(x1 - br[0], y1 - br[1], br[0], br[1], 1, 1, true)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      parts.push(`L ${f(x0 + bl[0])} ${f(y1)}`);
+      for (const s of squircleCorner(x0 + bl[0], y1 - bl[1], bl[0], bl[1], -1, 1, false)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      parts.push(`L ${f(x0)} ${f(y0 + tl[1])}`);
+      for (const s of squircleCorner(x0 + tl[0], y0 + tl[1], tl[0], tl[1], -1, -1, true)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      parts.push('Z');
+      return parts.join(' ');
+    }
+
+    function squircleTopPath(w, h, radii, inset) {
+      const x0 = inset, y0 = inset, x1 = w - inset;
+      const tl = [Math.max(0, radii.tl[0] - inset), Math.max(0, radii.tl[1] - inset)];
+      const tr = [Math.max(0, radii.tr[0] - inset), Math.max(0, radii.tr[1] - inset)];
+      const f = (v) => v.toFixed(2);
+      const parts = [`M ${f(x0)} ${f(y0 + tl[1])}`];
+      for (const s of squircleCorner(x0 + tl[0], y0 + tl[1], tl[0], tl[1], -1, -1, true)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      parts.push(`L ${f(x1 - tr[0])} ${f(y0)}`);
+      for (const s of squircleCorner(x1 - tr[0], y0 + tr[1], tr[0], tr[1], 1, -1, false)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      return parts.join(' ');
+    }
+
+    function squircleBottomPath(w, h, radii, inset) {
+      const x0 = inset, x1 = w - inset, y1 = h - inset;
+      const bl = [Math.max(0, radii.bl[0] - inset), Math.max(0, radii.bl[1] - inset)];
+      const br = [Math.max(0, radii.br[0] - inset), Math.max(0, radii.br[1] - inset)];
+      const f = (v) => v.toFixed(2);
+      const parts = [`M ${f(x0)} ${f(y1 - bl[1])}`];
+      for (const s of squircleCorner(x0 + bl[0], y1 - bl[1], bl[0], bl[1], -1, 1, true)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      parts.push(`L ${f(x1 - br[0])} ${f(y1)}`);
+      for (const s of squircleCorner(x1 - br[0], y1 - br[1], br[0], br[1], 1, 1, false)) {
+        parts.push(`C ${f(s.c1x)} ${f(s.c1y)} ${f(s.c2x)} ${f(s.c2y)} ${f(s.x)} ${f(s.y)}`);
+      }
+      return parts.join(' ');
+    }
+
+    function applySquircles() {
+      if (!els.shell) return;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const shellTop = parseFloat(rootStyle.getPropertyValue('--shell-radius')) || 10;
+      const shellBottom = parseFloat(rootStyle.getPropertyValue('--shell-radius-bottom')) || 76;
+      const cardRadius = parseFloat(rootStyle.getPropertyValue('--card-radius')) || 60;
+      const miniRadius = parseFloat(rootStyle.getPropertyValue('--mini-radius')) || 60;
+      const sw = els.shell.clientWidth || window.innerWidth;
+      const sh = els.shell.clientHeight || window.innerHeight;
+      const shellRadii = { tl: [shellTop, shellTop], tr: [shellTop, shellTop], br: [shellBottom, shellBottom], bl: [shellBottom, shellBottom] };
+      els.shell.style.borderRadius = '0';
+      els.shell.style.clipPath = `path("${squirclePath(sw, sh, shellRadii, 0)}")`;
+      if (els.shellEdgeRim) els.shellEdgeRim.setAttribute('d', squirclePath(sw, sh, shellRadii, 0.5));
+      if (els.shellEdgeTop) els.shellEdgeTop.setAttribute('d', squircleTopPath(sw, sh, shellRadii, 0.5));
+      if (els.shellEdgeTop2) els.shellEdgeTop2.setAttribute('d', squircleTopPath(sw, sh, shellRadii, 1.5));
+      if (els.shellEdgeBottom) els.shellEdgeBottom.setAttribute('d', squircleBottomPath(sw, sh, shellRadii, 0.5));
+      const cardRadii = { tl: [cardRadius, cardRadius], tr: [cardRadius, cardRadius], br: [cardRadius, cardRadius], bl: [cardRadius, cardRadius] };
+      if (els.card) {
+        els.card.style.borderRadius = '0';
+        els.card.style.boxShadow = 'none';
+        els.card.style.clipPath = `path("${squirclePath(389, 843, cardRadii, 0)}")`;
+      }
+      if (els.cardEdgeRim) els.cardEdgeRim.setAttribute('d', squirclePath(389, 843, cardRadii, 0.5));
+      if (els.cardEdgeTop) els.cardEdgeTop.setAttribute('d', squircleTopPath(389, 843, cardRadii, 0.5));
+      const miniRadii = { tl: [miniRadius, miniRadius], tr: [miniRadius, miniRadius], br: [miniRadius, miniRadius], bl: [miniRadius, miniRadius] };
+      if (els.mini) {
+        els.mini.style.borderRadius = '0';
+        els.mini.style.boxShadow = 'none';
+        els.mini.style.clipPath = `path("${squirclePath(389, 196, miniRadii, 0)}")`;
+      }
+      if (els.miniEdgeRim) els.miniEdgeRim.setAttribute('d', squirclePath(389, 196, miniRadii, 0.5));
+      if (els.miniEdgeTop) els.miniEdgeTop.setAttribute('d', squircleTopPath(389, 196, miniRadii, 0.5));
+    }
+
     /* ---- Layout: fit the 389x843 card inside the shell ---------- */
     function layoutStage() {
       if (!els.frame) return;
@@ -2932,6 +3095,7 @@
       const y = insetTop + (collapsed ? 0 : (innerH - 843 * scale) / 2);
       els.frame.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(5)})`;
       els.frame.dataset.scale = scale.toFixed(5);
+      applySquircles();
     }
 
     function initLayout() {
