@@ -121,12 +121,41 @@
     AMP: 'Amplified Bible'
   };
 
+  /* Spelled-out abbreviations are how several models write a version name:
+     "n l t", "k j v", "n a s b". A run of single letters that joins to a
+     known abbreviation is read as that abbreviation, so the alias table sees
+     the same word a person said. */
+  const SPELLED_ABBREVIATIONS = new Set(['kjv', 'nkjv', 'nasb', 'nlt', 'niv', 'esv', 'asv', 'dby', 'ylt', 'lsg', 'ost', 'rvr', 'amp']);
+
+  function joinSpelledAbbreviations(text) {
+    const tokens = text.split(' ');
+    const out = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (tokens[i].length === 1 && /[a-z]/.test(tokens[i])) {
+        let run = tokens[i];
+        let j = i + 1;
+        while (j < tokens.length && tokens[j].length === 1 && /[a-z]/.test(tokens[j]) && run.length < 5) {
+          run += tokens[j];
+          j += 1;
+        }
+        if (run.length >= 2 && SPELLED_ABBREVIATIONS.has(run)) {
+          out.push(run);
+          i = j - 1;
+          continue;
+        }
+      }
+      out.push(tokens[i]);
+    }
+    return out.join(' ');
+  }
+
   function normalizeCommandText(value) {
-    return String(value == null ? '' : value)
+    const base = String(value == null ? '' : value)
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    return joinSpelledAbbreviations(base);
   }
 
   function detectNavigationCommand(transcript) {
@@ -136,9 +165,16 @@
       || normalized === 'first verse' || normalized === 'verse one') return 'first';
     if (/\b(last verse|read the last verse|go to the last verse|to the end of the chapter|final verse|read to the end)\b/.test(normalized)
       || normalized === 'last verse') return 'last';
-    if (/\b(next verse|go to next verse|move to next verse|read next verse|the next verse|next one)\b/.test(normalized)
+    /* "verse" is the word the models mishear most: next first, next burst,
+       next verses, previous first. The second word is allowed to be any of
+       those near-misses after next/previous, and the one-verse moves people
+       actually say (back one verse, one verse back, forward a verse) count
+       too. */
+    if (/\b(?:next|go to next|move to next|read next|the next)\s+(?:a\s+)?(?:verse|verses|first|burst|furst|vurse|worst|one)\b/.test(normalized)
+      || /\b(?:next one|verse next|go forward a verse|forward a verse|one verse forward)\b/.test(normalized)
       || normalized === 'next verse' || normalized === 'next') return 'next';
-    if (/\b(previous verse|prev verse|go back a verse|prior verse|the previous verse|back to previous verse)\b/.test(normalized)
+    if (/\b(?:previous|prev|prior|go back|back to previous|the previous)\s+(?:a\s+)?(?:verse|verses|first|burst|furst|vurse|worst|one)\b/.test(normalized)
+      || /\b(?:back one verse|one verse back|go back one verse|verse back)\b/.test(normalized)
       || normalized === 'previous verse' || normalized === 'prev verse') return 'previous';
     return '';
   }
