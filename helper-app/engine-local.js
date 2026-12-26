@@ -103,32 +103,6 @@
     return 'Microphone capture unavailable. Check browser microphone permission and reload.';
   }
 
-  async function openMicStream(deviceId) {
-    const baseAudio = {
-      channelCount: 1,
-      sampleRate: 16000,
-      noiseSuppression: true,
-      echoCancellation: true,
-      autoGainControl: true
-    };
-    const attempts = [];
-    if (deviceId) {
-      attempts.push({ audio: Object.assign({ deviceId: { exact: deviceId } }, baseAudio) });
-      attempts.push({ audio: Object.assign({ deviceId: { ideal: deviceId } }, baseAudio) });
-    }
-    attempts.push({ audio: baseAudio });
-    attempts.push({ audio: true });
-
-    let lastErr = null;
-    for (const constraints of attempts) {
-      try {
-        return await navigator.mediaDevices.getUserMedia(constraints);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error(buildMicUnavailableMessage());
-  }
   const NO_VOICE_CONTEXT_CHUNKS     = 3;
   const FINALIZE_SILENCE_CHUNKS     = 4;
   const INTERIM_OVERLAP_CHUNKS      = 12;
@@ -443,6 +417,10 @@
 
       this._running        = false;
       this._audioContext   = null;
+      this._audioChain     = null;
+      this._capture        = null;
+      this._chunkHandler   = null;
+      this._generation     = 0;
       this._stream         = null;
       this._processorNode  = null;
       this._muteNode       = null;
@@ -486,32 +464,17 @@
         this.onStatus({ running: false, engine: 'local', message: 'Loading local AI model…' });
         await _ensureModel(this.modelId);
 
-        this.onStatus({ running: false, engine: 'local', message: 'Requesting microphone…' });
-        this._stream = await openMicStream(this.deviceId);
-
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (typeof AudioCtx !== 'function') throw new Error('AudioContext is not available');
-        const ctx = new AudioCtx({ sampleRate: 16000 });
-        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') await ctx.resume();
-
-        const sourceNode    = ctx.createMediaStreamSource(this._stream);
-        const processorNode = ctx.createScriptProcessor(2048, 1, 1);
-        const muteNode      = ctx.createGain();
-        muteNode.gain.value = 0;
-        const chain = root.BSPAudioChain ? root.BSPAudioChain.create(ctx, this._audioSettings) : null;
-
-        this._audioContext  = ctx;
-        this._processorNode = processorNode;
-        this._muteNode      = muteNode;
-        this._audioChain    = chain;
-        this._audioChunks   = [];
+        const capture = await root.BSPAudioCapture.acquire({ deviceId: this.deviceId });
+        this._capture = capture;
+        this._audioContext = capture.ctx;
+        this._audioChain = capture.chain;
+        this._audioChunks = [];
         this._pendingChunks = 0;
+        this._generation = (this._generation || 0) + 1;
 
-        processorNode.onaudioprocess = (ev) => {
+        this._chunkHandler = (chunk) => {
           if (!this._running) return;
-          const data = ev && ev.inputBuffer && ev.inputBuffer.getChannelData(0);
-          if (!data || !data.length) return;
-          this._audioChunks.push(new Float32Array(data));
+          this._audioChunks.push(chunk);
           /* While a transcription is in flight the buffer is the backlog: it
              must not be trimmed, or the phrase that arrived during the wait is
              lost before the next window can read it. */
@@ -519,17 +482,10 @@
             this._audioChunks = this._audioChunks.slice(-Math.floor(MAX_AUDIO_CHUNKS / 2));
           }
         };
-
-        if (chain) {
-          sourceNode.connect(chain.inputGain);
-          chain.output.connect(processorNode);
-        } else {
-          sourceNode.connect(processorNode);
-        }
-        processorNode.connect(muteNode);
-        muteNode.connect(ctx.destination);
-
+        capture.onChunk(this._chunkHandler);
+        capture.setAudioSettings(this._audioSettings);
         this._running = true;
+        capture.start();
         this.onStatus({ running: true, engine: 'local' });
         this._schedule(PROCESSING_DELAY_MS);
       } catch (err) {
@@ -542,13 +498,16 @@
 
     setAudioSettings(next) {
       this._audioSettings = next || this._audioSettings;
-      if (this._audioChain) {
+      if (this._capture) {
+        try { this._capture.setAudioSettings(this._audioSettings); } catch (_) {}
+      } else if (this._audioChain) {
         try { this._audioChain.apply(this._audioSettings); } catch (_) {}
       }
     }
 
     stop() {
       this._running = false;
+      this._generation = (this._generation || 0) + 1;
       if (this._processingTimer) { clearTimeout(this._processingTimer); this._processingTimer = 0; }
       this._stopAudio();
       if (this._stateHandler) { _stateListeners.delete(this._stateHandler); this._stateHandler = null; }
@@ -556,11 +515,17 @@
     }
 
     _stopAudio() {
-      if (this._audioChain)    { try { this._audioChain.disconnect();     } catch (_) {} this._audioChain    = null; }
-      if (this._processorNode) { try { this._processorNode.disconnect(); } catch (_) {} this._processorNode = null; }
-      if (this._muteNode)      { try { this._muteNode.disconnect();      } catch (_) {} this._muteNode      = null; }
-      if (this._audioContext)  { try { this._audioContext.close();        } catch (_) {} this._audioContext  = null; }
-      if (this._stream)        { this._stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} }); this._stream = null; }
+      if (this._capture) {
+        if (this._chunkHandler) { try { this._capture.offChunk(this._chunkHandler); } catch (_) {} }
+        try { this._capture.stop(); } catch (_) {}
+      }
+      this._capture = null;
+      this._chunkHandler = null;
+      this._audioChain = null;
+      this._audioContext = null;
+      this._processorNode = null;
+      this._muteNode = null;
+      this._stream = null;
       this._audioChunks  = [];
       this._pendingChunks = 0;
       this._transcribing = false;
@@ -584,6 +549,7 @@
       if (!this._audioChunks.length || this._transcribing) {
         return;
       }
+      const generation = this._generation || 0;
       if (!this._audioChunks.some(_hasVoice)) {
         if (this._audioChunks.length > NO_VOICE_CONTEXT_CHUNKS) {
           this._audioChunks = this._audioChunks.slice(-NO_VOICE_CONTEXT_CHUNKS);
@@ -622,20 +588,22 @@
         }
       } finally {
         this._transcribing = false;
-        if (backlog) {
-          /* The window covered the oldest FINAL_WINDOW_CHUNKS of the pending
-             audio; the rest is still waiting, in order. */
-          this._audioChunks = this._audioChunks.slice(windowChunkCount - pending + FINAL_WINDOW_CHUNKS);
-          this._pendingChunks = this._audioChunks.length;
-        } else {
-          const arrived = Math.max(0, this._audioChunks.length - windowChunkCount);
-          const keep = _keepAfterFinal(this._audioChunks.length, windowChunkCount, overlap, MAX_BACKLOG_CHUNKS);
-          this._audioChunks = this._audioChunks.slice(-keep);
-          this._pendingChunks = Math.min(arrived, MAX_BACKLOG_CHUNKS);
-        }
-        if (this._pendingChunks > MAX_BACKLOG_CHUNKS) {
-          this._audioChunks = this._audioChunks.slice(-MAX_BACKLOG_CHUNKS);
-          this._pendingChunks = MAX_BACKLOG_CHUNKS;
+        if ((this._generation || 0) === generation) {
+          if (backlog) {
+            /* The window covered the oldest FINAL_WINDOW_CHUNKS of the pending
+               audio; the rest is still waiting, in order. */
+            this._audioChunks = this._audioChunks.slice(windowChunkCount - pending + FINAL_WINDOW_CHUNKS);
+            this._pendingChunks = this._audioChunks.length;
+          } else {
+            const arrived = Math.max(0, this._audioChunks.length - windowChunkCount);
+            const keep = _keepAfterFinal(this._audioChunks.length, windowChunkCount, overlap, MAX_BACKLOG_CHUNKS);
+            this._audioChunks = this._audioChunks.slice(-keep);
+            this._pendingChunks = Math.min(arrived, MAX_BACKLOG_CHUNKS);
+          }
+          if (this._pendingChunks > MAX_BACKLOG_CHUNKS) {
+            this._audioChunks = this._audioChunks.slice(-MAX_BACKLOG_CHUNKS);
+            this._pendingChunks = MAX_BACKLOG_CHUNKS;
+          }
         }
       }
     }
@@ -677,6 +645,26 @@
     } finally {
       if (typeof onState === 'function') _stateListeners.delete(onState);
     }
+  };
+
+  /* Preload the chosen model while the helper window is open, so the first
+     press of Start does not wait for the model to load. Only the bundled model
+     (or an already-downloaded Parakeet) is warmed by the page; anything else
+     still waits for the operator to press Download. */
+  root.bspHelperWarmLocalModel = async function bspHelperWarmLocalModel(modelId) {
+    const target = modelId || DEFAULT_MODEL;
+    try {
+      await _ensureModel(target);
+      return { ok: true, modelId: _activeModelId || target };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  };
+
+  root.bspHelperSubscribeLocalModelState = function bspHelperSubscribeLocalModelState(fn) {
+    if (typeof fn !== 'function') return () => {};
+    _stateListeners.add(fn);
+    return () => _stateListeners.delete(fn);
   };
 
   root.bspHelperLocalModelState = function bspHelperLocalModelState() {

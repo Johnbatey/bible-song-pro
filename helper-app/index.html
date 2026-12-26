@@ -1874,12 +1874,14 @@
   <script src="./engine-deepgram.js"></script>
     <script src="./engine-local.js"></script>
   <script src="./audio-chain.js"></script>
+  <script src="./audio-capture.js"></script>
   <script>
     const RelayClient = window.BSPRelayClient;
     const StubEngine = window.BSPStubEngine;
     const DeepgramEngine = window.BSPDeepgramEngine;
       const LocalEngine = window.BSPLocalEngine;
     const AudioChain = window.BSPAudioChain;
+    const AudioCapture = window.BSPAudioCapture;
     const runtimeParams = new URLSearchParams(window.location.search);
     function getRelayUrlFromLocation() {
       const relay = runtimeParams.get('relay');
@@ -2653,6 +2655,9 @@
       renderAudioUi();
       if (engine && typeof engine.setAudioSettings === 'function') {
         try { engine.setAudioSettings(audioSettings); } catch (_) {}
+      }
+      if (AudioCapture && typeof AudioCapture.setAudioSettings === 'function' && AudioCapture.isWarm()) {
+        try { AudioCapture.setAudioSettings(audioSettings); } catch (_) {}
       }
       if (commit) commitAudioSettings();
     }
@@ -3717,14 +3722,50 @@
       } catch (_) {}
     }
 
+    /* Warm the bundled model and the microphone capture while the helper is
+       open, so the first press of Start is immediate instead of waiting for
+       the model to load and the microphone to open. */
+    function warmLocalModelIfNeeded() {
+      if (usesDesktopControlMode()) return;
+      if (els.engineSelect.value !== 'local') return;
+      const modelId = els.localModelSelect.value || window.BSP_LOCAL_DEFAULT_MODEL;
+      if (!modelId || typeof window.bspHelperWarmLocalModel !== 'function') return;
+      const model = modelEntry(modelId);
+      if (!model) return;
+      if (model.bundled) {
+        window.bspHelperWarmLocalModel(modelId).catch(() => {});
+        return;
+      }
+      if (model.family === 'parakeet' && window.HelperBridge && typeof window.HelperBridge.parakeetStatus === 'function') {
+        window.HelperBridge.parakeetStatus().then((status) => {
+          if (status && status.available) window.bspHelperWarmLocalModel(modelId).catch(() => {});
+        }).catch(() => {});
+      }
+    }
+
+    function warmCaptureIfNeeded() {
+      if (usesDesktopControlMode()) return;
+      if (!AudioCapture || typeof AudioCapture.warm !== 'function') return;
+      const kind = els.engineSelect.value;
+      if (kind !== 'local' && kind !== 'deepgram') return;
+      AudioCapture.warm({ deviceId: els.micSelect.value || null }).catch(() => {});
+    }
+
+    if (typeof window.bspHelperSubscribeLocalModelState === 'function') {
+      window.bspHelperSubscribeLocalModelState((obj) => {
+        if (els.engineSelect.value === 'local') updateLocalModelUi(obj.state, obj.progress, obj.message, obj.level);
+      });
+    }
+
     loadPersistedSettings().then(() => {
       settingsReady = true;
-      configureLocalBackend();
+      configureLocalBackend().then(() => { warmLocalModelIfNeeded(); });
       startUsageGuard();
       try {
         refreshEngineRows();
         updateInputModeUi();
         applyTheme(themeMode);
+        warmCaptureIfNeeded();
         refreshMics();
         publishHelperState('settings-loaded');
       } catch (_) {}
@@ -3850,6 +3891,8 @@
       persistSetting({ engine: els.engineSelect.value });
       refreshEngineRows();
       if (!usesDesktopControlMode()) publishHelperState('engineChange');
+      warmLocalModelIfNeeded();
+      warmCaptureIfNeeded();
       restartEngineIfRunning();
     });
         els.localModelSelect.addEventListener('change', () => {
@@ -3864,6 +3907,7 @@
           }
           updateBlockValues();
           publishHelperState('modelChange');
+          warmLocalModelIfNeeded();
           restartEngineIfRunning();
         });
 
@@ -3916,6 +3960,7 @@
       updateBlockValues();
       if (!usesDesktopControlMode()) publishHelperState('micChange');
       restartEngineIfRunning();
+      warmCaptureIfNeeded();
     });
     if (els.inputModeRemote) els.inputModeRemote.addEventListener('click', () => setInputMode('remote'));
     if (els.inputModeDesktop) els.inputModeDesktop.addEventListener('click', () => setInputMode('desktop'));
@@ -3936,8 +3981,10 @@
       }
       if (!navigator.mediaDevices?.enumerateDevices) return;
       try {
-        // Need a permission prompt before labels are visible.
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+        // Need a permission prompt before labels are visible; a warm capture
+        // already holds the microphone, so its labels are visible without a
+        // second open.
+        const stream = (AudioCapture && AudioCapture.isWarm()) ? null : await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
         if (stream) stream.getTracks().forEach(t => t.stop());
         const devices = await navigator.mediaDevices.enumerateDevices();
         const inputs = devices.filter(d => d.kind === 'audioinput');
@@ -4186,6 +4233,12 @@
     relay.on('ai:scripture', (msg) => {
       const ref = msg.candidates?.[0]?.ref;
       if (ref) logEntry(`scripture: ${ref}`, 'scripture');
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (AudioCapture && typeof AudioCapture.release === 'function') {
+        try { AudioCapture.release(); } catch (_) {}
+      }
     });
 
     if (!REMOTE_CONTROL_MODE) {
