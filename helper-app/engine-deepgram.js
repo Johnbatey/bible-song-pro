@@ -1,9 +1,8 @@
 // Deepgram realtime STT engine — ported from V16's
 // js/panel/live-scripture-tools.js startDeepgramSession().
-// Captures mic via getUserMedia, encodes with MediaRecorder
-// (audio/webm;codecs=opus), and streams the WebM blobs to
-// Deepgram's WebSocket endpoint. Deepgram does the decode +
-// transcription server-side; the engine just forwards bytes.
+// Captures the shared warm microphone capture (denoised, 16 kHz mono) and
+// streams raw linear16 PCM frames to Deepgram's WebSocket endpoint. Deepgram
+// does the transcription server-side; the engine just forwards bytes.
 (function (root) {
   // Cloud models the helper can ask Deepgram for. nova-2 is the default because
   // it is the one this engine has always used; nova-3 is newer and optional.
@@ -12,6 +11,7 @@
     { id: 'nova-3', label: 'Nova 3' }
   ];
   const DEFAULT_CLOUD_MODEL = 'nova-2';
+  const SEND_RATE = 16000;
 
   /* The book names Deepgram is told to listen for. A preacher says "Psalms"
      and "Corinthians" over a music bed; boosting them is what keeps the
@@ -45,6 +45,9 @@
          number is not left hanging. */
       + '&punctuate=true&smart_format=true&interim_results=true'
       + '&endpointing=250&vad_events=true&utterance_end_ms=1000'
+      /* Raw linear16 PCM from the shared capture worklet: no MediaRecorder,
+         no WebM container, no chunk reordering, and Start/Stop are immediate. */
+      + '&encoding=linear16&sample_rate=' + SEND_RATE + '&channels=1'
       + keywords;
   }
 
@@ -58,25 +61,13 @@
     return 'Microphone capture unavailable. Check browser microphone permission and reload.';
   }
 
-  async function openMicStream(deviceId) {
-    const baseAudio = { channelCount: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true };
-    const attempts = [];
-    if (deviceId) {
-      attempts.push({ audio: Object.assign({ deviceId: { exact: deviceId } }, baseAudio) });
-      attempts.push({ audio: Object.assign({ deviceId: { ideal: deviceId } }, baseAudio) });
+  function floatToInt16(samples) {
+    const out = new Int16Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i] < -1 ? -1 : samples[i] > 1 ? 1 : samples[i];
+      out[i] = Math.round(s * 32767);
     }
-    attempts.push({ audio: baseAudio });
-    attempts.push({ audio: true });
-
-    let lastErr = null;
-    for (const constraints of attempts) {
-      try {
-        return await navigator.mediaDevices.getUserMedia(constraints);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error(buildMicUnavailableMessage());
+    return out;
   }
 
   class DeepgramEngine {
@@ -86,6 +77,9 @@
       this._audioSettings = audioSettings || (root.BSPAudioChain ? root.BSPAudioChain.DEFAULTS : null);
       this._audioContext = null;
       this._audioChain = null;
+      this._capture = null;
+      this._chunkHandler = null;
+      this._pendingAudio = [];
       this.modelId = CLOUD_MODELS.some((item) => item.id === modelId) ? modelId : DEFAULT_CLOUD_MODEL;
       /* What the recogniser is told the sermon is in. Empty or 'auto' leaves
          the parameter off, which is Deepgram's own detection. */
@@ -93,8 +87,6 @@
       this.onTranscript = onTranscript;
       this.onStatus = onStatus;
       this.socket = null;
-      this.recorder = null;
-      this.stream = null;
       this.keepAliveTimer = 0;
       this.stopped = false;
     }
@@ -106,43 +98,66 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error(buildMicUnavailableMessage());
       }
-      if (typeof MediaRecorder === 'undefined') {
-        throw new Error('MediaRecorder unavailable on this browser. Try latest Safari/Chrome on mobile.');
-      }
+      this.stopped = false;
+      this.onStatus({ running: false, engine: 'deepgram', message: `Connecting to Deepgram (${this.modelId})…` });
 
-      this.onStatus({ running: false, engine: 'deepgram', message: 'Requesting microphone…' });
+      let capture;
       try {
-        this.stream = await openMicStream(this.deviceId);
+        capture = await root.BSPAudioCapture.acquire({ deviceId: this.deviceId });
       } catch (err) {
         const msg = err && err.message ? err.message : buildMicUnavailableMessage();
         throw new Error(msg);
       }
+      this._capture = capture;
+      this._audioContext = capture.ctx;
+      this._audioChain = capture.chain;
+      this._pendingAudio = [];
 
-      this.onStatus({ running: false, engine: 'deepgram', message: `Connecting to Deepgram (${this.modelId})…` });
       this.socket = new WebSocket(buildListenUrl(this.modelId, this.language), ['token', this.apiKey]);
 
-      await new Promise((resolve, reject) => {
-        let settled = false;
-        this.socket.addEventListener('open', () => {
-          if (settled) return;
-          settled = true;
-          resolve();
-        });
-        this.socket.addEventListener('error', () => {
-          if (settled) return;
-          settled = true;
-          reject(new Error('Deepgram connection failed'));
-        });
-        this.socket.addEventListener('close', (ev) => {
-          if (!settled) {
+      /* Start the capture before the socket opens so the first words are not
+         lost while the handshake runs; audio that arrives before OPEN waits in
+         a short buffer and is flushed as soon as the socket is ready. */
+      this._chunkHandler = (chunk) => {
+        if (this.stopped) return;
+        const pcm = floatToInt16(chunk);
+        if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+          try { this.socket.send(pcm.buffer); } catch (_) {}
+        } else if (this._pendingAudio.length < 40) {
+          this._pendingAudio.push(pcm);
+        }
+      };
+      capture.onChunk(this._chunkHandler);
+      capture.setAudioSettings(this._audioSettings);
+      capture.start();
+
+      try {
+        await new Promise((resolve, reject) => {
+          let settled = false;
+          this.socket.addEventListener('open', () => {
+            if (settled) return;
             settled = true;
-            const reason = (ev && ev.reason) ? `: ${ev.reason}` : '';
-            reject(new Error(`Deepgram closed (${ev?.code || 0})${reason}`));
-            return;
-          }
-          this._handleClose(ev);
+            resolve();
+          });
+          this.socket.addEventListener('error', () => {
+            if (settled) return;
+            settled = true;
+            reject(new Error('Deepgram connection failed'));
+          });
+          this.socket.addEventListener('close', (ev) => {
+            if (!settled) {
+              settled = true;
+              const reason = (ev && ev.reason) ? `: ${ev.reason}` : '';
+              reject(new Error(`Deepgram closed (${ev?.code || 0})${reason}`));
+              return;
+            }
+            this._handleClose(ev);
+          });
         });
-      });
+      } catch (err) {
+        this.stop();
+        throw err;
+      }
 
       this.socket.addEventListener('message', (event) => {
         let payload;
@@ -165,41 +180,13 @@
         } catch (_) { /* swallow renderer errors */ }
       });
 
-      const mimeType = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus' : '';
-      let recordStream = this.stream;
-      const AudioCtx = root.AudioContext || root.webkitAudioContext;
-      if (root.BSPAudioChain && typeof AudioCtx === 'function') {
-        try {
-          const ctx = new AudioCtx();
-          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') await ctx.resume();
-          const sourceNode = ctx.createMediaStreamSource(this.stream);
-          const chain = root.BSPAudioChain.create(ctx, this._audioSettings);
-          const destination = ctx.createMediaStreamDestination();
-          sourceNode.connect(chain.inputGain);
-          chain.output.connect(destination);
-          this._audioContext = ctx;
-          this._audioChain = chain;
-          recordStream = destination.stream;
-        } catch (_) {
-          recordStream = this.stream;
+      const pending = this._pendingAudio;
+      this._pendingAudio = [];
+      for (const pcm of pending) {
+        if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+          try { this.socket.send(pcm.buffer); } catch (_) {}
         }
       }
-      this.recorder = mimeType ? new MediaRecorder(recordStream, { mimeType }) : new MediaRecorder(recordStream);
-      this.recorder.addEventListener('dataavailable', async (event) => {
-        if (!event.data || !event.data.size) return;
-        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
-        try {
-          const buffer = await event.data.arrayBuffer();
-          this.socket.send(buffer);
-        } catch (_) { /* ignore stream-blob errors */ }
-      });
-      this.recorder.addEventListener('error', (ev) => {
-        const msg = ev && ev.error && ev.error.message ? ev.error.message : 'recorder error';
-        this.onStatus({ running: false, engine: 'deepgram', error: msg });
-        this.stop();
-      });
-      this.recorder.start(250);
 
       // Deepgram closes idle sockets; ping every 8s when not speaking.
       this.keepAliveTimer = setInterval(() => {
@@ -226,7 +213,9 @@
 
     setAudioSettings(next) {
       this._audioSettings = next || this._audioSettings;
-      if (this._audioChain) {
+      if (this._capture) {
+        try { this._capture.setAudioSettings(this._audioSettings); } catch (_) {}
+      } else if (this._audioChain) {
         try { this._audioChain.apply(this._audioSettings); } catch (_) {}
       }
     }
@@ -234,25 +223,18 @@
     stop() {
       this.stopped = true;
       if (this.keepAliveTimer) { clearInterval(this.keepAliveTimer); this.keepAliveTimer = 0; }
-      if (this.recorder) {
-        try { if (this.recorder.state !== 'inactive') this.recorder.stop(); } catch (_) {}
-        this.recorder = null;
+      if (this._capture) {
+        if (this._chunkHandler) { try { this._capture.offChunk(this._chunkHandler); } catch (_) {} }
+        try { this._capture.stop(); } catch (_) {}
       }
+      this._capture = null;
+      this._chunkHandler = null;
+      this._pendingAudio = [];
+      this._audioChain = null;
+      this._audioContext = null;
       if (this.socket) {
         try { this.socket.close(1000, 'client stop'); } catch (_) {}
         this.socket = null;
-      }
-      if (this._audioChain) {
-        try { this._audioChain.disconnect(); } catch (_) {}
-        this._audioChain = null;
-      }
-      if (this._audioContext) {
-        try { this._audioContext.close(); } catch (_) {}
-        this._audioContext = null;
-      }
-      if (this.stream) {
-        this.stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
-        this.stream = null;
       }
       this.onStatus({ running: false, engine: 'deepgram' });
     }

@@ -343,7 +343,7 @@
         const value = bodyStyles.getPropertyValue(name).trim() || rootStyles.getPropertyValue(name).trim();
         return value || fallback;
       };
-      const rawTheme = document.getElementById('theme-select')?.value || 'skyline';
+      const rawTheme = document.getElementById('theme-select')?.value || 'charcoal';
       const theme = (typeof normalizeThemeId === 'function') ? normalizeThemeId(rawTheme) : rawTheme;
       const isLight = root.getAttribute('data-theme-mode') === 'light' || theme === 'paperlight' || theme === 'liquid-glass';
       return {

@@ -1,0 +1,171 @@
+{
+  "note": "Synthesised spoken commands (macOS say). `text` is the exact words spoken, `expect` is the command they name. Regenerate with scripts/make-asr-command-fixtures.cjs; the wavs are gitignored.",
+  "sampleRate": 16000,
+  "clips": [
+    {
+      "id": "next-verse",
+      "file": "01-next-verse.wav",
+      "voice": "Samantha",
+      "seconds": 2.68,
+      "bytes": 85830,
+      "text": "next verse",
+      "expect": {
+        "command": "nav",
+        "value": "next"
+      }
+    },
+    {
+      "id": "next-verse-go",
+      "file": "02-next-verse-go.wav",
+      "voice": "Daniel",
+      "seconds": 3.4,
+      "bytes": 108864,
+      "text": "go to the next verse",
+      "expect": {
+        "command": "nav",
+        "value": "next"
+      }
+    },
+    {
+      "id": "previous-verse",
+      "file": "03-previous-verse.wav",
+      "voice": "Karen",
+      "seconds": 2.92,
+      "bytes": 93632,
+      "text": "previous verse",
+      "expect": {
+        "command": "nav",
+        "value": "previous"
+      }
+    },
+    {
+      "id": "previous-verse-back",
+      "file": "04-previous-verse-back.wav",
+      "voice": "Alex",
+      "seconds": 3.09,
+      "bytes": 98834,
+      "text": "go back a verse",
+      "expect": {
+        "command": "nav",
+        "value": "previous"
+      }
+    },
+    {
+      "id": "verse-five",
+      "file": "05-verse-five.wav",
+      "voice": "Moira",
+      "seconds": 2.76,
+      "bytes": 88432,
+      "text": "verse five",
+      "expect": {
+        "command": "verse",
+        "value": 5
+      }
+    },
+    {
+      "id": "verse-twelve",
+      "file": "06-verse-twelve.wav",
+      "voice": "Tessa",
+      "seconds": 2.76,
+      "bytes": 88432,
+      "text": "verse twelve",
+      "expect": {
+        "command": "verse",
+        "value": 12
+      }
+    },
+    {
+      "id": "go-to-verse-three",
+      "file": "07-go-to-verse-three.wav",
+      "voice": "Samantha",
+      "seconds": 2.9,
+      "bytes": 92890,
+      "text": "go to verse three",
+      "expect": {
+        "command": "verse",
+        "value": 3
+      }
+    },
+    {
+      "id": "thats-verse-eight",
+      "file": "08-thats-verse-eight.wav",
+      "voice": "Daniel",
+      "seconds": 2.87,
+      "bytes": 91776,
+      "text": "that's verse eight",
+      "expect": {
+        "command": "verse",
+        "value": 8
+      }
+    },
+    {
+      "id": "king-james-version",
+      "file": "09-king-james-version.wav",
+      "voice": "Karen",
+      "seconds": 3.12,
+      "bytes": 99986,
+      "text": "King James Version",
+      "expect": {
+        "command": "version",
+        "value": "KJV"
+      }
+    },
+    {
+      "id": "switch-to-nlt",
+      "file": "10-switch-to-nlt.wav",
+      "voice": "Alex",
+      "seconds": 3.19,
+      "bytes": 102178,
+      "text": "switch to NLT",
+      "expect": {
+        "command": "version",
+        "value": "NLT"
+      }
+    },
+    {
+      "id": "new-living-translation",
+      "file": "11-new-living-translation.wav",
+      "voice": "Moira",
+      "seconds": 3.28,
+      "bytes": 105150,
+      "text": "New Living Translation",
+      "expect": {
+        "command": "version",
+        "value": "NLT"
+      }
+    },
+    {
+      "id": "new-american-standard",
+      "file": "12-new-american-standard.wav",
+      "voice": "Tessa",
+      "seconds": 3.44,
+      "bytes": 109980,
+      "text": "New American Standard",
+      "expect": {
+        "command": "version",
+        "value": "NASB"
+      }
+    },
+    {
+      "id": "new-king-james",
+      "file": "13-new-king-james.wav",
+      "voice": "Samantha",
+      "seconds": 2.9,
+      "bytes": 92890,
+      "text": "New King James",
+      "expect": {
+        "command": "version",
+        "value": "NKJV"
+      }
+    },
+    {
+      "id": "negative-control",
+      "file": "14-negative-control.wav",
+      "voice": "Daniel",
+      "seconds": 2.83,
+      "bytes": 90660,
+      "text": "let us pray",
+      "expect": null
+    }
+  ]
+}

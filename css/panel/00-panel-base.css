@@ -66,6 +66,13 @@
   src: url('../../assets/fonts/FjallaOne-latin-400.woff2') format('woff2');
 }
 
+:root { color-scheme: dark; }
+:root[data-theme-mode="light"] { color-scheme: light; }
+:where(select) option {
+  background-color: var(--bsp-surface-raised, #1e1b19);
+  color: var(--bsp-text, #f4f1ee);
+}
+
 :root {
   /* ══ Bible Song Pro Design Tokens v1.0 ══ */
   --bsp-booth: #0C0B0B;
@@ -21570,4 +21577,60 @@ html:not([data-theme-mode="light"]) .nav-row #nav-mirror-search {
   box-shadow: none !important;
   filter: none !important;
   cursor: default !important;
+}
+
+/* The panel's chrome is not a document: dragging across labels, tabs, toolbars,
+   settings rows and the footer must not highlight them, and Cmd/Ctrl+A with
+   nothing focused must select nothing. Text the operator actually reads or
+   edits — fields, the lyric editor, verse text, transcripts and copyable
+   readouts — stays selectable. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable=""],
+[contenteditable="plaintext-only"],
+pre,
+code,
+kbd,
+samp,
+#lyric-editor,
+.lyric-btn,
+#search-autocomplete,
+#new-song-search-results,
+#auto-lyrics-results,
+#ai-debug-strip,
+.bsp-selectable,
+.bsp-transcript,
+.transcript,
+.log,
+#log {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.lyric-btn .verse-drag-handle {
+  cursor: grab;
+}
+.lyric-btn.dragging .verse-drag-handle {
+  cursor: grabbing;
+}
+#ai-debug-strip .ai-debug-value {
+  pointer-events: auto;
+}
+
+/* The brand mark lives in the footer nav bar, lower left, rather than the top
+   toolbar: the toolbar is for actions, the footer carries the identity. */
+#page-nav-bar .toolbar-brand {
+  border-right: none;
+  padding-right: 0;
+  margin-right: 0;
+  padding-left: 2px;
+  align-self: center;
+}
+[data-theme-mode="light"] #app-topbar-logo rect[fill="#FFFFFF"] {
+  fill: #1a1917;
 }

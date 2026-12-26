@@ -14,6 +14,7 @@
         { id: 'bg-opacity-full', suffix: '%' },
         { id: 'bg-opacity-lt', suffix: '%' },
         { id: 'bg-y', suffix: '' },
+        { id: 'bg-gradient-angle', suffix: '°' },
         { id: 'bg-video-speed', suffix: 'x' },
         { id: 'se-ref-radius', suffix: 'px' },
         { id: 'se-ref-border-width', suffix: 'px' },

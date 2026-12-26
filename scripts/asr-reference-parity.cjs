@@ -22,7 +22,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const FIXTURES = path.join(ROOT, 'tests', 'fixtures', 'asr-reference');
+const FIXTURES = path.resolve(arg('fixtures', path.join(ROOT, 'tests', 'fixtures', 'asr-reference')));
 
 function arg(name, fallback) {
   const index = process.argv.indexOf(`--${name}`);
@@ -32,6 +32,8 @@ function arg(name, fallback) {
 const OUT = path.resolve(arg('out', path.join(os.homedir(), '.capy/work/bibl18/raw.json')));
 const MODEL_FILTER = arg('models', '');
 const CLIP_FILTER = arg('clips', '');
+const CLOUD = process.argv.includes('--cloud');
+const KEY_FILE = arg('key-file', '');
 
 /* The catalogue keys, in the picker's order. Kept here rather than read from
    the app so a run names its models even if the catalogue changes under it. */
@@ -54,7 +56,7 @@ function main() {
   const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'manifest.json'), 'utf8'));
   const clipKeys = String(CLIP_FILTER || '').split(',').map((value) => value.trim()).filter(Boolean);
   const clips = clipKeys.length ? manifest.clips.filter((clip) => clipKeys.includes(clip.id)) : manifest.clips;
-  const models = wanted(MODELS, MODEL_FILTER);
+  const models = CLOUD ? [['deepgram-nova-2', 'Cloud (Deepgram Nova 2)']] : wanted(MODELS, MODEL_FILTER);
   if (!clips.length) throw new Error('no clips selected');
   if (!models.length) throw new Error('no models selected');
 
@@ -63,6 +65,7 @@ function main() {
     fixtures: FIXTURES,
     clips,
     models,
+    cloud: CLOUD,
     startedAt: new Date().toISOString()
   };
   const jobPath = path.join(os.tmpdir(), `bsp-asr-parity-${process.pid}.json`);
@@ -71,6 +74,15 @@ function main() {
   const electron = path.join(ROOT, 'node_modules', '.bin', 'electron');
   const env = Object.assign({}, process.env);
   delete env.ELECTRON_RUN_AS_NODE;
+  if (CLOUD) {
+    let key = String(env.DEEPGRAM_API_KEY || '').trim();
+    if (!key && KEY_FILE) {
+      const parsed = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8'));
+      key = String(parsed.deepgramApiKey || parsed.apiKey || '').trim();
+    }
+    if (!key) throw new Error('--cloud needs DEEPGRAM_API_KEY or --key-file');
+    env.DEEPGRAM_API_KEY = key;
+  }
   const child = spawn(electron, [path.join(__dirname, 'asr-reference-parity-runner.cjs'), jobPath], {
     cwd: ROOT,
     stdio: 'inherit',

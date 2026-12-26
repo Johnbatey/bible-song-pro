@@ -118,6 +118,35 @@
       .toLowerCase();
   }
 
+  /* The import layer's fold keeps combining marks, so Sinhala 'මාක්' (Mark)
+     and 'මීකා' (Micah) stay different names. */
+  function unicodeFold(value) {
+    const api = root.BSPBibleImport;
+    if (api && typeof api.fold === 'function') return api.fold(value);
+    return fold(value)
+      .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* The active version's own book names, folded to the canonical English book
+     they mean. A name the version shares with another book, or one that is
+     another book's English name, is left out by bookAliasesForVersion so a
+     spoken name cannot be rewritten to the wrong book. */
+  function versionAliasMap(localizedBookNames) {
+    const map = new Map();
+    if (!Array.isArray(localizedBookNames) || !localizedBookNames.length) return map;
+    const api = root.BSPBibleImport;
+    if (api && typeof api.bookAliasesForVersion === 'function') {
+      api.bookAliasesForVersion(localizedBookNames).forEach((entry) => {
+        if (entry && entry.folded && entry.canonical && !map.has(entry.folded)) {
+          map.set(entry.folded, entry.canonical);
+        }
+      });
+    }
+    return map;
+  }
+
   /* The same idea as the detector's phonetic key, kept separate because this
      one is scored against multi-word windows and the 227 tables: vowels carry
      little weight in a misheard name, but a consonant the model got wrong
@@ -302,16 +331,21 @@
     return out;
   }
 
-  function digitiseOrdinals(text, changes) {
+  function digitiseOrdinals(text, changes, options) {
     const api = refApi();
     if (!api || typeof api.normalizeBookName !== 'function') return text;
+    const versionAliases = versionAliasMap(options && options.localizedBookNames);
     const tokens = text.split(/\s+/).filter(Boolean);
     for (let i = 0; i < tokens.length - 1; i += 1) {
       const digit = ORDINALS[tokens[i]];
       if (!digit) continue;
       /* Only in front of a book: "first Corinthians" is a book, "first of all"
-         is not, and the book lookup is what tells them apart. */
-      if (!api.normalizeBookName(`${digit} ${tokens[i + 1]}`)) continue;
+         is not, and the book lookup is what tells them apart. The active
+         version's own numbered names count too: "first Johannese" is 1 John. */
+      const numbered = `${digit} ${tokens[i + 1]}`;
+      const isBook = api.normalizeBookName(numbered)
+        || (versionAliases.size && versionAliases.has(unicodeFold(numbered)));
+      if (!isBook) continue;
       changes.push({ kind: 'ordinal', from: tokens[i], to: String(digit) });
       tokens[i] = String(digit);
     }
@@ -481,16 +515,42 @@
      as "He brews". Joining two adjacent words is only done when the joined form
      is a book and the first word is not, so "the acts" and "song of solomon"
      are untouched. */
-  function joinSplitBookNames(text, changes) {
+  function joinSplitBookNames(text, changes, options) {
     const api = refApi();
     if (!api || typeof api.normalizeBookName !== 'function') return text;
+    const versionAliases = versionAliasMap(options && options.localizedBookNames);
+    const versionPrefixes = new Set();
+    if (versionAliases.size) {
+      versionAliases.forEach((_, folded) => {
+        const words = folded.split(' ').filter(Boolean);
+        for (let n = 1; n < words.length; n += 1) versionPrefixes.add(words.slice(0, n).join(' '));
+      });
+    }
     const tokens = text.split(/\s+/).filter(Boolean);
     const out = [];
     for (let i = 0; i < tokens.length; i += 1) {
       if (i + 1 < tokens.length && /^[a-z]{2,}$/.test(tokens[i])) {
-        const joined = tokens[i] + tokens[i + 1];
+        const next = tokens[i + 1];
+        const nextIsNumber = /^\d+$/.test(next);
+        const afterNextIsNumber = i + 2 < tokens.length && /^\d+$/.test(tokens[i + 2]);
+        const prevIsNumber = i > 0 && /^\d+$/.test(tokens[i - 1]);
+        /* "1 Samuel one one" arrives as "1 samuel 1 1": joining "samuel 1"
+           into "samuel1" would swallow the chapter and leave the verse
+           dangling. A numbered book already spelled with its number in front
+           ("1 samuel 1") is not a split name either. */
+        if (nextIsNumber && (afterNextIsNumber || (prevIsNumber && api.normalizeBookName(`${tokens[i - 1]} ${tokens[i]}`)))) {
+          out.push(tokens[i]);
+          continue;
+        }
+        /* A hyphenated localized name arrives split ("ha gai vẹ" from
+           "Ha-gai-vẹ"); joining "ha gai" would break the version's own name. */
+        if (versionPrefixes.has(unicodeFold(`${tokens[i]} ${next}`))) {
+          out.push(tokens[i]);
+          continue;
+        }
+        const joined = tokens[i] + next;
         if (joined.length >= 5 && !api.normalizeBookName(tokens[i]) && api.normalizeBookName(joined)) {
-          changes.push({ kind: 'join', from: `${tokens[i]} ${tokens[i + 1]}`, to: joined });
+          changes.push({ kind: 'join', from: `${tokens[i]} ${next}`, to: joined });
           out.push(joined);
           i += 1;
           continue;
@@ -545,9 +605,31 @@
     return !!(book && /^\d{2,6}$/.test(tokens[index]) && splitForBook(book, tokens[index]));
   }
 
-  function correctBookNames(text, changes) {
+  /* A version's own numbered name ("Johannese 3" is 3 John) needs an explicit
+     verse after it — a colon or a second number. Otherwise "Johannese three
+     sixteen" would read as 3 John 1:6 instead of John 3:16. */
+  function followedByExplicitVerse(tokens, from) {
+    const isNumber = (token) => /^\d+(?::\d+)?$/.test(token || '');
+    let index = from;
+    if (index >= tokens.length) return false;
+    if (/^(chapter|chapters|chap|ch|verse|verses|v|vs|number|no)$/.test(tokens[index])) index += 1;
+    if (index >= tokens.length || !isNumber(tokens[index])) return false;
+    if (tokens[index].includes(':')) return true;
+    return isNumber(tokens[index + 1]);
+  }
+
+  function correctBookNames(text, changes, options) {
     const api = refApi();
     if (!api || typeof api.normalizeBookName !== 'function') return text;
+    const versionAliases = versionAliasMap(options && options.localizedBookNames);
+    let maxVersionWords = 0;
+    if (versionAliases.size) {
+      versionAliases.forEach((_, folded) => {
+        const words = folded.split(' ').filter(Boolean).length;
+        if (words > maxVersionWords) maxVersionWords = words;
+      });
+    }
+    const maxTake = Math.max(3, maxVersionWords);
     const tokens = text.split(/\s+/).filter(Boolean);
     const out = tokens.slice();
     let i = 0;
@@ -555,19 +637,54 @@
       let consumed = 0;
       /* Longest window first: "song of solomon" before "song". A window may
          open with the number of a numbered book, because the ordinal pass has
-         already written "2 Timothy" and the two words are one book. */
-      for (let take = Math.min(3, tokens.length - i); take >= 1; take -= 1) {
+         already written "2 Timothy" and the two words are one book. The active
+         version's names can be longer than three words ("Hiva ‘a e Ngaahi
+         Hiva"), so the window reaches as far as its longest name. */
+      for (let take = Math.min(maxTake, tokens.length - i); take >= 1; take -= 1) {
         const window = tokens.slice(i, i + take);
         const leadingDigit = /^\d+$/.test(window[0]);
         const body = leadingDigit ? window.slice(1) : window;
         if (!body.length) continue;
-        if (body.some((token) => /^\d+$/.test(token))) continue;
+        const phrase = window.join(' ');
+        /* The active version's own name for a book: "johannes 3 16" in a
+           German Bible is John 3:16, and "මාක් 3 16" in Sinhala is Mark. The
+           name is rewritten to the canonical book so the scanner, which reads
+           English names, resolves it the same way. A trailing number can be
+           part of the name itself ("Johannese 1" is 1 John, "Moosese 1" is
+           Genesis), so this check runs before the English stopword and digit
+           guards; a name that ends in a digit needs a verse after it, or
+           "Johannese one one" would read as 1 John 1 instead of John 1:1. */
+        if (versionAliases.size) {
+          const foldedPhrase = unicodeFold(phrase);
+          const versionBook = versionAliases.get(foldedPhrase);
+          if (versionBook) {
+            const endsWithDigit = /\d$/.test(foldedPhrase);
+            const shaped = endsWithDigit
+              ? followedByExplicitVerse(tokens, i + take)
+              : followedByNumber(tokens, i + take);
+            if (shaped) {
+              changes.push({
+                kind: 'book',
+                from: phrase,
+                to: versionBook,
+                score: 1,
+                alias: phrase,
+                version: true
+              });
+              out[i] = versionBook;
+              for (let k = 1; k < take; k += 1) out[i + k] = '';
+              consumed = take;
+              break;
+            }
+          }
+        }
+        if (take > 3) continue;
         if (WINDOW_STOPWORDS.has(body[0])) continue;
         /* An ordinal that the ordinal pass did not turn into a number is not
            the front of a numbered book: "the first time" is not 1 Timothy. */
         if (ORDINALS[body[0]]) continue;
         if (body.slice(1).some((token) => WINDOW_STOPWORDS.has(token) && !INTERIOR_ALLOWED.has(token))) continue;
-        const phrase = window.join(' ');
+        if (body.some((token) => /^\d+$/.test(token))) continue;
         /* Already a book: nothing to correct, and its words are not looked at
            again, or "timothy" inside "2 Timothy" would be matched on its own
            and become "1 Timothy". */
@@ -610,14 +727,14 @@
     let text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
     if (!text) return { text: '', changes };
     text = repairMishearings(text, changes);
-    text = digitiseOrdinals(text, changes);
+    text = digitiseOrdinals(text, changes, options);
     text = digitiseNumbers(text, changes);
     text = repairAfterNumbers(text, changes);
     text = collapseChapterVerse(text, changes);
     text = repairHyphenSeparator(text, changes);
-    text = joinSplitBookNames(text, changes);
+    text = joinSplitBookNames(text, changes, options);
     if (options.books !== false) {
-      text = correctBookNames(text, changes);
+      text = correctBookNames(text, changes, options);
       text = splitBareNumbers(text, changes);
     }
     return { text, changes };

@@ -78,8 +78,8 @@ async function importFixture(name, options) {
   return B.importBibleBytes(fixture(name), name, options || {});
 }
 
-/* The bundle ships public-domain scripture only, so the King James is the one
-   translation already loaded when an import is checked for a duplicate. */
+/* The fixture profile already has the King James loaded, so an import of KJV is
+   checked for a duplicate. */
 const BUNDLED = [
   { id: 'KJV', name: 'King James Version', isUser: false },
 ];
@@ -537,19 +537,26 @@ async function run() {
     eq(res.ok, true, 'a copyrighted translation is the operator\'s own copy, so it imports');
     eq(res.licensing.copyrighted, 'NIV');
   });
-  check('8.3 the repository check finds the bundle public domain only', () => {
+  check('8.3 the repository check finds the bundle public domain plus the owner-approved three', () => {
     const report = require('./check-bible-licensing.cjs').audit();
-    eq(report.bundled.map((entry) => entry.id), ['KJV'], 'the King James is the one bundled translation');
+    eq(report.bundled.map((entry) => entry.id), ['KJV', 'NASB', 'NKJV', 'NLT'], 'the bundle matches v2.2.0');
     eq(report.bundled[0].status, 'public-domain');
-    eq(report.review, [], 'nothing is copyrighted');
+    ['NASB', 'NKJV', 'NLT'].forEach((id) => {
+      const entry = report.bundled.find((item) => item.id === id);
+      eq(entry.status, 'owner-approved', `${id} ships by the owner's decision`);
+    });
+    eq(report.review, [], 'nothing is awaiting a decision');
     eq(report.unknown, [], 'nothing is unrecognised');
     eq(report.strays, [], 'no copyrighted code is lying in bibles/');
     eq(report.ok, true, 'the gate passes, so --strict exits 0');
   });
-  check('8.4 the gate refuses a copyrighted translation that comes back', () => {
+  check('8.4 the gate refuses any other copyrighted translation that comes back', () => {
     const { classify } = require('./check-bible-licensing.cjs');
-    ['NASB', 'NKJV', 'NLT'].forEach((id) => {
+    ['NIV', 'ESV', 'CSB', 'AMP'].forEach((id) => {
       eq(classify(id), 'review', `${id} is copyrighted, so the gate refuses it`);
+    });
+    ['NASB', 'NKJV', 'NLT'].forEach((id) => {
+      eq(classify(id), 'owner-approved', `${id} ships by the owner's decision`);
     });
     eq(classify('KJV'), 'public-domain');
     eq(classify('ASV'), 'public-domain', 'a public-domain translation may be added');
@@ -593,6 +600,31 @@ async function run() {
     /* 'more' is a Gur language in the table and an ordinary English word; the
        body text must not be what decides the language. */
     eq(B.detectBibleLanguage('and there was more than enough for them all', 'King James Version'), null);
+    /* Three-letter language keys are real languages, matched as whole words. */
+    eq(B.detectBibleLanguage('', 'Fon Bible'), 'fon');
+    eq(B.detectBibleLanguage('', 'Ewe Bible'), 'ewe');
+    eq(B.detectBibleLanguage('', 'Edo Bible'), 'edo');
+    eq(B.detectBibleLanguage('', 'Ika Bible'), 'ika');
+    eq(B.detectBibleLanguage('', 'Lao Bible'), 'lao');
+    eq(B.detectBibleLanguage('', 'Luo Bible'), 'luo');
+    eq(B.detectBibleLanguage('', 'Tiv Bible'), 'tiv');
+    eq(B.detectBibleLanguage('', 'Twi Bible'), 'twi');
+    eq(B.detectBibleLanguage('', 'MSL Bible'), 'msl');
+    eq(B.detectBibleLanguage('', 'Nyoro Bible'), 'nyoro');
+    eq(B.detectBibleLanguage('', 'New York Bible'), null);
+    /* Traditional Chinese has its own table; the simplified pattern must not
+       win when the title says traditional. */
+    eq(B.detectBibleLanguage('', 'Chinese Traditional Bible'), 'chinese_traditional');
+    eq(B.detectBibleLanguage('', 'Traditional Chinese Bible'), 'chinese_traditional');
+    eq(B.detectBibleLanguage('', 'Chinese Bible'), 'chinese');
+    eq(B.detectBibleLanguage('', 'Scots Gaelic Bible'), 'scots_gaelic');
+    eq(B.detectBibleLanguage('', 'Tok Pisin Bible'), 'tok_pisin');
+    eq(B.detectBibleLanguage('', 'Northern Sotho Bible'), 'northern_sotho');
+    /* The file's own metadata names the language even when the title does not. */
+    eq(B.detectBibleLanguage('<bible language="afrikaans"><BIBLEBOOK n="Genesis"></BIBLEBOOK></bible>', 'Unknown'), 'afrikaans');
+    eq(B.detectBibleLanguage('<bible><title>Afrikaans Bible</title><BIBLEBOOK n="Genesis"></BIBLEBOOK></bible>', 'Unknown'), 'afrikaans');
+    eq(B.detectBibleLanguage('{"language":"afrikaans","books":{}}', 'Unknown'), 'afrikaans');
+    eq(B.detectBibleLanguage('\\id GEN\n\\mt Afrikaans Bible\n\\c 1\n\\v 1 In die begin', 'Unknown'), 'afrikaans');
   });
 
   /* ── 10. EasyWorship and SQLite row mapping ──────────────── */

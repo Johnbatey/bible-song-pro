@@ -14,6 +14,7 @@ const REF_MODULE_PATH = path.join(ROOT, 'js/panel/bible-reference.js');
 const LIVE_MODULE_PATH = path.join(ROOT, 'js/panel/live-scripture-detection.js');
 const NORMALISER_MODULE_PATH = path.join(ROOT, 'js/panel/spoken-reference-normaliser.js');
 const BOOK_TABLES_PATH = path.join(ROOT, 'js/shared/bible-book-translations.js');
+const IMPORT_MODULE_PATH = path.join(ROOT, 'js/shared/bible-import.js');
 const KJV_PATH = path.join(ROOT, 'bibles/KJV.js');
 
 /* `withNormaliser: false` loads the detector on its own, which is how the
@@ -27,6 +28,7 @@ function loadModules(options = {}) {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(BOOK_TABLES_PATH, 'utf8'), sandbox, { filename: BOOK_TABLES_PATH });
+  vm.runInContext(fs.readFileSync(IMPORT_MODULE_PATH, 'utf8'), sandbox, { filename: IMPORT_MODULE_PATH });
   vm.runInContext(fs.readFileSync(REF_MODULE_PATH, 'utf8'), sandbox, { filename: REF_MODULE_PATH });
   if (options.withNormaliser !== false) {
     vm.runInContext(fs.readFileSync(NORMALISER_MODULE_PATH, 'utf8'), sandbox, { filename: NORMALISER_MODULE_PATH });
@@ -842,6 +844,141 @@ test('every model spelling of one utterance resolves to the same verse', () => {
   spellings.forEach((spelling, index) => {
     assert.strictEqual(resolved(spelling), expected[index], `"${spelling}"`);
   });
+});
+
+// ---------------------------------------------------------------------------
+// Version-aware resolution: the active translation's own book names
+// ---------------------------------------------------------------------------
+
+const importApi = sandbox.BSPBibleImport;
+const bookTables = sandbox.BSP_BIBLE_BOOK_TRANSLATIONS;
+
+function localizedNamesFor(language) {
+  const table = bookTables[language] || {};
+  return Object.keys(table).map((number) => {
+    const canonical = importApi.CANONICAL_BOOKS[Number(number) - 1];
+    return { number: Number(number), code: canonical.code, name: table[number] };
+  });
+}
+
+function localizedChaptersFor(language, versionId) {
+  const names = localizedNamesFor(language);
+  const byNumber = new Map(names.map((entry) => [entry.number, entry.name]));
+  return kjv.map((item) => {
+    const canonical = importApi.matchCanonicalBook(item.book);
+    const name = canonical ? (byNumber.get(canonical.number) || item.book) : item.book;
+    return {
+      ...item,
+      version: versionId,
+      book: name,
+      title: `${name} ${item.chapter}`,
+      content: String(item.content || '').replace(/^\[[^\]]+\]/, `[${name} ${item.chapter}]`)
+    };
+  });
+}
+
+function localizedDetector(language, versionId) {
+  const names = localizedNamesFor(language);
+  const chapters = localizedChaptersFor(language, versionId);
+  return makeDetector({
+    getChapters: (id) => (id === 'KJV' ? kjv : (id === versionId ? chapters : null)),
+    getLocalizedBookNames: (id) => (id === versionId ? names : [])
+  });
+}
+
+function localizedDirect(detector, text, versionId) {
+  return detector.detectDirect(text, versionId, {}).bestMatch;
+}
+
+test('a German Bible resolves its own book names, typed and spoken', () => {
+  const detector = localizedDetector('german', 'GER');
+  const typed = localizedDirect(detector, 'Johannes 3:16', 'GER');
+  assert.strictEqual(typed.book, 'John');
+  assert.strictEqual(typed.chapter, 3);
+  assert.strictEqual(typed.verseStart, 16);
+  assert.ok(typed.excerpt.includes('For God so loved the world'), typed.excerpt);
+  const spoken = localizedDirect(detector, 'turn to Johannes chapter three verse sixteen', 'GER');
+  assert.strictEqual(spoken.displayRef, 'John 3:16');
+  const genesis = localizedDirect(detector, '1 Mose 1:1', 'GER');
+  assert.strictEqual(genesis.displayRef, 'Genesis 1:1');
+  const numbered = localizedDirect(detector, '1. Johannes 3:16', 'GER');
+  assert.strictEqual(numbered.displayRef, '1 John 3:16');
+});
+
+test('Igbo Jọn is John, not Jonah, in typed and spoken references', () => {
+  const detector = localizedDetector('igbo', 'IGB');
+  assert.strictEqual(ref.normalizeBookName('Jọn'), 'John');
+  assert.strictEqual(ref.normalizeBookName('Jon'), 'Jonah');
+  const typed = localizedDirect(detector, 'Jọn 3:16', 'IGB');
+  assert.strictEqual(typed.displayRef, 'John 3:16');
+  const spoken = localizedDirect(detector, 'read Jọn chapter three verse sixteen', 'IGB');
+  assert.strictEqual(spoken.displayRef, 'John 3:16');
+  const first = localizedDirect(detector, '1 Jọn 4:8', 'IGB');
+  assert.strictEqual(first.displayRef, '1 John 4:8');
+});
+
+test('Sinhala මාක් is Mark and මීකා is Micah, typed and spoken', () => {
+  const names = localizedNamesFor('sinhala');
+  assert.notStrictEqual(importApi.fold('මාක්'), importApi.fold('මීකා'));
+  assert.strictEqual(importApi.localizeReferenceInput('මාක් 3:16', names), 'Mark 3:16');
+  assert.strictEqual(importApi.localizeReferenceInput('මීකා 1:1', names), 'Micah 1:1');
+  const detector = localizedDetector('sinhala', 'SIN');
+  const mark = localizedDirect(detector, 'මාක් 3:16', 'SIN');
+  assert.strictEqual(mark.displayRef, 'Mark 3:16');
+  const micah = localizedDirect(detector, 'මීකා 1:1', 'SIN');
+  assert.strictEqual(micah.displayRef, 'Micah 1:1');
+  const spoken = localizedDirect(detector, 'read මාක් chapter three verse sixteen', 'SIN');
+  assert.strictEqual(spoken.displayRef, 'Mark 3:16');
+});
+
+test('Estonian Johannese resolves to John and Johannese 1 to 1 John', () => {
+  const names = localizedNamesFor('estonian');
+  assert.strictEqual(importApi.localizeReferenceInput('Johannese 3:16', names), 'John 3:16');
+  assert.strictEqual(importApi.localizeReferenceInput('Johannese 1 1:1', names), '1 John 1:1');
+  assert.strictEqual(importApi.localizeReferenceInput('Moosese 1:1', names), 'Genesis 1:1');
+  assert.strictEqual(importApi.localizeReferenceInput('Moosese 2:1', names), 'Exodus 2:1');
+  const detector = localizedDetector('estonian', 'EST');
+  const typed = localizedDirect(detector, 'Johannese 3:16', 'EST');
+  assert.strictEqual(typed.displayRef, 'John 3:16');
+  const spoken = localizedDirect(detector, 'Johannese three sixteen', 'EST');
+  assert.strictEqual(spoken.displayRef, 'John 3:16');
+  const first = localizedDirect(detector, 'first Johannese 3 16', 'EST');
+  assert.strictEqual(first.displayRef, '1 John 3:16');
+});
+
+test('a name two languages give to different books follows the active version', () => {
+  const kachin = localizedDetector('kachin', 'KAC');
+  const lugbara = localizedDetector('lugbara', 'LUG');
+  assert.strictEqual(localizedDirect(kachin, 'Tara 1:1', 'KAC').displayRef, 'Deuteronomy 1:1');
+  assert.strictEqual(localizedDirect(lugbara, 'Tara 1:1', 'LUG').displayRef, 'Numbers 1:1');
+  const tokPisin = localizedDetector('tok_pisin', 'TPI');
+  assert.strictEqual(localizedDirect(tokPisin, 'Lo 1:1', 'TPI').displayRef, 'Deuteronomy 1:1');
+  assert.strictEqual(localizedDirect(tokPisin, 'Jon 3:16', 'TPI').displayRef, 'John 3:16');
+  assert.strictEqual(ref.normalizeBookName('Jon'), 'Jonah');
+  /* 'Ló' is Proverbs in Fon and Ghomala; 'Lo' is Deuteronomy in Tok Pisin. */
+  const fon = localizedDetector('fon', 'FON');
+  assert.strictEqual(localizedDirect(fon, 'Ló 1:1', 'FON').displayRef, 'Proverbs 1:1');
+  assert.strictEqual(localizedDirect(fon, 'Lo 1:1', 'FON').displayRef, 'Proverbs 1:1');
+  /* Dangme 'La' is Psalms, not Lamentations, when the version records it. */
+  const dangmeNames = [
+    { number: 19, code: 'PSA', name: 'La' },
+    { number: 25, code: 'LAM', name: 'Lamentations' }
+  ];
+  const dangme = makeDetector({
+    getChapters: () => null,
+    getLocalizedBookNames: (id) => (id === 'DAN' ? dangmeNames : [])
+  });
+  assert.strictEqual(localizedDirect(dangme, 'La 1:1', 'DAN').displayRef, 'Psalms 1:1');
+  assert.strictEqual(localizedDirect(dangme, 'Lamentations 1:1', 'DAN').displayRef, 'Lamentations 1:1');
+});
+
+test('traditional and simplified Chinese resolve their own book spellings', () => {
+  const traditional = localizedDetector('chinese_traditional', 'ZHT');
+  const simplified = localizedDetector('chinese', 'ZHS');
+  assert.strictEqual(localizedDirect(traditional, '馬太福音 1:1', 'ZHT').displayRef, 'Matthew 1:1');
+  assert.strictEqual(localizedDirect(simplified, '马太福音 1:1', 'ZHS').displayRef, 'Matthew 1:1');
+  assert.strictEqual(localizedDirect(traditional, '約翰福音 3:16', 'ZHT').displayRef, 'John 3:16');
+  assert.strictEqual(localizedDirect(simplified, '约翰福音 3:16', 'ZHS').displayRef, 'John 3:16');
 });
 
 // ---------------------------------------------------------------------------

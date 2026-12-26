@@ -1297,16 +1297,23 @@
         if (isBible) {
           applyBibleActiveButtonStyle(btn, bibleVersionIndex, idx === lineCursor);
           /* A verse can be dragged out of the list and into the setlist, the way
-             the reference app's rows can. The row's own + still works. */
-          btn.draggable = true;
-          btn.addEventListener('dragstart', (event) => {
+             the reference app's rows can. The verse number is the handle so the
+             verse text itself stays selectable for copying; the row's own + still
+             works too. */
+          const dragHandle = btn.querySelector('.jo-verse-sup') || btn;
+          dragHandle.draggable = true;
+          dragHandle.classList.add('verse-drag-handle');
+          dragHandle.addEventListener('dragstart', (event) => {
             if (!beginBibleVerseDrag(event, currentItem, currentIndex, idx)) {
               if (event && event.preventDefault) event.preventDefault();
               return;
             }
             btn.classList.add('dragging');
+            if (event.dataTransfer && event.dataTransfer.setDragImage) {
+              try { event.dataTransfer.setDragImage(btn, 12, 12); } catch (_) {}
+            }
           });
-          btn.addEventListener('dragend', () => {
+          dragHandle.addEventListener('dragend', () => {
             endBibleVerseDrag();
             btn.classList.remove('dragging');
           });
@@ -1314,6 +1321,11 @@
 
         btn.onclick = () => {
           if (annotateMode) return;
+          /* A drag across the verse selects its text for copying; the click that
+             ends that drag must not also project the verse and repaint the list,
+             which would drop the selection. */
+          const selection = window.getSelection();
+          if (selection && !selection.isCollapsed && selection.anchorNode && btn.contains(selection.anchorNode)) return;
           if (editorMode === 'btn' && isCurrentlyLive) {
             clearOutput({ fade: true });
             return;

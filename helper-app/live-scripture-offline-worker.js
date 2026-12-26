@@ -12,7 +12,6 @@ let biblePrompt = '';
 const TRANSFORMER_FAMILIES = ['moonshine', 'whisper'];
 
 const CDN_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
-const IDLE_DISPOSE_TIME = 5 * 60 * 1000;
 
 // Filled by the helper page: the bundled library and model are served from the
 // helper's own localhost, because a file:// page cannot import a local module
@@ -22,7 +21,6 @@ let backend = { libraryUrl: '', wasmPathUrl: '', localModelPath: '' };
 let transformersModule = null;
 let transcriber = null;
 let currentModelId = null;
-let idleDisposeTimer = 0;
 
 function configureModels(list, prompt) {
   models = (Array.isArray(list) ? list : []).filter((model) => model && model.id
@@ -63,21 +61,11 @@ function generationOptions(model, language) {
   return options;
 }
 
-function clearIdleDisposeTimer() {
-  if (!idleDisposeTimer) return;
-  clearTimeout(idleDisposeTimer);
-  idleDisposeTimer = 0;
-}
-
-function startIdleDisposeTimer() {
-  clearIdleDisposeTimer();
-  idleDisposeTimer = setTimeout(() => {
-    dispose().catch((error) => console.error('[LiveScriptureWorker] Idle dispose failed:', error));
-  }, IDLE_DISPOSE_TIME);
-}
-
+/* The model stays loaded for the lifetime of the helper window: disposing it
+   after an idle stretch made the next Start wait for a full reload. The page
+   terminates the worker when it closes, and an explicit 'dispose' message is
+   still honoured. */
 async function dispose() {
-  clearIdleDisposeTimer();
   if (transcriber && typeof transcriber.dispose === 'function') {
     try {
       await transcriber.dispose();
@@ -133,7 +121,6 @@ async function loadModel(modelId, messageId) {
   }
   const nextModelId = model.id;
   if (transcriber && currentModelId === nextModelId) {
-    clearIdleDisposeTimer();
     postMessage({ type: 'model-loaded', id: messageId, payload: { success: true, cached: true, modelId: nextModelId } });
     return true;
   }
@@ -225,7 +212,6 @@ async function transcribeAudio(audioBuffer, modelId, language, isFinal, messageI
         notice
       }
     });
-    startIdleDisposeTimer();
   } catch (error) {
     postMessage({
       type: 'error',
