@@ -1,11 +1,20 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('HelperBridge', {
+  platform: process.platform,
   focusSelf: () => ipcRenderer.send('helper:focus'),
   getLocalServerInfo: () => ipcRenderer.invoke('helper:get-local-server-info'),
   getSettings: () => ipcRenderer.invoke('helper:get-settings'),
   getAppVersion: () => ipcRenderer.invoke('helper:get-version'),
   saveSettings: (patch) => ipcRenderer.invoke('helper:save-settings', patch || {}),
+  windowClose: () => ipcRenderer.send('helper:window-close'),
+  windowMinimize: () => ipcRenderer.send('helper:window-minimize'),
+  windowZoom: () => ipcRenderer.invoke('helper:window-zoom'),
+  windowSetCollapsed: (collapsed) => ipcRenderer.invoke('helper:window-set-collapsed', !!collapsed),
+  windowGetBounds: () => ipcRenderer.invoke('helper:window-get-bounds'),
+  windowDragStart: (payload) => ipcRenderer.send('helper:window-drag-start', payload || {}),
+  windowDragMove: (payload) => ipcRenderer.send('helper:window-drag-move', payload || {}),
+  windowDragEnd: () => ipcRenderer.send('helper:window-drag-end'),
   verseVectorsStatus: (versionId) => ipcRenderer.invoke('helper:verse-vectors-status', versionId),
   verseVectorsAppend: (payload) => ipcRenderer.invoke('helper:verse-vectors-append', payload || {}),
   verseVectorsFinalize: (payload) => ipcRenderer.invoke('helper:verse-vectors-finalize', payload || {}),

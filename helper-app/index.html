@@ -62,6 +62,16 @@
       --s5: 24px;
       --r: 6px;
       --r-pill: 999px;
+      --card-radius: 60px;
+      --mini-radius: 60px;
+      --shell-radius: 10px;
+      --shell-bg: rgba(52, 49, 46, 0.94);
+      --card-edge: rgba(0, 0, 0, 0.5);
+      --header-h: 38px;
+      --win-close: #ff5f57;
+      --win-min: #febc2e;
+      --win-zoom: #a0a1a1;
+      --win-glyph: rgba(26, 13, 0, 0.72);
 
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -74,7 +84,7 @@
         linear-gradient(180deg, #141211 0%, #141211 14%, rgba(20, 18, 17, 0) 30%),
         linear-gradient(90deg, #12100f 0%, #12100f 55%, #0c0b0b 96%);
       --card-bg: linear-gradient(145deg, #322c28 0%, #2a2522 9%, #221e1c 20%, #1b1816 34%, #151312 52%, #151312 100%);
-      --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.4);
+      --card-shadow: inset 0 0 0 1px var(--card-edge), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       --disc-bg: linear-gradient(135deg, #322c28 0%, #1e1b19 46%, #0d0b0a 100%);
       --disc-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.07), inset -2px -2px 4px rgba(0, 0, 0, 0.4), 0 8px 16px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.5);
       --knob-well-bg: linear-gradient(135deg, #1c1816 0%, #14110f 35%, #0c0a09 65%, #040303 100%);
@@ -143,13 +153,16 @@
       --fault-ink: #ffffff;
       --ok: #146c34;
       --focus: #c2410c;
+      --shell-bg: rgba(196, 194, 191, 0.94);
+      --card-edge: rgba(0, 0, 0, 0.16);
+      --win-glyph: rgba(40, 30, 20, 0.72);
 
       --ground-bg:
         radial-gradient(120% 26% at 100% 100%, #e2dfdb 0%, rgba(226, 223, 219, 0) 100%),
         linear-gradient(180deg, #f6f5f3 0%, #f6f5f3 14%, rgba(246, 245, 243, 0) 30%),
         linear-gradient(90deg, #f1f0ee 0%, #f1f0ee 55%, #e4e1dd 96%);
       --card-bg: linear-gradient(145deg, #ffffff 0%, #faf9f8 12%, #f4f2f0 28%, #edeae7 48%, #e8e5e1 70%, #e4e1dd 100%);
-      --card-shadow: 0 24px 60px rgba(60, 52, 44, 0.2), 0 4px 14px rgba(60, 52, 44, 0.12);
+      --card-shadow: inset 0 0 0 1px var(--card-edge), inset 0 1px 0 rgba(255, 255, 255, 0.7);
       --disc-bg: linear-gradient(135deg, #ffffff 0%, #f1efec 46%, #c9c5c0 100%);
       --disc-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.9), inset -2px -2px 4px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(60, 52, 44, 0.2), 0 2px 4px rgba(60, 52, 44, 0.14);
       --knob-well-bg: linear-gradient(135deg, #c9c5c0 0%, #d6d2cd 45%, #e9e7e3 100%);
@@ -186,13 +199,16 @@
       --press-filter: brightness(0.92);
     }
 
+    body.is-mac { --shell-bg: rgba(52, 49, 46, 0.55); }
+    body.is-mac[data-theme="light"] { --shell-bg: rgba(196, 194, 191, 0.55); }
+
     *, *::before, *::after { box-sizing: border-box; }
-    html, body { height: 100%; }
+    html, body { height: 100%; background: transparent; }
 
     body {
       margin: 0;
       overflow: hidden;
-      background: var(--ground);
+      background: transparent;
       color: var(--ink);
       font-family: var(--font-ui);
       font-size: 12px;
@@ -225,12 +241,32 @@
       outline: none;
     }
 
-    /* ---- Stage and card --------------------------------------------- */
+    /* ---- Stage, shell and card -------------------------------------- */
     .stage {
       position: fixed;
       inset: 0;
       overflow: hidden;
-      background: var(--ground-bg);
+      background: transparent;
+    }
+    .shell {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--shell-radius);
+      background: var(--shell-bg);
+      overflow: hidden;
+    }
+    .shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        inset 0 2px 0 rgba(255, 255, 255, 0.16),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+      z-index: 40;
     }
     .frame {
       position: absolute;
@@ -246,7 +282,7 @@
       top: 0;
       width: 389px;
       height: 843px;
-      border-radius: 40px;
+      border-radius: var(--card-radius);
       background: var(--card-bg);
       box-shadow: var(--card-shadow);
       overflow: hidden;
@@ -258,7 +294,7 @@
       top: 0;
       width: 389px;
       height: 196px;
-      border-radius: 40px;
+      border-radius: var(--mini-radius);
       background: var(--card-bg);
       box-shadow: var(--card-shadow);
       overflow: hidden;
@@ -269,6 +305,78 @@
     }
     .frame.is-collapsed .card { opacity: 0; transform: scale(0.97) translateY(6px); pointer-events: none; }
     .frame.is-collapsed .mini { opacity: 1; transform: none; pointer-events: auto; }
+
+    /* ---- Window chrome: hover-revealed header on the shell ----------- */
+    .win-header {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: var(--header-h);
+      z-index: 30;
+      opacity: 0;
+      transform: translateY(-8px);
+      visibility: hidden;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: opacity 100ms var(--ease-out), transform 140ms var(--ease-out), visibility 0s linear 140ms;
+    }
+    .win-header.is-revealed {
+      opacity: 1;
+      transform: translateY(0);
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 160ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s;
+    }
+    .win-header-drag {
+      position: absolute;
+      inset: 0;
+      cursor: default;
+    }
+    .win-lights {
+      position: absolute;
+      left: 13px;
+      top: 13px;
+      display: flex;
+      gap: 8px;
+      z-index: 1;
+    }
+    .win-light {
+      position: relative;
+      width: 12px;
+      height: 12px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: var(--win-glyph);
+      box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 100ms var(--ease-out), transform 120ms var(--ease-out), filter 120ms ease;
+    }
+    .win-header.is-revealed .win-light {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 460ms var(--ease-out), transform 240ms var(--ease-out), filter 120ms ease;
+    }
+    .win-header.is-revealed .win-light:nth-child(1) { transition-delay: 0ms, 0ms, 0ms; }
+    .win-header.is-revealed .win-light:nth-child(2) { transition-delay: 18ms, 18ms, 0ms; }
+    .win-header.is-revealed .win-light:nth-child(3) { transition-delay: 36ms, 36ms, 0ms; }
+    .win-light:hover { filter: brightness(1.08); }
+    .win-light:active { filter: brightness(0.9); }
+    .win-light svg { width: 8px; height: 8px; opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
+    .win-light:hover svg, .win-light:focus-visible svg { opacity: 1; }
+    .win-light.close { background: var(--win-close); }
+    .win-light.min { background: var(--win-min); }
+    .win-light.zoom { background: var(--win-zoom); cursor: default; }
+    .win-light.zoom:hover { filter: none; }
+    .win-light.zoom:active { filter: none; }
+    .win-light:disabled { cursor: default; }
+    .win-light:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
     /* ---- Header: back, state line, badge ----------------------------- */
     .back {
@@ -1391,6 +1499,10 @@
       button, .seg-inner, .thumb, .fill {
         transition-duration: 1ms !important;
       }
+      .win-header, .win-light {
+        transition-duration: 1ms !important;
+        transition-delay: 0ms !important;
+      }
       button:active:not(:disabled),
       .back:active,
       .monitor:active,
@@ -1401,7 +1513,8 @@
 </head>
 <body data-theme="dark">
   <div class="stage" id="stage">
-    <div class="frame" id="frame">
+    <div class="shell" id="shell">
+      <div class="frame" id="frame">
       <section class="card" id="card" aria-label="Helper controls">
         <button class="back" id="back" type="button" aria-label="Collapse panel" title="Collapse">
           <svg viewBox="0 0 23 16" fill="none" aria-hidden="true"><path d="M21.5 8H2M8.6 1.6 2.2 8l6.4 6.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1689,6 +1802,20 @@
         </div>
       </div>
     </div>
+
+    <div class="win-header" id="win-header">
+      <div class="win-header-drag" id="win-header-drag"></div>
+      <div class="win-lights" role="group" aria-label="Window controls">
+        <button class="win-light close" id="win-close" type="button" aria-label="Close window" title="Close">
+          <svg viewBox="0 0 8 8" fill="none" aria-hidden="true"><path d="M1.4 1.4l5.2 5.2M6.6 1.4 1.4 6.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-light min" id="win-min" type="button" aria-label="Minimise window" title="Minimise">
+          <svg viewBox="0 0 8 8" fill="none" aria-hidden="true"><path d="M1.2 4h5.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-light zoom" id="win-zoom" type="button" aria-label="Maximise window" title="Maximise" disabled></button>
+      </div>
+    </div>
+  </div>
   </div>
 
 <script src="../js/panel/bible-reference.js"></script>
@@ -1806,8 +1933,15 @@
       sheetTranscript: document.getElementById('sheet-transcript'),
       segEngine: document.getElementById('seg-engine'),
       segRemote: document.getElementById('seg-remote'),
-      appVersion: document.getElementById('app-version')
+      appVersion: document.getElementById('app-version'),
+      shell: document.getElementById('shell'),
+      winHeader: document.getElementById('win-header'),
+      winHeaderDrag: document.getElementById('win-header-drag'),
+      winClose: document.getElementById('win-close'),
+      winMin: document.getElementById('win-min'),
+      winZoom: document.getElementById('win-zoom')
     };
+    if (window.HelperBridge?.platform === 'darwin') document.body.classList.add('is-mac');
 
     function setHelperUpdateUi(payload) {
       const state = String(payload && payload.state || 'idle');
@@ -1876,6 +2010,10 @@
     let lastTranscriptLine = '';
     let audioCommitTimer = 0;
     let collapsed = false;
+    let headerRevealed = false;
+    let headerDragging = false;
+    let headerPointerId = null;
+    let windowZoomed = false;
     let activeSheet = '';
     let lastSheetTrigger = null;
     const remoteClientId = (() => {
@@ -2666,6 +2804,11 @@
       if (els.mini) els.mini.inert = !collapsed;
       if (els.back) els.back.setAttribute('aria-label', collapsed ? 'Expand panel' : 'Collapse panel');
       if (collapsed && activeSheet) setSheet('');
+      if (collapsed) setHeaderRevealed(false);
+      if (window.HelperBridge?.windowSetCollapsed) {
+        try { window.HelperBridge.windowSetCollapsed(collapsed); } catch (_) {}
+      }
+      windowZoomed = false;
       if (collapsed && els.backMini) {
         try { els.backMini.focus({ preventScroll: true }); } catch (_) {}
       } else if (!collapsed && els.back) {
@@ -2680,15 +2823,112 @@
       if (els.mini) els.mini.addEventListener('click', () => setCollapsed(false));
     }
 
-    /* ---- Layout: fit the 389x843 card into the window ---------- */
+    /* ---- Window chrome: hover-revealed header ------------------- */
+    function setHeaderRevealed(value) {
+      const next = !!value;
+      if (next === headerRevealed) return;
+      headerRevealed = next;
+      if (els.winHeader) {
+        els.winHeader.classList.toggle('is-revealed', headerRevealed);
+        els.winHeader.inert = !headerRevealed;
+      }
+      if (els.frame) els.frame.classList.toggle('is-header-revealed', headerRevealed);
+    }
+
+    function updateHeaderFromPointer(clientX, clientY) {
+      if (!els.winHeader) return;
+      if (headerDragging) { setHeaderRevealed(true); return; }
+      const insideX = clientX >= 0 && clientX <= window.innerWidth;
+      if (!insideX) { setHeaderRevealed(false); return; }
+      if (clientY <= 38) setHeaderRevealed(true);
+      else if (clientY > 46) setHeaderRevealed(false);
+    }
+
+    async function toggleWindowZoom() {
+      const bridge = window.HelperBridge;
+      if (!bridge || !bridge.windowZoom) return;
+      try {
+        const result = await bridge.windowZoom();
+        windowZoomed = !!(result && result.zoomed);
+      } catch (_) {}
+    }
+
+    function initWindowChrome() {
+      if (!els.winHeader) return;
+      const bridge = window.HelperBridge;
+      const hasChrome = !!(bridge && bridge.windowClose && bridge.windowMinimize && bridge.windowZoom);
+      if (!hasChrome) {
+        els.winHeader.hidden = true;
+        return;
+      }
+      els.winHeader.inert = true;
+      window.addEventListener('pointermove', (e) => {
+        updateHeaderFromPointer(e.clientX, e.clientY);
+      }, { passive: true });
+      document.documentElement.addEventListener('mouseleave', () => {
+        if (!headerDragging) setHeaderRevealed(false);
+      });
+      window.addEventListener('blur', () => {
+        if (!headerDragging) setHeaderRevealed(false);
+      });
+      window.addEventListener('pointerout', (e) => {
+        if (!e.relatedTarget && !headerDragging) setHeaderRevealed(false);
+      });
+      window.addEventListener('mouseleave', () => {
+        if (!headerDragging) setHeaderRevealed(false);
+      });
+      const endDrag = (e) => {
+        if (!headerDragging) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== headerPointerId) return;
+        headerDragging = false;
+        headerPointerId = null;
+        try { els.winHeaderDrag.releasePointerCapture(e.pointerId); } catch (_) {}
+        bridge.windowDragEnd();
+      };
+      if (els.winHeaderDrag) {
+        els.winHeaderDrag.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          headerDragging = true;
+          headerPointerId = e.pointerId;
+          setHeaderRevealed(true);
+          try { els.winHeaderDrag.setPointerCapture(e.pointerId); } catch (_) {}
+          bridge.windowDragStart({ screenX: e.screenX, screenY: e.screenY });
+        });
+        els.winHeaderDrag.addEventListener('dblclick', () => { toggleWindowZoom(); });
+      }
+      window.addEventListener('pointermove', (e) => {
+        if (!headerDragging || e.pointerId !== headerPointerId) return;
+        bridge.windowDragMove({ screenX: e.screenX, screenY: e.screenY });
+      });
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+      const stop = (e) => { e.stopPropagation(); };
+      if (els.winClose) {
+        els.winClose.addEventListener('pointerdown', stop);
+        els.winClose.addEventListener('click', (e) => { e.stopPropagation(); bridge.windowClose(); });
+      }
+      if (els.winMin) {
+        els.winMin.addEventListener('pointerdown', stop);
+        els.winMin.addEventListener('click', (e) => { e.stopPropagation(); bridge.windowMinimize(); });
+      }
+      if (els.winZoom) {
+        els.winZoom.addEventListener('pointerdown', stop);
+      }
+    }
+
+    /* ---- Layout: fit the 389x843 card inside the shell ---------- */
     function layoutStage() {
       if (!els.frame) return;
       const vw = window.innerWidth, vh = window.innerHeight;
-      const margin = 10;
-      let scale = Math.min(1, (vw - margin * 2) / 389, (vh - margin * 2) / 843);
+      const insetX = 6, insetTop = 38, insetBottom = 6;
+      const innerW = Math.max(1, vw - insetX * 2);
+      const innerH = Math.max(1, vh - insetTop - insetBottom);
+      const designH = collapsed ? 196 : 843;
+      let scale = Math.min(innerW / 389, innerH / designH);
       if (!Number.isFinite(scale) || scale < 0.2) scale = 0.2;
-      const x = (vw - 389 * scale) / 2;
-      const y = (vh - 843 * scale) / 2;
+      const x = insetX + (innerW - 389 * scale) / 2;
+      const y = insetTop + (collapsed ? 0 : (innerH - 843 * scale) / 2);
       els.frame.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(5)})`;
       els.frame.dataset.scale = scale.toFixed(5);
     }
@@ -3507,6 +3747,7 @@
     initSheetUi();
     initCollapseUi();
     initLayout();
+    initWindowChrome();
     loadAppVersion();
 
     // ---- Mic device enumeration --------------------------------
