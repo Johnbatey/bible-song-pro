@@ -136,6 +136,10 @@
   let current = null;
   let warming = null;
   let warmKey = '';
+  /* Bumped by release() so a warm that was already building when the capture
+     was released throws its microphone away instead of installing it over the
+     next one. */
+  let generation = 0;
 
   function micUnavailableMessage() {
     const host = typeof location !== 'undefined' ? String(location.hostname || '') : '';
@@ -247,12 +251,14 @@
       }
     };
 
-    captureNode.port.addEventListener('message', (ev) => {
+    /* onmessage (not addEventListener) so the port starts itself: a port with
+       only a listener never delivers, and the capture would stay silent. */
+    captureNode.port.onmessage = (ev) => {
       const d = ev.data;
       if (!d || d.type !== 'chunk' || !d.samples) return;
       if (!capture.running) return;
       capture._listeners.forEach((fn) => { try { fn(d.samples); } catch (_) {} });
-    });
+    };
 
     return capture;
   }
@@ -262,17 +268,18 @@
     if (current && current.deviceId === deviceId) return current;
     if (warming && warmKey === deviceId) return warming;
     warmKey = deviceId;
+    const gen = ++generation;
     warming = (async () => {
       const previous = current;
       current = null;
       if (previous) { try { previous.release(); } catch (_) {} }
       try {
         const built = await build(deviceId);
-        if (warmKey !== deviceId) { built.release(); return current || built; }
+        if (gen !== generation) { built.release(); return current; }
         current = built;
         return built;
       } finally {
-        warming = null;
+        if (gen === generation) warming = null;
       }
     })();
     return warming;
@@ -291,6 +298,7 @@
   }
 
   function release() {
+    generation += 1;
     if (current) {
       try { current.release(); } catch (_) {}
     }
