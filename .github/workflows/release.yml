@@ -44,27 +44,24 @@ jobs:
       fail-fast: false
       matrix:
         # Both Mac architectures come from ONE job and one electron-builder run.
-        # That run writes a single latest-mac.yml that lists both the arm64 and
-        # the Intel files, which is what the updater on a Mac reads. Two
-        # separate Mac jobs would each write a latest-mac.yml naming only their
-        # own architecture, and the second one would replace the first in the
+        # That run writes a single helper-mac.yml that lists both the arm64 and
+        # the Intel files, which is what the helper's updater on a Mac reads.
+        # Two separate Mac jobs would each write a helper-mac.yml naming only
+        # their own architecture, and the second would replace the first in the
         # release.
         include:
           - os: macos-latest
             label: macOS arm64 and Intel
-            dist: dist:mac
             helper: helper:dist:mac
             artifact: mac
             args: --x64 --arm64
           - os: windows-latest
             label: Windows
-            dist: dist:win
             helper: helper:dist:win
             artifact: win
             args: ''
           - os: ubuntu-latest
             label: Linux
-            dist: dist:linux
             helper: helper:dist:linux
             artifact: linux
             args: ''
@@ -149,9 +146,8 @@ jobs:
           # missing folder stops the helper build.
           mkdir -p models helper-app/vendor
 
-      - name: Build app
-        run: npm run ${{ matrix.dist }} -- --publish never ${{ matrix.args }}
-
+      # Only the AI Helper is packaged. The standalone desktop app is not
+      # shipped: the release carries the helper binaries and the OBS Core zip.
       - name: Build helper
         run: npm run ${{ matrix.helper }} -- --publish never ${{ matrix.args }}
 
@@ -190,26 +186,18 @@ jobs:
       - name: Collect build output
         shell: bash
         run: |
-          echo "dist/"
-          ls -1 dist || true
           echo "dist-helper/"
           ls -1 dist-helper || true
 
-      # latest.yml, latest-mac.yml and latest-linux.yml carry the updater data.
-      # The .blockmap files let an update download only the parts that changed.
+      # helper.yml, helper-mac.yml and helper-linux.yml carry the helper's
+      # updater data. The .blockmap files let an update download only the parts
+      # that changed.
       - name: Upload build files
         uses: actions/upload-artifact@v4
         with:
           name: bsp-${{ matrix.artifact }}
           if-no-files-found: error
           path: |
-            dist/*.zip
-            dist/*.exe
-            dist/*.dmg
-            dist/*.AppImage
-            dist/*.yml
-            dist/*.blockmap
-            !dist/builder-*
             dist-helper/*.zip
             dist-helper/*.exe
             dist-helper/*.dmg
@@ -271,7 +259,7 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      # A Mac needs one latest-mac.yml that names both the arm64 and the Intel
+      # A Mac needs one helper-mac.yml that names both the arm64 and the Intel
       # files. If only one architecture is in it, the Mac builds did not run in
       # one job, and the release must not be published.
       - name: Check the updater files
@@ -279,18 +267,18 @@ jobs:
           echo "Updater files in the release folder:"
           ls -1 release-assets/*.yml || true
 
-          if [ ! -f release-assets/latest-mac.yml ]; then
-            echo "latest-mac.yml is missing." >&2
+          if [ ! -f release-assets/helper-mac.yml ]; then
+            echo "helper-mac.yml is missing." >&2
             exit 1
           fi
           for ARCH in mac-arm64 mac-x64; do
-            if ! grep -q "$ARCH" release-assets/latest-mac.yml; then
-              echo "latest-mac.yml has no $ARCH file. Do not publish this release." >&2
-              cat release-assets/latest-mac.yml >&2
+            if ! grep -q "$ARCH" release-assets/helper-mac.yml; then
+              echo "helper-mac.yml has no $ARCH file. Do not publish this release." >&2
+              cat release-assets/helper-mac.yml >&2
               exit 1
             fi
           done
-          echo "latest-mac.yml lists both Mac architectures."
+          echo "helper-mac.yml lists both Mac architectures."
 
       - name: Create or fill the draft release
         env:
@@ -298,35 +286,42 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           NOTES=$(cat <<'EOF'
-          ## Bible Song Pro
+          ## Bible Song Pro (OBS Edition)
 
-          ### macOS
-          The app is not signed or notarized. After the first download, macOS
-          shows a warning. Right-click the app, choose **Open**, then choose
-          **Open** again. Keep the app out of the Trash.
+          This release ships the OBS control panel bundle and the AI Helper.
+          There is no standalone desktop app in this release.
 
-          ### Windows
-          The installer and the portable file are not code-signed. Windows
-          SmartScreen can show a "More info" link. Choose **More info**, then
-          **Run anyway**.
+          ### OBS Control Panel + BSP Display
+          `Bible-Song-Pro-OBS-Core-v2.3.0.zip` carries the control panel
+          (`Bible Song Pro panel.html`), `BSP_display.html`, `js/`, `css/`,
+          `assets/` and `bibles/`. Unzip it and open the panel in OBS as a
+          browser source, or in a browser.
 
-          ### Linux
-          Make the AppImage executable, then run it:
+          ### AI Helper (Live Scripture) — macOS, Windows, Linux
+          - **macOS**: `BSP.AI.Helper.Installer-...-mac-arm64.dmg` for Apple
+            silicon and `-mac-x64.dmg` for Intel. The Helper is not signed or
+            notarized: right-click the app, choose **Open**, then choose
+            **Open** again.
+          - **Windows**: `BSP.AI.Helper.Setup-...-win-x64.exe` (installer) or
+            `BSP.AI.Helper.Portable-...-win-x64.exe`. Not code-signed: Windows
+            SmartScreen can show a "More info" link. Choose **More info**, then
+            **Run anyway**.
+          - **Linux**: `BSP.AI.Helper-...-linux-x86_64.AppImage`. Make it
+            executable, then run it:
 
-              chmod +x "Bible Song Pro-"*.AppImage
+                  chmod +x "BSP.AI.Helper-"*.AppImage
 
-          ### Helper (Live Scripture)
-          Install the AI Helper next to the app. Without the Helper, the Live
+          Install the Helper next to the panel. Without the Helper, the Live
           Scripture feature stays off. The other features work.
 
           The Helper file is large: about 500 MB on Linux, and close to that on
           Mac and Windows. The offline speech model is inside it, which is why
           the Local engine works with no internet. The download is complete,
-          not broken. The app files do not carry the model.
+          not broken. The panel files do not carry the model.
 
           ### Auto-update files
-          `latest.yml`, `latest-mac.yml` and `latest-linux.yml` must stay with
-          the other files. The updater reads them.
+          `helper.yml`, `helper-mac.yml` and `helper-linux.yml` must stay with
+          the other files. The Helper's updater reads them.
           EOF
           )
 
