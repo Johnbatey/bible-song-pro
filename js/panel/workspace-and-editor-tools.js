@@ -1250,7 +1250,7 @@
         const disabled = ver === activeBibleVersion;
         const wrapper = document.createElement('div');
         wrapper.className = `footer-bv-item ${select.value === ver ? 'active' : ''}${disabled ? ' disabled' : ''}`;
-        wrapper.dataset.searchLabel = normalizeSearchText(ver);
+        wrapper.dataset.searchLabel = normalizeSearchText(`${ver} ${bibleVersionTitle(ver)} ${bibleVersionLabel(ver)}`);
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'footer-bv-btn';
@@ -1259,7 +1259,7 @@
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
           </svg>
-          <span>+ ${esc(ver)}</span>
+          <span>+ ${esc(bibleVersionTitle(ver))}</span>
         `;
         row.disabled = disabled;
         row.onclick = () => selectDualVersionOption('secondary', ver);
@@ -1400,7 +1400,7 @@
         versions.forEach(ver => {
           const opt = document.createElement('option');
           opt.value = ver;
-          opt.textContent = ver;
+          opt.textContent = bibleVersionTitle(ver);
           if (ver === activeBibleVersion) opt.disabled = true;
           if (ver === dualVersionSecondaryId) opt.selected = true;
           secondarySelect.appendChild(opt);
@@ -1538,7 +1538,7 @@
       if (!btn) return;
       const select = document.getElementById('dual-version-secondary-select');
       const value = (select && select.value) || dualVersionSecondaryId || '';
-      btn.textContent = value ? `+ ${value}` : '+ Second version';
+      btn.textContent = value ? `+ ${bibleVersionTitle(value)}` : '+ Second version';
     }
 
     function setDualLayout(next, opts = {}) {
@@ -1919,6 +1919,31 @@
         document.addEventListener('keydown', modal._escHandler);
         document.addEventListener('mousedown', modal._outsideClickHandler);
       }
+      if (id === 'manageBibleVersionsModal') {
+        modal._escHandler = modal._escHandler || function(e) {
+          const confirm = document.getElementById('confirmModal');
+          if (confirm && confirm.style.display === 'flex') return;
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeModal('manageBibleVersionsModal');
+            return;
+          }
+          if (e.key !== 'Tab') return;
+          const focusables = Array.from(modal.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+            .filter((el) => el.offsetParent !== null);
+          if (!focusables.length) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        };
+        document.addEventListener('keydown', modal._escHandler);
+      }
     }
     
     function closeModal(id) {
@@ -1939,7 +1964,17 @@
           closeAutoLyricsContextMenu();
           hideAutoLyricsPreview();
         }
-        if (id === 'newSongModal' || id === 'settingsModal') {
+        if (id === 'manageBibleVersionsModal') {
+          if (typeof editingManageBibleVersionId !== 'undefined') editingManageBibleVersionId = null;
+          const stored = (typeof manageBibleVersionsReturnFocus !== 'undefined') ? manageBibleVersionsReturnFocus : null;
+          const candidates = [stored, document.getElementById('focused-bible-manage-btn'), document.getElementById('version-manage-btn')];
+          const opener = candidates.find((el) => el && el.isConnected && el.offsetParent !== null);
+          if (opener) {
+            try { opener.focus(); } catch (_) {}
+          }
+          if (typeof manageBibleVersionsReturnFocus !== 'undefined') manageBibleVersionsReturnFocus = null;
+        }
+        if (id === 'newSongModal' || id === 'settingsModal' || id === 'manageBibleVersionsModal') {
           if (modal._escHandler) document.removeEventListener('keydown', modal._escHandler);
           if (modal._outsideClickHandler) document.removeEventListener('mousedown', modal._outsideClickHandler);
         }
@@ -2864,6 +2899,8 @@
       if (!titleEl || !subtitleEl || !sectionNavEl) return;
       updateSongEditorViewSwitch();
       subtitleEl.classList.toggle('is-pickable', isFocusedWorkspaceMode() && sidebarTab === 'bible');
+      const manageBtn = document.getElementById('focused-bible-manage-btn');
+      if (manageBtn) manageBtn.hidden = !(isFocusedWorkspaceMode() && sidebarTab === 'bible');
       const renderSectionNav = (items = []) => {
         const list = Array.isArray(items) ? items : [];
         closeSectionOverflowPopover();
