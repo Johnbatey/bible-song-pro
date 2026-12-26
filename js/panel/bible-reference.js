@@ -219,6 +219,81 @@
   '2 Chronicles': ['2 cronicas', 'segundo cronicas', '2 chroniques', 'deuxieme chroniques', 'chronicles 2', '2nd chronicles', 'second chronicles', '2nd chron', 'second chron', 'kronika keji'],
 };
 
+
+  /* Accent-driven mishearings: the shapes a book name takes when a model
+     hears it through a strong accent — dropped or added syllables, th heard
+     as t or d, v heard as f, vowels flattened. They are added after the
+     canonical names and the existing aliases, so a real name always wins;
+     these only help a misheard one land on the right book. */
+  const ACCENT_MISHEARINGS = {
+    Genesis: ['genisis', 'genises', 'genasis', 'genisus', 'genessis', 'gensis', 'genisi', 'genese', 'gennesis'],
+    Exodus: ['exodous', 'exudos', 'exodas', 'exsodus', 'exordus', 'exoduce', 'exoduz', 'exoter', 'exodis', 'exoduss'],
+    Leviticus: ['levitikus', 'liviticus', 'leviticas', 'levitic', 'lefiticus', 'levitucus', 'levitico', 'leviticos', 'levitickus'],
+    Numbers: ['numbas', 'nummers', 'nombers', 'numbres', 'numba', 'nombas', 'numpers', 'numburs', 'numbaz'],
+    Deuteronomy: ['deuteronomi', 'deuteronomie', 'deutronomy', 'duteronomy', 'deuteronomiy', 'diuteronomi', 'detronome', 'deuteronomiya', 'dutronomy', 'deuteronomis'],
+    Joshua: ['joshuah', 'joshwa', 'josua', 'joshya', 'joshoua', 'joshuwa', 'joshue', 'joshuaa', 'joshway', 'joshuar'],
+    Judges: ['judgis', 'judjes', 'judgess', 'jujes', 'jadges', 'jodges', 'judgez', 'judgies', 'judgiz'],
+    Ruth: ['ruthe', 'rooth', 'ruuth', 'roothe', 'routh', 'rute', 'ruut', 'ruthh', 'ruthie'],
+    '1 Samuel': ['1st samuel', 'first samuel', 'one samuel', 'samwel', 'samuell', 'samule', 'samual', 'samiuel', 'samuel 1', '1 samuell'],
+    '2 Samuel': ['2nd samuel', 'second samuel', 'two samuel', 'samwel 2', 'samuell 2', 'samule 2', 'samual 2', 'samuel 2', '2 samuell', 'samiuel 2'],
+    '1 Kings': ['1st kings', 'first kings', 'one kings', 'kings 1', 'king 1', 'kins 1', 'kingss 1', 'kinks 1', '1 kins', '1 king'],
+    '2 Kings': ['2nd kings', 'second kings', 'two kings', 'kings 2', 'king 2', 'kins 2', 'kingss 2', 'kinks 2', '2 kins', '2 king'],
+    '1 Chronicles': ['1st chronicles', 'first chronicles', 'one chronicles', 'chronicles 1', 'cronicles', 'kronikles', 'chronicels', 'cronicals', 'chronicals', 'cronicles 1'],
+    '2 Chronicles': ['2nd chronicles', 'second chronicles', 'two chronicles', 'chronicles 2', 'cronicles 2', 'kronikles 2', 'chronicels 2', 'cronicals 2', 'chronicals 2', '2 cronicles'],
+    Ezra: ['ezrah', 'esra', 'ezera', 'esdras', 'ezraa', 'ezraah', 'ezra 1', 'esraa'],
+    Nehemiah: ['nehemia', 'nehemyah', 'nehemiya', 'nehemiahh', 'nehemiaa', 'nehemiyaa'],
+    Esther: ['ester', 'hester', 'estha', 'esthur', 'estherh'],
+    Job: ['jobe', 'joab', 'jobbe', 'jobh', 'jobee'],
+    Psalms: ['salms', 'psams', 'sams', 'salmos', 'psalmo', 'salmo', 'salm', 'saam', 'sam'],
+    Proverbs: ['proberbs', 'provers', 'proverb', 'proverbes', 'provabs', 'proverbss'],
+    Ecclesiastes: ['ecclesiates', 'ecclesiastis', 'ecclesiaste', 'ecclesiastees', 'eclesiastes', 'ecclesiast', 'ecclessiastes', 'ecclisiastes'],
+    'Song of Solomon': ['song of songs', 'songs of solomon', 'song of salomon', 'song of soloman', 'song of solomen', 'canticles'],
+    Isaiah: ['isiah', 'isaias', 'isaya', 'isaia', 'isayah', 'isaiahh', 'isaiha', 'isaiya'],
+    Jeremiah: ['jeremia', 'jeremiyah', 'jeremiya', 'jeremias', 'jeremaya', 'jeremya'],
+    Lamentations: ['lamentation', 'lamentacions', 'lamentashuns', 'lamentationes'],
+    Ezekiel: ['ezekial', 'ezequiel', 'ezekieli', 'ezekyel'],
+    Daniel: ['daniyel', 'danieli'],
+    Hosea: ['hoshea', 'hoseya', 'oseas'],
+    Joel: ['joell', 'joeli'],
+    Amos: ['amosi', 'ammos'],
+    Obadiah: ['obadia', 'obadiya', 'abdias'],
+    Jonah: ['jona', 'jonas'],
+    Micah: ['mica', 'mika', 'michee', 'miqueas'],
+    Nahum: ['nahumu', 'naum'],
+    Habakkuk: ['habakuk', 'habacuc', 'habacuk'],
+    Zephaniah: ['zefania', 'zephania', 'zephaniyah'],
+    Haggai: ['hagai', 'hageo', 'haggaye'],
+    Zechariah: ['zecharia', 'zekariya', 'zacarias'],
+    Malachi: ['malaki', 'malakai', 'malachie', 'malaquias'],
+    Matthew: ['mathew', 'mathews', 'matiu', 'mateo', 'matthieu'],
+    Mark: ['marke', 'marcos', 'marc'],
+    Luke: ['lukee', 'lucas', 'luc'],
+    John: ['jhon', 'juan', 'jean', 'johanu'],
+    Acts: ['actes', 'hechos'],
+    Romans: ['romance', 'romanos', 'romains'],
+    '1 Corinthians': ['first corinthians', '1 corintios', '1 corinthiens', 'corinthians 1', '1 cor', 'korinti kinni', '1 corinthian', '1st corinthians', 'one corinthians', '1 corintians'],
+    '2 Corinthians': ['second corinthians', '2 corintios', '2 corinthiens', 'corinthians 2', '2 cor', 'korinti keji', '2 corinthian', '2nd corinthians', 'two corinthians', '2 corintians'],
+    Galatians: ['galations', 'galatas', 'galates', 'galatia', 'galatian', 'glacians', 'collations'],
+    Ephesians: ['ephesions', 'efesios', 'ephesiens', 'ephesian', 'effusions', 'fusions'],
+    Philippians: ['philipians', 'filipenses', 'philippiens', 'philippian', 'flipians', 'philipia', 'flip ya'],
+    Colossians: ['colosians', 'colosenses', 'colossiens', 'colossian', 'collisions', 'collosians'],
+    '1 Thessalonians': ['first thessalonians', '1 tesalonicenses', '1 thessaloniciens', 'thessalonians 1', '1 thess', 'tesalonika kinni', '1 thessalonian', '1st thessalonians', 'one thessalonians', '1 thesalonians'],
+    '2 Thessalonians': ['second thessalonians', '2 tesalonicenses', '2 thessaloniciens', 'thessalonians 2', '2 thess', 'tesalonika keji', '2 thessalonian', '2nd thessalonians', 'two thessalonians', '2 thesalonians'],
+    '1 Timothy': ['first timothy', '1 timoteo', '1 timothee', 'timothy 1', '1 tim', 'timoti kinni', '1 timothi', '1st timothy', 'one timothy', '1 timoti'],
+    '2 Timothy': ['second timothy', '2 timoteo', '2 timothee', 'timothy 2', '2 tim', 'timoti keji', '2 timothi', '2nd timothy', 'two timothy', '2 timoti'],
+    Titus: ['tito', 'tite', 'tight us', 'tightest', 'tytus', 'tightos', 'title', 'titers', 'titous', 'tight as'],
+    Philemon: ['filemon', 'philimon', 'filemoni', 'fill him on', 'file a month', 'fylemon', 'file him on', 'filimoni', 'fill a mon'],
+    Hebrews: ['hebreux', 'hebreos', 'heberu', 'hebrew'],
+    James: ['jakobu', 'santiago', 'jacques'],
+    '1 Peter': ['first peter', '1 pedro', '1 pierre', 'peter 1', '1 pet', 'peteru kinni', '1 peta', '1st peter', 'one peter', '1 piter'],
+    '2 Peter': ['second peter', '2 pedro', '2 pierre', 'peter 2', '2 pet', 'peteru keji', '2 peta', '2nd peter', 'two peter', '2 piter'],
+    '1 John': ['first john', '1 juan', '1 jean', 'john 1', '1 jn', 'johanu kinni', '1 jhon', '1st john', 'one john', '1 jon'],
+    '2 John': ['second john', '2 juan', '2 jean', 'john 2', '2 jn', 'johanu keji', '2 jhon', '2nd john', 'two john', '2 jon'],
+    '3 John': ['third john', '3 juan', '3 jean', 'john 3', '3 jn', 'johanu keta', '3 jhon', '3rd john', 'three john', '3 jon'],
+    Jude: ['judas', 'juda'],
+    Revelation: ['revelations', 'apocalipsis', 'apocalypse', 'ifihan', 'revelacion'],
+  };
+
   const ORDINAL_WORDS = {
     first: '1', '1st': '1', i: '1',
     second: '2', '2nd': '2', ii: '2',
@@ -271,6 +346,9 @@
   });
   Object.keys(EXTRA_BOOK_ALIASES).forEach((bookName) => {
     EXTRA_BOOK_ALIASES[bookName].forEach((alias) => addBookAlias(alias, bookName));
+  });
+  Object.keys(ACCENT_MISHEARINGS).forEach((bookName) => {
+    ACCENT_MISHEARINGS[bookName].forEach((alias) => addBookAlias(alias, bookName));
   });
 
   function lookupBookKey(key) {
