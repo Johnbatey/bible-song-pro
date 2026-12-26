@@ -11,6 +11,8 @@ const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
 const MODULE_PATH = path.join(ROOT, 'js/panel/bible-reference.js');
+const BOOK_TABLES_PATH = path.join(ROOT, 'js/shared/bible-book-translations.js');
+const IMPORT_MODULE_PATH = path.join(ROOT, 'js/shared/bible-import.js');
 const KJV_PATH = path.join(ROOT, 'bibles/KJV.js');
 const PANEL_STATE_PATH = path.join(ROOT, 'js/panel/state-and-storage.js');
 const PANEL_RENDER_PATH = path.join(ROOT, 'js/panel/render-and-selection.js');
@@ -20,6 +22,7 @@ function loadReferenceModule() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(BOOK_TABLES_PATH, 'utf8'), sandbox, { filename: BOOK_TABLES_PATH });
   vm.runInContext(fs.readFileSync(MODULE_PATH, 'utf8'), sandbox, { filename: MODULE_PATH });
   if (!sandbox.window.BSPBibleRef) throw new Error('window.BSPBibleRef was not exposed');
   return sandbox.BSPBibleRef;
@@ -135,7 +138,7 @@ function flattenHighlight(fragment) {
     .join('');
 }
 
-function createPanelSandbox(refApi, kjvChapters) {
+function createPanelSandbox(refApi, kjvChapters, extra = {}) {
   const sandbox = {
     console,
     setTimeout: () => 0,
@@ -152,8 +155,10 @@ function createPanelSandbox(refApi, kjvChapters) {
       createTextNode: (text) => makeFakeNode('text', text),
       createElement: (tag) => makeFakeNode(tag)
     },
-    bibles: { KJV: kjvChapters },
-    activeBibleVersion: 'KJV',
+    bibles: { KJV: kjvChapters, ...(extra.bibles || {}) },
+    activeBibleVersion: extra.activeBibleVersion || 'KJV',
+    bibleVersionMeta: extra.bibleVersionMeta || {},
+    BSPBibleImport: extra.BSPBibleImport || undefined,
     sidebarTab: 'bible',
     currentItem: null,
     currentIndex: -1,
@@ -508,6 +513,108 @@ test('normalizeBookName maps Studio aliases and abbreviations', () => {
     assert.strictEqual(ref.normalizeBookName(input), expected, `normalizeBookName(${JSON.stringify(input)})`);
   });
   assert.strictEqual(ref.normalizeBookName('Not a book'), null);
+});
+
+test('normalizeBookName keeps accented localized names distinct from English aliases', () => {
+  /* 'Jọn' is John in Igbo, Edo and Ika; folding the accent turns it into the
+     English alias 'Jon', which is Jonah. The accent carries the identity. */
+  assert.strictEqual(ref.normalizeBookName('Jọn'), 'John');
+  assert.strictEqual(ref.normalizeBookName('Jon'), 'Jonah');
+  assert.strictEqual(ref.normalizeBookName('Daniël'), 'Daniel');
+  assert.strictEqual(ref.normalizeBookName('Génesis'), 'Genesis');
+  assert.strictEqual(ref.normalizeBookName('Gênesis'), 'Genesis');
+});
+
+test('normalizeSearchText keeps combining marks so Sinhala book names stay apart', () => {
+  const mark = panel.normalizeSearchText('මාක්');
+  const micah = panel.normalizeSearchText('මීකා');
+  assert.notStrictEqual(mark, micah);
+  assert.ok(mark.includes('මාක්'), mark);
+  assert.ok(micah.includes('මීකා'), micah);
+});
+
+const importApi = require(IMPORT_MODULE_PATH);
+const bookTables = require(BOOK_TABLES_PATH).BIBLE_BOOK_TRANSLATIONS;
+
+function localizedNamesFor(language) {
+  const table = bookTables[language] || {};
+  return Object.keys(table).map((number) => {
+    const canonical = importApi.CANONICAL_BOOKS[Number(number) - 1];
+    return { number: Number(number), code: canonical.code, name: table[number] };
+  });
+}
+
+function localizedChaptersFor(language, versionId) {
+  const names = localizedNamesFor(language);
+  const byNumber = new Map(names.map((entry) => [entry.number, entry.name]));
+  return kjvChapters.map((item) => {
+    const canonical = importApi.matchCanonicalBook(item.book);
+    const name = canonical ? (byNumber.get(canonical.number) || item.book) : item.book;
+    return {
+      ...item,
+      version: versionId,
+      book: name,
+      title: `${name} ${item.chapter}`,
+      content: String(item.content || '').replace(/^\[[^\]]+\]/, `[${name} ${item.chapter}]`)
+    };
+  });
+}
+
+function localizedPanel(language, versionId) {
+  const names = localizedNamesFor(language);
+  const chapters = localizedChaptersFor(language, versionId);
+  const sandbox = createPanelSandbox(ref, kjvChapters, {
+    bibles: { [versionId]: chapters },
+    activeBibleVersion: versionId,
+    bibleVersionMeta: { [versionId]: { localizedBookNames: names } },
+    BSPBibleImport: importApi
+  });
+  return { panel: sandbox.__panelApi, names, chapters };
+}
+
+test('panel typed references resolve a localized version to its own book and chapter', () => {
+  const igbo = localizedPanel('igbo', 'IGB');
+  const igboQuery = igbo.panel.parseBibleReferenceQuery('Jọn 3:16');
+  assert.strictEqual(igboQuery.canonicalBook, 'John');
+  assert.strictEqual(igboQuery.chapterStart, 3);
+  assert.strictEqual(igboQuery.verseStart, 16);
+  const igboJohn = igbo.panel.findBibleReferenceChapter('IGB', 'Jọn 3:16');
+  assert.strictEqual(igboJohn.chapterItem.book, 'Jọn');
+  assert.strictEqual(igboJohn.chapter, '3');
+  /* In an Igbo version, typing 'Jon' without the dot still means Jọn (John);
+     Jonah is the version's own 'Jona'. */
+  const igboJonAscii = igbo.panel.findBibleReferenceChapter('IGB', 'Jon 1:1');
+  assert.strictEqual(igboJonAscii.chapterItem.book, 'Jọn');
+  const igboJonah = igbo.panel.findBibleReferenceChapter('IGB', 'Jona 1:1');
+  assert.strictEqual(igboJonah.chapterItem.book, 'Jona');
+
+  const sinhala = localizedPanel('sinhala', 'SIN');
+  const mark = sinhala.panel.findBibleReferenceChapter('SIN', 'මාක් 3:16');
+  assert.strictEqual(mark.chapterItem.book, 'මාක්');
+  assert.strictEqual(mark.chapter, '3');
+  const micah = sinhala.panel.findBibleReferenceChapter('SIN', 'මීකා 1:1');
+  assert.strictEqual(micah.chapterItem.book, 'මීකා');
+
+  const estonian = localizedPanel('estonian', 'EST');
+  const estonianJohn = estonian.panel.parseBibleReferenceQuery('Johannese 3:16');
+  assert.strictEqual(estonianJohn.canonicalBook, 'John');
+  const estonianFirst = estonian.panel.findBibleReferenceChapter('EST', 'Johannese 1 1:1');
+  assert.strictEqual(estonianFirst.chapterItem.book, 'Johannese 1');
+  assert.strictEqual(estonianFirst.chapter, '1');
+
+  const tokPisin = localizedPanel('tok_pisin', 'TPI');
+  const tokPisinJohn = tokPisin.panel.findBibleReferenceChapter('TPI', 'Jon 3:16');
+  assert.strictEqual(tokPisinJohn.chapterItem.book, 'Jon');
+  const tokPisinDeut = tokPisin.panel.findBibleReferenceChapter('TPI', 'Lo 1:1');
+  assert.strictEqual(tokPisinDeut.chapterItem.book, 'Lo');
+
+  const german = localizedPanel('german', 'GER');
+  const germanFirst = german.panel.findBibleReferenceChapter('GER', '1. Johannes 3:16');
+  assert.strictEqual(germanFirst.chapterItem.book, '1. Johannes');
+
+  const ewe = localizedPanel('ewe', 'EWE');
+  const eweGenesis = ewe.panel.findBibleReferenceChapter('EWE', '1 Mose 1:1');
+  assert.strictEqual(eweGenesis.chapterItem.book, '1 Mose');
 });
 
 // ---------------------------------------------------------------------------

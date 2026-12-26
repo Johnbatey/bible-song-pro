@@ -25,7 +25,7 @@ const SETTINGS_DEFAULTS = {
   deepgramModel: 'nova-2',
   micId: '',
   theme: 'dark',
-  inputMode: 'remote',
+  inputMode: 'desktop',
   autoStopSilenceSec: 180,
   sessionCapMin: 0,
   volume: 100,
@@ -578,7 +578,6 @@ function createWindow() {
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
-    vibrancy: 'under-window',
     visualEffectState: 'active',
     hasShadow: true,
     roundedCorners: true,
@@ -669,6 +668,10 @@ app.whenReady().then(() => {
     win.minimize();
   });
   ipcMain.handle('helper:window-zoom', () => toggleWindowZoom());
+  ipcMain.on('helper:window-set-shell-visible', (_event, visible) => {
+    if (!win || win.isDestroyed()) return;
+    try { win.setVibrancy(visible ? 'under-window' : null); } catch (_) {}
+  });
   ipcMain.handle('helper:window-set-collapsed', (_event, collapsed) => setWindowCollapsed(collapsed));
   ipcMain.handle('helper:window-get-bounds', () => (win && !win.isDestroyed() ? win.getBounds() : null));
   ipcMain.on('helper:window-drag-start', (_event, payload) => beginWindowDrag(payload || {}));

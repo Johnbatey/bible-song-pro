@@ -42,10 +42,11 @@ A modern church presentation system for OBS Studio that lets you display Bible v
 3. Add `Bible Song Pro panel.html` as an OBS custom browser dock
 4. Open the panel and start controlling your live display
 
-The King James Version is bundled and installs itself the first time you open the panel.
-It is public domain, so it is the one translation the app redistributes. Any other
-translation you hold a licence for can be imported from Settings and stays on your own
-machine. Keep the `bibles` folder next to `Bible Song Pro panel.html`.
+The King James Version, NASB, NKJV and NLT are bundled and install themselves the first
+time you open the panel. The King James is public domain; NASB, NKJV and NLT ship by the
+owner's decision. Any other translation you hold a licence for can be imported from
+Settings and stays on your own machine. Keep the `bibles` folder next to
+`Bible Song Pro panel.html`.
 
 ---
 

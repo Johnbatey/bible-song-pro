@@ -179,6 +179,8 @@
     if (restore) restore.checked = mediaSettings.restoreSession;
     const volLabel = $('media-set-volume-value');
     if (volLabel) volLabel.textContent = `${Math.round(mediaSettings.volume * 100)}%`;
+    const volSlider = $('media-set-volume');
+    if (volSlider && typeof updateSliderFill === 'function') updateSliderFill(volSlider);
   }
 
   function onSettingsChange() {

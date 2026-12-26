@@ -5145,16 +5145,54 @@
       });
     }
 
+    /* A bundled version that is already in the database (it was there before the
+       seeded flag existed, or another panel synced it in) still belongs in the
+       seeded list, so the marker names every bundled translation the database
+       holds. */
+    function syncBundledSeededFlags(available) {
+      const known = knownBibleVersions();
+      let changed = false;
+      available.forEach((version) => {
+        if (known.has(version) && !getSeededDefaultBibles().includes(version)) {
+          markDefaultBibleSeeded(version);
+          changed = true;
+        }
+      });
+      return changed;
+    }
+
+    function markerMatchesSeeded(markerVersions, seeded) {
+      return !!markerVersions && markerVersions.length === seeded.length
+        && seeded.every(version => markerVersions.includes(version));
+    }
+
     // Installs the bundled bibles so a new user has scripture to present immediately.
     // A version is seeded at most once: if the user later deletes it, it stays deleted.
     async function seedDefaultBiblesIfNeeded() {
-      if (bibleLibraryIsComplete()) {
-        window.BSP_BUNDLED_BIBLES_STATE = 'healthy';
-        return;
-      }
+      /* The manifest is tiny and names the bundled translations. The Manage
+         dialog and the footer popover read it to tell a bundled translation from
+         an imported one, so it is loaded even when the library is already
+         complete. */
+      let manifestLoaded = false;
       try {
         await loadBundledBibleScript(BUNDLED_BIBLE_MANIFEST);
-      } catch (_) {
+        manifestLoaded = true;
+      } catch (_) {}
+      const available = Array.isArray(window.BSP_BUNDLED_BIBLES) ? window.BSP_BUNDLED_BIBLES : [];
+
+      if (bibleLibraryIsComplete()) {
+        window.BSP_BUNDLED_BIBLES_STATE = 'healthy';
+        const flagsChanged = syncBundledSeededFlags(available);
+        const seededNow = getSeededDefaultBibles();
+        const markerVersionsNow = bootBibleMarkerEntry && Array.isArray(bootBibleMarkerEntry.value)
+          ? bootBibleMarkerEntry.value.map(String)
+          : null;
+        if (flagsChanged || !markerMatchesSeeded(markerVersionsNow, seededNow)) {
+          await recordBibleLibraryInDb();
+        }
+        return;
+      }
+      if (!manifestLoaded) {
         // No bibles/ folder alongside the panel. The corpus is then empty, so say
         // where the panel looked instead of leaving the workspace blank.
         window.BSP_BUNDLED_BIBLES_STATE = 'missing';
@@ -5162,8 +5200,6 @@
         return;
       }
       window.BSP_BUNDLED_BIBLES_STATE = 'found';
-
-      const available = Array.isArray(window.BSP_BUNDLED_BIBLES) ? window.BSP_BUNDLED_BIBLES : [];
       // The seeded flag lives in localStorage while the corpus lives in IndexedDB,
       // and the two can drift: a database that was wiped, evicted or reset leaves
       // the flag behind, and the seeder would then skip every bundled version for
@@ -5172,13 +5208,31 @@
       // the corpus was lost rather than deliberately deleted, and are dropped so the
       // versions install again. Deliberate deletes keep the marker and stay deleted.
       const marker = await idbGet(STORE_STATE, SEEDED_LIBRARY_MARKER_KEY).catch(() => null);
-      if (!marker && getSeededDefaultBibles().length) forgetSeededDefaultBibles();
+      /* The marker is the database's own record of what was seeded into it. A
+         localStorage flag the marker does not back was written without the
+         corpus (a marker from before the flag, or a seed interrupted before the
+         marker caught up), so drop it and let the version install again. A
+         deliberate delete keeps its flag and its marker entry, so it stays
+         deleted. */
+      const markerVersions = marker && Array.isArray(marker.value) ? marker.value.map(String) : null;
+      const storedSeeded = getSeededDefaultBibles();
+      if (storedSeeded.length) {
+        const backed = markerVersions ? storedSeeded.filter(version => markerVersions.includes(version)) : [];
+        if (!backed.length) forgetSeededDefaultBibles();
+        else if (backed.length !== storedSeeded.length) {
+          try { localStorage.setItem(SEEDED_BIBLES_KEY, JSON.stringify(backed)); } catch (_) {}
+        }
+      }
 
       const seeded = getSeededDefaultBibles();
       const known = knownBibleVersions();
       const pending = available.filter(version => !seeded.includes(version) && !known.has(version));
       if (!pending.length) {
-        if (!marker && Object.keys(bibles).length) await recordBibleLibraryInDb();
+        syncBundledSeededFlags(available);
+        const seededAfter = getSeededDefaultBibles();
+        if (!markerMatchesSeeded(markerVersions, seededAfter) && Object.keys(bibles).length) {
+          await recordBibleLibraryInDb();
+        }
         if (!Object.keys(bibles).length && typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
         return;
       }
@@ -5190,13 +5244,17 @@
           const xmlText = bundledBibleXml[version];
           if (!xmlText) continue;
 
-          const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
-          const parsed = parseBible(xml, version);
+          const importApi = (typeof window !== 'undefined' && window.BSPBibleImport) || null;
+          if (!importApi || typeof importApi.parseXmlBible !== 'function' || typeof importApi.bibleDataToChapters !== 'function') continue;
+          const parsedXml = importApi.parseXmlBible(xmlText, version);
+          const parsed = importApi.bibleDataToChapters(parsedXml.bibleData, version, parsedXml.localizedBookNames);
           if (!parsed.length) continue;
 
+          const meta = { displayName: version, localizedBookNames: parsedXml.localizedBookNames };
           bibles[version] = parsed;
+          bibleVersionMeta[version] = meta;
           clearBibleSearchCache(version);
-          await idbPut(STORE_BIBLES, buildBibleRecord(version, parsed, { isNew: true }));
+          await idbPut(STORE_BIBLES, buildBibleRecord(version, parsed, { isNew: true, meta }));
           markDefaultBibleSeeded(version);
           installed += 1;
           if (!activeBibleVersion || !bibles[activeBibleVersion]) {
@@ -5216,7 +5274,8 @@
         if (typeof renderBibleLibraryNotice === 'function') renderBibleLibraryNotice();
         return;
       }
-      if (!marker) await recordBibleLibraryInDb();
+      syncBundledSeededFlags(available);
+      await recordBibleLibraryInDb();
       renderVersionBar();
       updateBibleLists();
       renderSongs();

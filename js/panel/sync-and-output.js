@@ -438,6 +438,12 @@
       aiLiveDetector = api.createDetector({
         getChapters: function (versionId) {
           return (typeof bibles !== 'undefined' && bibles && bibles[versionId]) ? bibles[versionId] : null;
+        },
+        getLocalizedBookNames: function (versionId) {
+          const meta = (typeof bibleVersionMeta !== 'undefined' && bibleVersionMeta && versionId)
+            ? bibleVersionMeta[versionId]
+            : null;
+          return meta && Array.isArray(meta.localizedBookNames) ? meta.localizedBookNames : [];
         }
       });
       return aiLiveDetector;
