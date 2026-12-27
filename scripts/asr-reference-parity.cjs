@@ -11,7 +11,7 @@
    afterwards, in the report and in the verifier, so a change to the
    normaliser never rewrites the evidence of what a model heard.
 
-   Run: node scripts/asr-reference-parity.cjs --out ~/.capy/work/bibl18/raw.json
+   Run: node scripts/asr-reference-parity.cjs --out ~/.bsp-parity/raw.json
         [--models moonshine-base,whisper-tiny-en] [--clips john-one-one]
    ========================================================================= */
 'use strict';
@@ -29,7 +29,7 @@ function arg(name, fallback) {
   return index > -1 && process.argv[index + 1] ? process.argv[index + 1] : fallback;
 }
 
-const OUT = path.resolve(arg('out', path.join(os.homedir(), '.capy/work/bibl18/raw.json')));
+const OUT = path.resolve(arg('out', path.join(os.homedir(), '.bsp-parity/raw.json')));
 const MODEL_FILTER = arg('models', '');
 const CLIP_FILTER = arg('clips', '');
 const CLOUD = process.argv.includes('--cloud');
