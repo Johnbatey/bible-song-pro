@@ -83,7 +83,19 @@
   const ORDINALS = {
     first: 1, '1st': 1,
     second: 2, '2nd': 2,
-    third: 3, '3rd': 3
+    third: 3, '3rd': 3,
+    primera: 1, primero: 1, primer: 1,
+    segunda: 2, segundo: 2,
+    tercera: 3, tercero: 3
+  };
+
+  /* Spanish cardinals that can name a numbered book when they sit directly in
+     front of it ("uno juan" is 1 John). They do not take the "de"/"del"
+     filler that the ordinals do. */
+  const CARDINAL_ORDINALS = {
+    uno: 1, un: 1,
+    dos: 2,
+    tres: 3
   };
 
   /* ── 4. book names ────────────────────────────────────────
@@ -337,17 +349,28 @@
     const versionAliases = versionAliasMap(options && options.localizedBookNames);
     const tokens = text.split(/\s+/).filter(Boolean);
     for (let i = 0; i < tokens.length - 1; i += 1) {
-      const digit = ORDINALS[tokens[i]];
+      const ordinalDigit = ORDINALS[tokens[i]];
+      const cardinalDigit = CARDINAL_ORDINALS[tokens[i]];
+      const digit = ordinalDigit || cardinalDigit;
       if (!digit) continue;
       /* Only in front of a book: "first Corinthians" is a book, "first of all"
          is not, and the book lookup is what tells them apart. The active
-         version's own numbered names count too: "first Johannese" is 1 John. */
-      const numbered = `${digit} ${tokens[i + 1]}`;
+         version's own numbered names count too: "first Johannese" is 1 John.
+         Spanish ordinals may put "de"/"del" between the ordinal and the book
+         ("primera de corintios"); the filler is dropped from the output. */
+      let bookIndex = i + 1;
+      let fillerIndex = -1;
+      if (ordinalDigit && (tokens[i + 1] === 'de' || tokens[i + 1] === 'del') && i + 2 < tokens.length) {
+        bookIndex = i + 2;
+        fillerIndex = i + 1;
+      }
+      const numbered = `${digit} ${tokens[bookIndex]}`;
       const isBook = api.normalizeBookName(numbered)
         || (versionAliases.size && versionAliases.has(unicodeFold(numbered)));
       if (!isBook) continue;
       changes.push({ kind: 'ordinal', from: tokens[i], to: String(digit) });
       tokens[i] = String(digit);
+      if (fillerIndex !== -1) tokens.splice(fillerIndex, 1);
     }
     return tokens.join(' ');
   }
@@ -682,7 +705,7 @@
         if (WINDOW_STOPWORDS.has(body[0])) continue;
         /* An ordinal that the ordinal pass did not turn into a number is not
            the front of a numbered book: "the first time" is not 1 Timothy. */
-        if (ORDINALS[body[0]]) continue;
+        if (ORDINALS[body[0]] || CARDINAL_ORDINALS[body[0]]) continue;
         if (body.slice(1).some((token) => WINDOW_STOPWORDS.has(token) && !INTERIOR_ALLOWED.has(token))) continue;
         if (body.some((token) => /^\d+$/.test(token))) continue;
         /* Already a book: nothing to correct, and its words are not looked at

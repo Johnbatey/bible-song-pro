@@ -297,8 +297,14 @@
   const ORDINAL_WORDS = {
     first: '1', '1st': '1', i: '1',
     second: '2', '2nd': '2', ii: '2',
-    third: '3', '3rd': '3', iii: '3'
+    third: '3', '3rd': '3', iii: '3',
+    primera: '1', primero: '1', primer: '1',
+    segunda: '2', segundo: '2',
+    tercera: '3', tercero: '3',
+    uno: '1', un: '1', dos: '2', tres: '3'
   };
+
+  const CARDINAL_ORDINAL_WORDS = new Set(['uno', 'un', 'dos', 'tres']);
 
   function foldText(value) {
     return String(value == null ? '' : value)
@@ -360,9 +366,15 @@
     if (compactHit) return compactHit;
     const tokens = key.split(' ');
     if (tokens.length > 1 && ORDINAL_WORDS[tokens[0]]) {
-      const ordinalKey = [ORDINAL_WORDS[tokens[0]], ...tokens.slice(1)].join(' ');
+      const ordinal = ORDINAL_WORDS[tokens[0]];
+      const ordinalKey = [ordinal, ...tokens.slice(1)].join(' ');
       const ordinalHit = BOOK_LOOKUP.get(ordinalKey) || BOOK_LOOKUP_COMPACT.get(ordinalKey.replace(/\s+/g, ''));
       if (ordinalHit) return ordinalHit;
+      if (tokens.length > 2 && !CARDINAL_ORDINAL_WORDS.has(tokens[0]) && (tokens[1] === 'de' || tokens[1] === 'del')) {
+        const fillerKey = [ordinal, ...tokens.slice(2)].join(' ');
+        const fillerHit = BOOK_LOOKUP.get(fillerKey) || BOOK_LOOKUP_COMPACT.get(fillerKey.replace(/\s+/g, ''));
+        if (fillerHit) return fillerHit;
+      }
     }
     const attached = compact.match(/^(first|second|third|1st|2nd|3rd|iii|ii|i)([a-z].*)$/);
     if (attached) {

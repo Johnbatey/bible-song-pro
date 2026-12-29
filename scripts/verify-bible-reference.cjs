@@ -507,12 +507,17 @@ test('normalizeBookName maps Studio aliases and abbreviations', () => {
     ['First Corinthians', '1 Corinthians'], ['2 Cor', '2 Corinthians'],
     ['Song of Songs', 'Song of Solomon'], ['Song of Solomon', 'Song of Solomon'],
     ['Rev', 'Revelation'], ['Apocalypse', 'Revelation'],
-    ['Génesis', 'Genesis'], ['Exodo', 'Exodus']
+    ['Génesis', 'Genesis'], ['Exodo', 'Exodus'],
+    ['primera corintios', '1 Corinthians'], ['primera de corintios', '1 Corinthians'],
+    ['segunda de timoteo', '2 Timothy'], ['tercera de juan', '3 John'],
+    ['uno juan', '1 John']
   ];
   aliases.forEach(([input, expected]) => {
     assert.strictEqual(ref.normalizeBookName(input), expected, `normalizeBookName(${JSON.stringify(input)})`);
   });
   assert.strictEqual(ref.normalizeBookName('Not a book'), null);
+  assert.strictEqual(ref.normalizeBookName('primera de todo'), null);
+  assert.strictEqual(ref.normalizeBookName('uno más'), null);
 });
 
 test('normalizeBookName keeps accented localized names distinct from English aliases', () => {
@@ -837,6 +842,38 @@ const parseCases = [
       book: '1 Corinthians', chapterStart: 13, chapterEnd: 13,
       verseStart: 4, verseEnd: 7, isVerseRange: true, isSpoken: true,
       displayRef: '1 Corinthians 13:4-7'
+    }
+  },
+  {
+    input: 'primera de corintios trece cuatro',
+    expected: {
+      book: '1 Corinthians', chapterStart: 13, verseStart: 4, verseEnd: null,
+      isChapterQuery: false, isVersePrefixQuery: true, isSpoken: true,
+      displayRef: '1 Corinthians 13:4'
+    }
+  },
+  {
+    input: 'segunda de timoteo tres dieciséis',
+    expected: {
+      book: '2 Timothy', chapterStart: 3, verseStart: 16, verseEnd: null,
+      isChapterQuery: false, isVersePrefixQuery: true, isSpoken: true,
+      displayRef: '2 Timothy 3:16'
+    }
+  },
+  {
+    input: 'tercera de juan uno dos',
+    expected: {
+      book: '3 John', chapterStart: 1, verseStart: 2, verseEnd: null,
+      isChapterQuery: false, isVersePrefixQuery: true, isSpoken: true,
+      displayRef: '3 John 1:2'
+    }
+  },
+  {
+    input: 'uno juan cuatro ocho',
+    expected: {
+      book: '1 John', chapterStart: 4, verseStart: 8, verseEnd: null,
+      isChapterQuery: false, isVersePrefixQuery: true, isSpoken: true,
+      displayRef: '1 John 4:8'
     }
   },
   {

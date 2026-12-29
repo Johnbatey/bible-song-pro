@@ -154,7 +154,12 @@ const directCases = [
   ['Proverbs chapter three verse Vas is five and six', 'Proverbs 3:5-6', { verseStart: 5, verseEnd: 6 }],
   ['John chapter three vasthen', 'John 3:10', { verseStart: 10, verseEnd: null }],
   ['proverbz chapter three verse five', 'Proverbs 3:5', { verseStart: 5, verseEnd: null }],
-  ['John 3:16 and then some talking', 'John 3:16', { verseStart: 16, verseEnd: null }]
+  ['John 3:16 and then some talking', 'John 3:16', { verseStart: 16, verseEnd: null }],
+  ['primera de corintios trece cuatro', '1 Corinthians 13:4', { verseStart: 4, verseEnd: null }],
+  ['primera corintios 13:4', '1 Corinthians 13:4', { verseStart: 4, verseEnd: null }],
+  ['segunda de timoteo tres dieciséis', '2 Timothy 3:16', { verseStart: 16, verseEnd: null }],
+  ['tercera de juan uno dos', '3 John 1:2', { verseStart: 2, verseEnd: null }],
+  ['uno juan cuatro ocho', '1 John 4:8', { verseStart: 8, verseEnd: null }]
 ];
 
 directCases.forEach(([input, expectedRef, fields]) => {
@@ -731,6 +736,18 @@ test('ordinals become numbered books', () => {
   assert.strictEqual(resolved('turn with me to first corinthians thirteen four'), '1 Corinthians 13:4');
   /* An ordinal in front of an ordinary word is not a book. */
   assert.strictEqual(normaliser.normalize('the first time').text, 'the first time');
+});
+
+test('Spanish ordinals and cardinals become numbered books', () => {
+  assert.strictEqual(normaliser.normalize('primera de corintios trece cuatro').text, '1 corintios trece cuatro');
+  assert.strictEqual(resolved('primera de corintios trece cuatro'), '1 Corinthians 13:4');
+  assert.strictEqual(resolved('primera corintios 13:4'), '1 Corinthians 13:4');
+  assert.strictEqual(resolved('segunda de timoteo tres dieciséis'), '2 Timothy 3:16');
+  assert.strictEqual(resolved('tercera de juan uno dos'), '3 John 1:2');
+  assert.strictEqual(resolved('uno juan cuatro ocho'), '1 John 4:8');
+  /* The book lookup is still the gate: ordinary Spanish phrases stay put. */
+  assert.strictEqual(normaliser.normalize('primera de todo').text, 'primera de todo');
+  assert.strictEqual(normaliser.normalize('uno más').text, 'uno más');
 });
 
 test('chapter and verse markers collapse to a reference', () => {
