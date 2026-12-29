@@ -1236,9 +1236,11 @@
       if (!pages.length) {
         const box = document.createElement('div');
         box.className = 'lyric-empty-state';
-        box.textContent = isBible
-          ? 'No verses in this chapter.'
-          : 'No lyrics yet — switch to Text mode to write, or use Get-Lyrics.';
+        box.textContent = currentItem._metaKind === 'media'
+          ? 'Media item — take it live to show it on the display.'
+          : (isBible
+            ? 'No verses in this chapter.'
+            : 'No lyrics yet — switch to Text mode to write, or use Get-Lyrics.');
         container.appendChild(box);
       }
       const secondary = isBible ? null : getSongButtonSecondary(currentItem);
@@ -1500,15 +1502,24 @@
       draggedBibleVerse = null;
     }
 
+    function isMediaDrag(event) {
+      if (typeof window !== 'undefined' && window.bspMedia && typeof window.bspMedia.hasDraggedEntry === 'function' && window.bspMedia.hasDraggedEntry()) {
+        return true;
+      }
+      const types = event && event.dataTransfer && event.dataTransfer.types;
+      return !!types && Array.from(types).includes('application/bsp-media-item');
+    }
+
     function isBibleVerseDrag(event) {
       if (draggedBibleVerse) return true;
+      if (isMediaDrag(event)) return true;
       const types = event && event.dataTransfer && event.dataTransfer.types;
       return !!types && Array.from(types).includes('application/bsp-queue-item');
     }
 
-    /* A setlist surface that accepts a verse dragged out of the Bible list.
-       `indexOf` says where in the setlist the pointer is, so the verse lands
-       where it was dropped rather than at the end. */
+    /* A setlist surface that accepts a verse or a media item dragged out of
+       the library. `indexOf` says where in the setlist the pointer is, so the
+       entry lands where it was dropped rather than at the end. */
     function bindBibleVerseDropTarget(el, indexOf) {
       if (!el || el.dataset.bibleDropBound === '1') return;
       el.dataset.bibleDropBound = '1';
@@ -1528,8 +1539,12 @@
         event.stopPropagation();
         el.classList.remove('bible-drop-target');
         const at = typeof indexOf === 'function' ? indexOf(event) : null;
-        queueDraggedBibleVerseAt(at);
+        if (isMediaDrag(event)) queueDraggedMediaAt(at);
+        else queueDraggedBibleVerseAt(at);
         endBibleVerseDrag();
+        if (typeof window !== 'undefined' && window.bspMedia && typeof window.bspMedia.endDrag === 'function') {
+          window.bspMedia.endDrag();
+        }
       });
     }
 
@@ -1559,6 +1574,20 @@
       return true;
     }
 
+    /* Drop the media item that was dragged in, at the position it was dropped on. */
+    function queueDraggedMediaAt(atIndex) {
+      const entry = (typeof window !== 'undefined' && window.bspMedia && typeof window.bspMedia.consumeDraggedEntry === 'function')
+        ? window.bspMedia.consumeDraggedEntry()
+        : null;
+      if (!entry) return false;
+      insertIntoSchedule(entry, {
+        successMessage: 'Added to setlist',
+        duplicateMessage: 'This media item is already on the setlist; moved to where it was dropped',
+        at: Number.isFinite(atIndex) ? atIndex : null
+      });
+      return true;
+    }
+
     function isCurrentItemFromScheduleList() {
       return sidebarTab === 'schedule' &&
         buttonContextTab === 'schedule' &&
@@ -1567,9 +1596,41 @@
         schedule.includes(currentItem);
     }
 
+    function advanceSetlistPreviewAfterLive(scheduleProjectIndex) {
+      if (!(scheduleProjectIndex >= 0)) return;
+      const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
+        ? getSetlistSettingsSnapshot()
+        : (typeof DEFAULT_SETLIST_SETTINGS !== 'undefined' ? DEFAULT_SETLIST_SETTINGS : { advancePreviewAfterLive: true });
+      if (setlistBehavior.advancePreviewAfterLive && scheduleProjectIndex < (schedule.length - 1)) {
+        const nextIndex = scheduleProjectIndex + 1;
+        const nextEntry = schedule[nextIndex];
+        if (nextEntry) {
+          scheduleReturnTarget = buildScheduleRestoreTarget(nextEntry);
+          buttonContextTab = 'schedule';
+          selectItem(nextIndex);
+        }
+      }
+    }
+
     function projectLive(trigger = false, opts = {}) {
       if (trigger) isLive = true;
       if (!isLive) return;
+      if (currentItem && currentItem._metaKind === 'media') {
+        const scheduleProjectIndex = isCurrentItemFromScheduleList() ? currentIndex : -1;
+        const played = (typeof window !== 'undefined' && window.bspMedia && typeof window.bspMedia.playEntry === 'function')
+          ? window.bspMedia.playEntry(currentItem)
+          : false;
+        if (!played) {
+          isLive = false;
+          showToast('That media item is not available.');
+          return;
+        }
+        if (scheduleProjectIndex >= 0) advanceSetlistPreviewAfterLive(scheduleProjectIndex);
+        return;
+      }
+      if (typeof window !== 'undefined' && window.bspMedia && typeof window.bspMedia.clearLiveMarker === 'function') {
+        window.bspMedia.clearLiveMarker();
+      }
       applyProgramDisplaySource('lyrics');
       if (!currentItem) return;
       const isBible = getIsBibleItem(currentItem);
@@ -1630,18 +1691,7 @@
       else saveToStorageDebounced();
       setLtFontInputValue(getEffectiveLtFont());
       if (isScheduleItem) {
-        const setlistBehavior = (typeof getSetlistSettingsSnapshot === 'function')
-          ? getSetlistSettingsSnapshot()
-          : DEFAULT_SETLIST_SETTINGS;
-        if (setlistBehavior.advancePreviewAfterLive && scheduleProjectIndex < (schedule.length - 1)) {
-          const nextIndex = scheduleProjectIndex + 1;
-          const nextEntry = schedule[nextIndex];
-          if (nextEntry) {
-            scheduleReturnTarget = buildScheduleRestoreTarget(nextEntry);
-            buttonContextTab = 'schedule';
-            selectItem(nextIndex);
-          }
-        }
+        advanceSetlistPreviewAfterLive(scheduleProjectIndex);
       }
       if (isVmixMode()) {
         vmixAfterProjectLive().catch((error) => {

@@ -1400,6 +1400,11 @@
     }
 
     function setlistRowIsLive(entry) {
+      if (!entry) return false;
+      if (entry._metaKind === 'media') {
+        if (typeof liveKind === 'undefined' || liveKind !== 'media') return false;
+        return !!(window.bspMedia && typeof window.bspMedia.isEntryLive === 'function' && window.bspMedia.isEntryLive(entry));
+      }
       return typeof isLive !== 'undefined' && isLive && currentItem === entry;
     }
 
@@ -1410,6 +1415,9 @@
         ? opts.total
         : (Array.isArray(schedule) ? schedule.length : 0);
       const live = setlistRowIsLive(entry);
+      const kindLabel = entry && entry._metaKind === 'media'
+        ? 'Media'
+        : (kind === 'bible' ? t('setlist_kind_bible') : t('setlist_kind_song'));
       const row = document.createElement('div');
       row.className = 'song-item setlist-row' + (opts.active ? ' active' : '') + (live ? ' is-live' : '');
       row.dataset.index = String(index);
@@ -1418,7 +1426,7 @@
       row.setAttribute('role', 'listitem');
       row.setAttribute('aria-label', t('setlist_row_label')
         .replace('{title}', title)
-        .replace('{kind}', kind === 'bible' ? t('setlist_kind_bible') : t('setlist_kind_song'))
+        .replace('{kind}', kindLabel)
         .replace('{index}', String(index + 1))
         .replace('{total}', String(total))
         + (live ? `, ${t('setlist_live')}` : ''));
@@ -1431,7 +1439,7 @@
 
       const mark = document.createElement('span');
       mark.className = 'setlist-row-mark';
-      mark.title = kind === 'bible' ? t('setlist_kind_bible') : t('setlist_kind_song');
+      mark.title = kindLabel;
       mark.innerHTML = kind === 'bible' ? SETLIST_ROW_ICON_BIBLE : SETLIST_ROW_ICON_SONG;
       row.appendChild(mark);
 

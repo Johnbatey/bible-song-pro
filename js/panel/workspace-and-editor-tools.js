@@ -1683,6 +1683,9 @@
       if (entry._metaKind === 'bible_verse') {
         return `bible:${entry.version || ''}:${entry.title || ''}:${entry.content || ''}`;
       }
+      if (entry._metaKind === 'media') {
+        return `media:${entry.mediaId || entry.title || ''}`;
+      }
       if (entry.id) {
         return `song:${entry.id}`;
       }

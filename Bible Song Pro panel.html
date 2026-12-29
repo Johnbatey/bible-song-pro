@@ -551,6 +551,15 @@
               <span class="media-page-count" id="media-page-count"></span>
             </div>
           </div>
+          <div class="media-selection-bar" id="media-selection-bar" hidden>
+            <span class="media-selection-count" id="media-selection-count">0 selected</span>
+            <span class="media-selection-hint" id="media-selection-hint">Cmd/Ctrl-click to add, Shift-click for a range</span>
+            <div class="media-selection-actions">
+              <button type="button" class="btn media-selection-btn media-selection-primary" id="media-add-setlist-btn" onclick="bspMedia.addSelectedToSetlist()" title="Add the selected media to the setlist">Add to setlist</button>
+              <button type="button" class="btn media-selection-btn media-selection-danger" id="media-delete-selected-btn" onclick="bspMedia.deleteSelected()" title="Delete the selected media">Delete selected</button>
+              <button type="button" class="btn media-selection-btn" id="media-clear-selection-btn" onclick="bspMedia.clearSelection()" title="Clear selection">Clear</button>
+            </div>
+          </div>
           <div class="media-board-row">
             <div class="media-board" id="media-nav-strip"></div>
             <div class="media-stage-col">

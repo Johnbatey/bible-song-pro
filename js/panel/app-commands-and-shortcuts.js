@@ -7,6 +7,9 @@
       liveBackgroundState = null;
       liveRatio = activeRatio;
       liveTextTransformState = null;
+      if (window.bspMedia && typeof window.bspMedia.clearLiveMarker === 'function') {
+        window.bspMedia.clearLiveMarker();
+      }
       applyProgramDisplaySource('lyrics');
       postClear({
         fade: opts.fade !== false,

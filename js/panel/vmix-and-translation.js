@@ -518,7 +518,7 @@
     }
 
     function normalizeSongTranslationState(song) {
-      if (!song || getIsBibleItem(song)) return song;
+      if (!song || getIsBibleItem(song) || song._metaKind === 'media') return song;
       const settings = getSongBilingualSettings();
       if (typeof song.translatedLyrics !== 'string') song.translatedLyrics = '';
       if (typeof song.translationLanguage !== 'string' || !song.translationLanguage) {
@@ -616,7 +616,7 @@
       const statusEl = document.getElementById('song-translation-status');
       const lockToggle = document.getElementById('song-translation-lock');
       if (!bar || !statusEl) return;
-      const isSong = !!(song && !getIsBibleItem(song));
+      const isSong = !!(song && !getIsBibleItem(song) && song._metaKind !== 'media');
       const show = isSong && editorMode === 'text' && isSongEditorTranslatedView();
       bar.hidden = !show;
       if (!isSong) return;
@@ -985,7 +985,7 @@
     }
 
     function maybeTranslateCurrentSongOnOpen() {
-      if (!currentItem || getIsBibleItem(currentItem)) return;
+      if (!currentItem || getIsBibleItem(currentItem) || currentItem._metaKind === 'media') return;
       const settings = getSongBilingualSettings();
       if (!settings.bilingualEnabled || !settings.autoTranslateOnOpen) return;
       normalizeSongTranslationState(currentItem);

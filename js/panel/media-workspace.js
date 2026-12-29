@@ -42,6 +42,15 @@
   // The preview column is a view, not a setting: hiding it gives the grid the
   // whole width and leaves the transport on a bar under it.
   let previewHidden = false;
+  // Selection is per level: deck pages select slide indices, the library
+  // selects deck names. The anchor is the last item clicked without Shift.
+  let selectedSlides = new Set();
+  let selectedDecks = new Set();
+  let selectionAnchor = null;
+  let visibleSlideOrder = [];
+  let visibleDeckOrder = [];
+  let draggedEntry = null;
+  let mediaIdCounter = 0;
 
   function showToast(msg) {
     if (typeof window.showToast === 'function') window.showToast(msg);
@@ -53,6 +62,17 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  // A setlist entry points at a media item by id, so a slide needs one before
+  // it can be queued. Older autosaves carry no id; they get one on first use.
+  function ensureSlideId(slide) {
+    if (!slide) return '';
+    if (!slide.id) {
+      mediaIdCounter += 1;
+      slide.id = `media_${Date.now().toString(36)}_${mediaIdCounter}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+    return slide.id;
   }
 
   function isMediaTab() {
@@ -79,6 +99,10 @@
     try {
       const data = JSON.parse(raw);
       slides = Array.isArray(data.slides) ? data.slides : [];
+      slides.forEach(ensureSlideId);
+      selectedSlides.clear();
+      selectedDecks.clear();
+      selectionAnchor = null;
       currentIndex = Number.isFinite(data.currentIndex) ? data.currentIndex : (slides.length ? 0 : -1);
       outputVolume = Number.isFinite(data.outputVolume) ? clamp(data.outputVolume, 0, 1) : 0.8;
       isLooping = !!data.isLooping;
@@ -99,6 +123,7 @@
   // hold; serialize everything else and keep the deck in memory.
   function autosave() {
     try {
+      slides.forEach(ensureSlideId);
       const persistable = slides.filter((slide) => !isDeckPage(slide));
       const payload = JSON.stringify({ slides: persistable, currentIndex, outputVolume, isLooping, coverPos, libraryOpen });
       // A slide deck can be larger than the whole storage quota; keep it in
@@ -495,15 +520,17 @@
   // the pages around the one on screen: the rest go back to their thumbnail.
   async function ensurePdfPageBitmap(slide) {
     if (!slide || !slide.pdfPage || slide.src) return slide && slide.src;
-    const pdf = await getPdfDoc(slide.pdfDeck);
-    if (!pdf) return null;
-    const canvas = await renderPdfPage(pdf, slide.pdfPage, PDF_FULL_SCALE);
-    slide.photographic = canvasIsPhotographic(canvas);
-    slide.src = encodePage(canvas, slide.photographic);
-    slide.bitmapWidth = canvas.width;
-    slide.bitmapHeight = canvas.height;
-    releasePdfBitmaps(slide.pdfDeck, slide.pdfPage);
-    return slide.src;
+    return withAnimationFramesWhileHidden(async () => {
+      const pdf = await getPdfDoc(slide.pdfDeck);
+      if (!pdf) return null;
+      const canvas = await renderPdfPage(pdf, slide.pdfPage, PDF_FULL_SCALE);
+      slide.photographic = canvasIsPhotographic(canvas);
+      slide.src = encodePage(canvas, slide.photographic);
+      slide.bitmapWidth = canvas.width;
+      slide.bitmapHeight = canvas.height;
+      releasePdfBitmaps(slide.pdfDeck, slide.pdfPage);
+      return slide.src;
+    });
   }
 
   function releasePdfBitmaps(deckName, keepPage) {
@@ -856,6 +883,7 @@
         slides.push({ type: 'img', src, thumb: src, name: `${name} (import error)`, project: baseName, enabled: true, kind: 'file' });
       }
     }
+    slides.forEach(ensureSlideId);
     if (currentIndex < 0 && slides.length) currentIndex = findNextEnabled(-1, 1);
     selectedIndex = currentIndex;
     render();
@@ -873,6 +901,10 @@
           if (!Array.isArray(data.slides)) throw new Error('Invalid deck');
           pushUndo();
           slides = data.slides.filter((slide) => slide && slide.src);
+          slides.forEach(ensureSlideId);
+          selectedSlides.clear();
+          selectedDecks.clear();
+          selectionAnchor = null;
           currentIndex = slides.length ? 0 : -1;
           selectedIndex = currentIndex;
           render();
@@ -925,13 +957,171 @@
     return order.map((name) => byName.get(name));
   }
 
-  function tileActions(el, index) {
-    el.onclick = () => takePage(index);
+  function currentSelectionCount() {
+    return libraryOpen ? selectedSlides.size : selectedDecks.size;
+  }
+
+  function updateSelectionUi() {
+    const bar = $('media-selection-bar');
+    if (!bar) return;
+    const count = currentSelectionCount();
+    bar.hidden = count === 0;
+    const countEl = $('media-selection-count');
+    if (countEl) countEl.textContent = `${count} selected`;
+    const addBtn = $('media-add-setlist-btn');
+    if (addBtn) addBtn.textContent = count > 1 ? `Add ${count} to setlist` : 'Add to setlist';
+    const delBtn = $('media-delete-selected-btn');
+    if (delBtn) delBtn.textContent = count > 1 ? `Delete ${count} selected` : 'Delete selected';
+  }
+
+  function refreshSelectionUi() {
+    const strip = $('media-nav-strip');
+    if (strip) {
+      strip.querySelectorAll('.media-nav-tile').forEach((tile) => {
+        const index = Number(tile.dataset.slideIndex);
+        tile.classList.toggle('selected', selectedSlides.has(index));
+      });
+      strip.querySelectorAll('.media-lib-card').forEach((card) => {
+        card.classList.toggle('selected', selectedDecks.has(card.dataset.deck));
+      });
+    }
+    updateSelectionUi();
+  }
+
+  function clearSelection() {
+    selectedSlides.clear();
+    selectedDecks.clear();
+    selectionAnchor = null;
+    refreshSelectionUi();
+  }
+
+  function selectOnlySlide(index) {
+    selectedSlides.clear();
+    selectedSlides.add(index);
+    selectionAnchor = index;
+    refreshSelectionUi();
+  }
+
+  function toggleSlideSelection(index) {
+    if (selectedSlides.has(index)) selectedSlides.delete(index);
+    else selectedSlides.add(index);
+    selectionAnchor = index;
+    refreshSelectionUi();
+  }
+
+  function selectRangeSlides(index) {
+    const order = visibleSlideOrder;
+    const anchor = Number.isFinite(selectionAnchor) ? selectionAnchor : index;
+    const a = order.indexOf(anchor);
+    const b = order.indexOf(index);
+    if (a < 0 || b < 0) {
+      selectOnlySlide(index);
+      return;
+    }
+    const from = Math.min(a, b);
+    const to = Math.max(a, b);
+    selectedSlides.clear();
+    for (let i = from; i <= to; i += 1) selectedSlides.add(order[i]);
+    refreshSelectionUi();
+  }
+
+  function selectOnlyDeck(name) {
+    selectedDecks.clear();
+    selectedDecks.add(name);
+    selectionAnchor = name;
+    refreshSelectionUi();
+  }
+
+  function toggleDeckSelection(name) {
+    if (selectedDecks.has(name)) selectedDecks.delete(name);
+    else selectedDecks.add(name);
+    selectionAnchor = name;
+    refreshSelectionUi();
+  }
+
+  function selectRangeDecks(name) {
+    const order = visibleDeckOrder;
+    const anchor = typeof selectionAnchor === 'string' ? selectionAnchor : name;
+    const a = order.indexOf(anchor);
+    const b = order.indexOf(name);
+    if (a < 0 || b < 0) {
+      selectOnlyDeck(name);
+      return;
+    }
+    const from = Math.min(a, b);
+    const to = Math.max(a, b);
+    selectedDecks.clear();
+    for (let i = from; i <= to; i += 1) selectedDecks.add(order[i]);
+    refreshSelectionUi();
+  }
+
+  function beginMediaDrag(event, slide) {
+    const entry = buildMediaScheduleEntry(slide);
+    if (!entry) return false;
+    draggedEntry = entry;
+    if (event && event.dataTransfer) {
+      try {
+        event.dataTransfer.effectAllowed = 'copyMove';
+        event.dataTransfer.setData('application/bsp-media-item', JSON.stringify(entry));
+        event.dataTransfer.setData('application/bsp-queue-item', JSON.stringify({
+          reference: entry.title,
+          text: '',
+          type: 'media',
+          source: 'Manual'
+        }));
+        event.dataTransfer.setData('text/plain', entry.title);
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  function endDrag() {
+    draggedEntry = null;
+  }
+
+  function hasDraggedEntry() {
+    return !!draggedEntry;
+  }
+
+  function consumeDraggedEntry() {
+    const entry = draggedEntry;
+    draggedEntry = null;
+    return entry;
+  }
+
+  function tileActions(el, index, slide) {
+    el.onclick = (event) => {
+      if (event.shiftKey) {
+        event.preventDefault();
+        selectRangeSlides(index);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey) {
+        event.preventDefault();
+        toggleSlideSelection(index);
+        return;
+      }
+      selectOnlySlide(index);
+      takePage(index);
+    };
     el.oncontextmenu = (event) => {
       event.preventDefault();
+      if (!selectedSlides.has(index)) selectOnlySlide(index);
       setPreview(index);
       openContextMenu(index, event.clientX, event.clientY);
     };
+    el.draggable = true;
+    el.addEventListener('dragstart', (event) => {
+      if (!beginMediaDrag(event, slide)) {
+        event.preventDefault();
+        return;
+      }
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', () => {
+      el.classList.remove('dragging');
+      endDrag();
+    });
   }
 
   // Studio's page cards, one click does the whole job: the page goes on the
@@ -971,6 +1161,7 @@
         card.classList.toggle('live', !!liveDeck && card.dataset.deck === liveDeck);
       });
     }
+    refreshSelectionUi();
     updatePagePosition();
   }
 
@@ -992,6 +1183,13 @@
 
   function openDeck(name, index) {
     libraryOpen = name || null;
+    selectedDecks.clear();
+    selectedSlides.clear();
+    selectionAnchor = null;
+    if (Number.isFinite(index)) {
+      selectedSlides.add(index);
+      selectionAnchor = index;
+    }
     render();
     // Opening a deck puts its first page in the preview, so the stage and the
     // page indicator follow the level the operator just entered.
@@ -1002,6 +1200,9 @@
   function backToLibrary() {
     if (!libraryOpen) return;
     libraryOpen = null;
+    selectedSlides.clear();
+    selectedDecks.clear();
+    selectionAnchor = null;
     render();
     autosave();
   }
@@ -1019,6 +1220,9 @@
     const strip = $('media-nav-strip');
     const board = $('media-board');
 
+    visibleSlideOrder = [];
+    visibleDeckOrder = [];
+
     if (openGroup) {
       // Level 2: the pages of the file that was opened, in the same grid.
       if (back) back.hidden = false;
@@ -1029,21 +1233,29 @@
         strip.classList.remove('media-library');
         strip.innerHTML = '';
         const items = openGroup.items.filter((it) => matches(it.slide));
+        visibleSlideOrder = items.map((it) => it.index);
+        const visibleSet = new Set(visibleSlideOrder);
+        selectedSlides.forEach((index) => { if (!visibleSet.has(index)) selectedSlides.delete(index); });
+        if (typeof selectionAnchor === 'number' && !visibleSet.has(selectionAnchor)) selectionAnchor = null;
+        if (selectedDecks.size) selectedDecks.clear();
+        if (typeof selectionAnchor === 'string') selectionAnchor = null;
         if (board) board.dataset.empty = items.length ? '' : '1';
         items.forEach(({ slide, index }) => {
           const tile = document.createElement('button');
           tile.type = 'button';
           tile.dataset.slideIndex = String(index);
           const live = index === lastOutputIndex ? ' live' : '';
+          const selected = selectedSlides.has(index) ? ' selected' : '';
           // The badge counts pages inside the open file, not slides in the
           // whole library: page 1 of this deck is page 1, not slide 7.
           const pageNo = openGroup.items.findIndex((it) => it.index === index) + 1;
-          tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${live}${slide.enabled === false ? ' disabled' : ''}`;
+          tile.className = `media-nav-tile${index === currentIndex ? ' active' : ''}${live}${selected}${slide.enabled === false ? ' disabled' : ''}`;
           tile.title = slide.name || `Page ${pageNo}`;
           tile.innerHTML = `
             <span class="media-nav-thumb">${slide.thumb || slide.src ? `<img src="${esc(slide.thumb || slide.src)}" alt="">` : '<span class="media-thumb-pending"></span>'}<span class="media-nav-num">${pageNo}</span></span>
+            <span class="media-select-check" aria-hidden="true">✓</span>
           `;
-          tileActions(tile, index);
+          tileActions(tile, index, slide);
           strip.appendChild(tile);
         });
         if (!items.length) {
@@ -1056,6 +1268,12 @@
       if (back) back.hidden = true;
       if (title) title.textContent = 'Media';
       const shown = groups.filter((group) => !query || group.name.toLowerCase().includes(query) || group.items.some((it) => matches(it.slide)));
+      visibleDeckOrder = shown.map((group) => group.name);
+      const visibleSet = new Set(visibleDeckOrder);
+      selectedDecks.forEach((name) => { if (!visibleSet.has(name)) selectedDecks.delete(name); });
+      if (typeof selectionAnchor === 'string' && !visibleSet.has(selectionAnchor)) selectionAnchor = null;
+      if (selectedSlides.size) selectedSlides.clear();
+      if (typeof selectionAnchor === 'number') selectionAnchor = null;
       if (pageCount) pageCount.textContent = shown.length ? `${shown.length} ${shown.length === 1 ? 'file' : 'files'}` : '';
       if (strip) {
         strip.classList.add('media-library');
@@ -1065,7 +1283,8 @@
         shown.forEach((group) => {
           const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
           const card = document.createElement('div');
-          card.className = `media-lib-card${liveDeck && group.name === liveDeck ? ' live' : ''}`;
+          const selected = selectedDecks.has(group.name) ? ' selected' : '';
+          card.className = `media-lib-card${liveDeck && group.name === liveDeck ? ' live' : ''}${selected}`;
           card.dataset.deck = group.name;
           card.innerHTML = `
             <button type="button" class="media-lib-open" title="${esc(group.name)}">
@@ -1076,8 +1295,20 @@
               </span>
             </button>
             <button type="button" class="media-lib-more" title="Actions" aria-label="Actions">…</button>
+            <span class="media-select-check" aria-hidden="true">✓</span>
           `;
-          card.querySelector('.media-lib-open').onclick = () => {
+          card.querySelector('.media-lib-open').onclick = (event) => {
+            if (event.shiftKey) {
+              event.preventDefault();
+              selectRangeDecks(group.name);
+              return;
+            }
+            if (event.metaKey || event.ctrlKey) {
+              event.preventDefault();
+              toggleDeckSelection(group.name);
+              return;
+            }
+            selectOnlyDeck(group.name);
             if (group.items.length > 1) {
               openDeck(group.name, cover.index);
               return;
@@ -1086,18 +1317,47 @@
           };
           card.querySelector('.media-lib-more').onclick = (event) => {
             event.stopPropagation();
-            setPreview(cover.index);
             const box = event.currentTarget.getBoundingClientRect();
+            if (!selectedDecks.has(group.name)) selectOnlyDeck(group.name);
+            setPreview(cover.index);
             openContextMenu(cover.index, Math.round(box.left), Math.round(box.bottom), { deck: group });
           };
+          card.oncontextmenu = (event) => {
+            event.preventDefault();
+            if (!selectedDecks.has(group.name)) selectOnlyDeck(group.name);
+            setPreview(cover.index);
+            openContextMenu(cover.index, event.clientX, event.clientY, { deck: group });
+          };
+          card.draggable = true;
+          card.addEventListener('dragstart', (event) => {
+            if (event.target && event.target.closest && event.target.closest('.media-lib-more')) {
+              event.preventDefault();
+              return;
+            }
+            if (!beginMediaDrag(event, cover.slide)) {
+              event.preventDefault();
+              return;
+            }
+            card.classList.add('dragging');
+          });
+          card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            endDrag();
+          });
           strip.appendChild(card);
         });
         if (!shown.length) {
-          strip.innerHTML = '<div class="media-strip-empty">Add media to begin — press + to add files.</div>';
+          strip.innerHTML = `
+            <div class="media-strip-empty">
+              <div>Add media to begin — press + to add files.</div>
+              <div class="media-strip-empty-hint">To put media on the setlist, select an item and press Add to setlist, or drag it onto the Setlist tab.</div>
+            </div>
+          `;
         }
       }
     }
 
+    refreshSelectionUi();
     updatePagePosition();
     updateTransportUi();
   }
@@ -1229,6 +1489,12 @@
     return targetIndex < lastOutputIndex ? -1 : 1;
   }
 
+  function refreshSetlistIfVisible() {
+    if (document.body.dataset.sidebarTab === 'schedule' && typeof renderSongs === 'function') {
+      renderSongs();
+    }
+  }
+
   async function project() {
     const slide = slides[currentIndex];
     if (!slide || slide.enabled === false) return;
@@ -1258,12 +1524,13 @@
     }
     lastOutputIndex = currentIndex;
     refreshSelection();
+    refreshSetlistIfVisible();
     autosave();
   }
 
   function clearOutput() {
-    if (typeof window.bspPostMediaClear === 'function') window.bspPostMediaClear();
     lastOutputIndex = -1;
+    if (typeof window.bspPostMediaClear === 'function') window.bspPostMediaClear();
     refreshSelection();
     autosave();
   }
@@ -1314,30 +1581,95 @@
     autosave();
   }
 
+  function confirmAction(title, message, onConfirm) {
+    if (typeof showConfirm === 'function') {
+      showConfirm(title, message, onConfirm);
+    } else if (window.confirm(message)) {
+      onConfirm();
+    }
+  }
+
   // A page that is on the screen when it is deleted takes the screen with it.
   // Deleting any other page leaves whatever is live where it is — but the
   // indices shift under the removed page, so the live page is followed to its
-  // new position instead of the dot staying on the old slot.
-  function forgetOutputOf(removedIndex) {
-    if (lastOutputIndex < 0) return;
-    if (removedIndex === lastOutputIndex) {
-      clearOutput();
-      return;
-    }
-    if (removedIndex < lastOutputIndex) lastOutputIndex -= 1;
-  }
-
-  function deleteSelected() {
-    if (selectedIndex < 0 || !slides[selectedIndex]) return;
+  // new position instead of the dot staying on the old slot. One snapshot
+  // covers a whole multi-selection, so Undo brings every page back together.
+  function removeSlidesByIndices(indices) {
+    const removed = new Set(indices.filter((index) => Number.isFinite(index) && slides[index]));
+    if (!removed.size) return;
+    const sorted = Array.from(removed).sort((a, b) => a - b);
+    const before = (index) => sorted.filter((i) => i < index).length;
+    const removedSlides = sorted.map((index) => slides[index]);
     pushUndo();
-    forgetOutputOf(selectedIndex);
-    slides.splice(selectedIndex, 1);
-    currentIndex = Math.min(currentIndex, slides.length - 1);
-    if (currentIndex < 0 && slides.length) currentIndex = 0;
-    selectedIndex = currentIndex;
+    if (lastOutputIndex >= 0) {
+      if (removed.has(lastOutputIndex)) clearOutput();
+      else lastOutputIndex -= before(lastOutputIndex);
+    }
+    const currentWasRemoved = removed.has(currentIndex);
+    slides = slides.filter((_, index) => !removed.has(index));
+    if (!slides.length) {
+      currentIndex = -1;
+      selectedIndex = -1;
+    } else if (currentWasRemoved) {
+      currentIndex = Math.min(sorted[0], slides.length - 1);
+      selectedIndex = currentIndex;
+    } else {
+      currentIndex -= before(currentIndex);
+      if (currentIndex < 0) currentIndex = 0;
+      selectedIndex = currentIndex;
+    }
+    const remainingDecks = new Set(slides.filter((slide) => slide && slide.pdfDeck).map((slide) => slide.pdfDeck));
+    new Set(removedSlides.filter((slide) => slide && slide.pdfDeck).map((slide) => slide.pdfDeck)).forEach((deck) => {
+      if (remainingDecks.has(deck)) return;
+      const job = pdfFillJobs.get(deck);
+      if (job) job.cancelled = true;
+    });
+    selectedSlides.clear();
+    selectedDecks.clear();
+    selectionAnchor = null;
     render();
     setPreview(currentIndex);
     autosave();
+  }
+
+  function deleteSelected() {
+    if (libraryOpen) {
+      let indices = Array.from(selectedSlides).filter((index) => slides[index]);
+      if (!indices.length && selectedIndex >= 0 && slides[selectedIndex]) indices = [selectedIndex];
+      if (!indices.length) return;
+      if (indices.length === 1) {
+        removeSlidesByIndices(indices);
+        return;
+      }
+      confirmAction(
+        'Delete selected media',
+        `Delete ${indices.length} selected items?`,
+        () => removeSlidesByIndices(indices)
+      );
+      return;
+    }
+    const groups = projects();
+    const names = Array.from(selectedDecks).filter((name) => groups.some((group) => group.name === name));
+    if (!names.length) {
+      if (selectedIndex >= 0 && slides[selectedIndex]) removeSlidesByIndices([selectedIndex]);
+      return;
+    }
+    if (names.length === 1) {
+      const group = groups.find((g) => g.name === names[0]);
+      deleteDeck(group);
+      return;
+    }
+    const indices = [];
+    groups.forEach((group) => {
+      if (!names.includes(group.name)) return;
+      group.items.forEach((item) => indices.push(item.index));
+    });
+    const pages = indices.length;
+    confirmAction(
+      'Delete selected media',
+      `Delete ${names.length} selected files and their ${pages} ${pages === 1 ? 'page' : 'pages'}?`,
+      () => removeSlidesByIndices(indices)
+    );
   }
 
   // A whole deck goes at once, from the deck card's own menu. The rule for the
@@ -1347,40 +1679,128 @@
   function deleteDeck(group) {
     if (!group || !group.items.length) return;
     const name = group.name || 'this deck';
-    const fillJob = pdfFillJobs.get(name);
-    if (fillJob) fillJob.cancelled = true;
     const count = group.items.length;
     const pages = `${count} ${count === 1 ? 'page' : 'pages'}`;
-    showConfirm(
+    confirmAction(
       'Delete deck',
       `Delete “${name}” and its ${pages}?`,
       () => {
-        const indices = group.items.map(item => item.index).sort((a, b) => a - b);
-        const removed = new Set(indices);
-        const before = (index) => indices.filter(i => i < index).length;
-        pushUndo();
-        if (lastOutputIndex >= 0) {
-          if (removed.has(lastOutputIndex)) clearOutput();
-          else lastOutputIndex -= before(lastOutputIndex);
-        }
-        const currentWasRemoved = removed.has(currentIndex);
-        slides = slides.filter((_, index) => !removed.has(index));
-        if (!slides.length) {
-          currentIndex = -1;
-          selectedIndex = -1;
-        } else if (currentWasRemoved) {
-          currentIndex = Math.min(indices[0], slides.length - 1);
-          selectedIndex = currentIndex;
-        } else {
-          currentIndex -= before(currentIndex);
-          selectedIndex = currentIndex;
-        }
+        const indices = group.items.map((item) => item.index).sort((a, b) => a - b);
         if (libraryOpen === name) libraryOpen = null;
-        render();
-        setPreview(currentIndex);
-        autosave();
+        removeSlidesByIndices(indices);
       }
     );
+  }
+
+  function buildMediaScheduleEntry(slide) {
+    if (!slide) return null;
+    const id = ensureSlideId(slide);
+    return {
+      title: slide.name || 'Media',
+      content: '',
+      _metaKind: 'media',
+      mediaId: id,
+      mediaKind: slide.kind || slide.type || 'media',
+      project: projectOf(slide),
+      pdfPage: slide.pdfPage || null
+    };
+  }
+
+  function selectedSlidesForSetlist() {
+    if (libraryOpen) {
+      let indices = Array.from(selectedSlides).filter((index) => slides[index]).sort((a, b) => a - b);
+      if (!indices.length && selectedIndex >= 0 && slides[selectedIndex]) indices = [selectedIndex];
+      return indices.map((index) => slides[index]);
+    }
+    const groups = projects();
+    const names = Array.from(selectedDecks).filter((name) => groups.some((group) => group.name === name));
+    if (!names.length) {
+      return selectedIndex >= 0 && slides[selectedIndex] ? [slides[selectedIndex]] : [];
+    }
+    const out = [];
+    groups.forEach((group) => {
+      if (!names.includes(group.name)) return;
+      const cover = group.items.find((it) => it.slide.enabled !== false) || group.items[0];
+      if (cover && cover.slide) out.push(cover.slide);
+    });
+    return out;
+  }
+
+  function addSelectedToSetlist() {
+    const chosen = selectedSlidesForSetlist();
+    if (!chosen.length) return;
+    const entries = chosen.map(buildMediaScheduleEntry).filter(Boolean);
+    if (!entries.length) return;
+    if (typeof insertIntoSchedule !== 'function') {
+      showToast('Setlist is not ready');
+      return;
+    }
+    if (entries.length === 1) {
+      insertIntoSchedule(entries[0], {
+        successMessage: 'Added to setlist',
+        duplicateMessage: 'This media item is already on the setlist; moved to the top'
+      });
+      return;
+    }
+    let added = 0;
+    let existing = 0;
+    entries.forEach((entry) => {
+      const key = typeof getScheduleEntryKey === 'function' ? getScheduleEntryKey(entry) : null;
+      const alreadyThere = key && typeof schedule !== 'undefined' && Array.isArray(schedule)
+        && schedule.some((item) => getScheduleEntryKey(item) === key);
+      if (alreadyThere) {
+        existing += 1;
+        return;
+      }
+      insertIntoSchedule(entry, { successMessage: null, duplicateMessage: null });
+      added += 1;
+    });
+    if (added && existing) showToast(`Added ${added} to setlist; ${existing} already there`);
+    else if (added) showToast(`Added ${added} to setlist`);
+    else showToast('Already on the setlist');
+  }
+
+  function findSlideIndexForEntry(entry) {
+    if (!entry) return -1;
+    if (entry.mediaId) {
+      const byId = slides.findIndex((slide) => slide && ensureSlideId(slide) === entry.mediaId);
+      if (byId >= 0) return byId;
+    }
+    if (entry.title) {
+      const byName = slides.findIndex((slide) => slide && slide.name === entry.title && (!entry.project || projectOf(slide) === entry.project));
+      if (byName >= 0) return byName;
+    }
+    return -1;
+  }
+
+  function playEntry(entry) {
+    const index = findSlideIndexForEntry(entry);
+    if (index < 0) return false;
+    const slide = slides[index];
+    if (!slide || slide.enabled === false) return false;
+    const run = async () => {
+      await setPreview(index);
+      await project();
+    };
+    run().catch((err) => {
+      console.warn('Media play failed', err);
+      showToast('Could not play that media item.');
+    });
+    return true;
+  }
+
+  function isEntryLive(entry) {
+    if (!entry || lastOutputIndex < 0) return false;
+    const slide = slides[lastOutputIndex];
+    if (!slide) return false;
+    if (entry.mediaId && ensureSlideId(slide) === entry.mediaId) return true;
+    return !!(entry.title && slide.name === entry.title && (!entry.project || projectOf(slide) === entry.project));
+  }
+
+  function clearLiveMarker() {
+    if (lastOutputIndex < 0) return;
+    lastOutputIndex = -1;
+    refreshSelection();
   }
 
   function duplicateSelected() {
@@ -1432,6 +1852,9 @@
     currentIndex = -1;
     selectedIndex = -1;
     libraryOpen = null;
+    selectedSlides.clear();
+    selectedDecks.clear();
+    selectionAnchor = null;
     render();
     setPreview(-1);
     autosave();
@@ -1655,24 +2078,44 @@
     if (!menu) return;
     const slide = slides[index];
     const deck = opts.deck || null;
-    menu.innerHTML = `
-      <button type="button" data-action="project">Project Live</button>
-      <button type="button" data-action="toggle">${slide && slide.enabled === false ? 'Enable' : 'Disable'}</button>
-      <button type="button" data-action="duplicate">Duplicate</button>
-      <button type="button" data-action="rename">Rename</button>
-      <button type="button" class="danger" data-action="delete">Delete</button>
-      ${deck ? '<div class="media-menu-sep"></div><button type="button" class="danger" data-action="delete-deck">Delete deck</button>' : ''}
-    `;
+    const deckLevel = !!libraryOpen;
+    const deckName = deck ? deck.name : null;
+    const multi = deckLevel
+      ? (selectedSlides.size > 1 && selectedSlides.has(index))
+      : (selectedDecks.size > 1 && !!deckName && selectedDecks.has(deckName));
+    const count = deckLevel ? selectedSlides.size : selectedDecks.size;
+    menu.innerHTML = multi
+      ? `
+        <button type="button" data-action="add-setlist">Add ${count} to setlist</button>
+        <button type="button" class="danger" data-action="delete-selected">Delete ${count} selected</button>
+        <div class="media-menu-sep"></div>
+        <button type="button" data-action="clear-selection">Clear selection</button>
+      `
+      : `
+        <button type="button" data-action="project">Project Live</button>
+        <button type="button" data-action="add-setlist">Add to setlist</button>
+        <button type="button" data-action="toggle">${slide && slide.enabled === false ? 'Enable' : 'Disable'}</button>
+        <button type="button" data-action="duplicate">Duplicate</button>
+        <button type="button" data-action="rename">Rename</button>
+        <button type="button" class="danger" data-action="delete">Delete</button>
+        ${deck ? '<div class="media-menu-sep"></div><button type="button" class="danger" data-action="delete-deck">Delete deck</button>' : ''}
+      `;
     menu.classList.add('open');
     menu.style.left = `${Math.min(x, window.innerWidth - 230)}px`;
-    menu.style.top = `${Math.min(y, window.innerHeight - 260)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - 300)}px`;
     menu.onclick = (event) => {
       const action = event.target && event.target.dataset ? event.target.dataset.action : '';
       if (action === 'project') project();
+      if (action === 'add-setlist') addSelectedToSetlist();
+      if (action === 'delete-selected') deleteSelected();
+      if (action === 'clear-selection') clearSelection();
       if (action === 'toggle') toggleEnabledSelected();
       if (action === 'duplicate') duplicateSelected();
       if (action === 'rename') renameSelected();
-      if (action === 'delete') deleteSelected();
+      if (action === 'delete') {
+        if (libraryOpen) deleteSelected();
+        else removeSlidesByIndices([index]);
+      }
       if (action === 'delete-deck') deleteDeck(deck);
       closeContextMenu();
     };
@@ -1688,6 +2131,15 @@
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
     }
     bindPanOverlay();
+    const strip = $('media-nav-strip');
+    if (strip) {
+      strip.addEventListener('click', (event) => {
+        if (event.target === strip) clearSelection();
+      });
+    }
+    if (typeof bindBibleVerseDropTarget === 'function') {
+      bindBibleVerseDropTarget(document.querySelector('#page-nav-bar [data-side-tab="schedule"]'), () => null);
+    }
     document.addEventListener('click', (event) => {
       const target = event.target;
       if (!target.closest || !target.closest('#media-context-menu')) closeContextMenu();
@@ -1697,7 +2149,14 @@
       if (event.key === 'Escape') {
         const popoverOpen = !!document.querySelector('.media-popover.open, #media-tools-popover.open');
         closeMediaPopovers();
-        if (!popoverOpen && isMediaTab() && libraryOpen) backToLibrary();
+        closeContextMenu();
+        if (!popoverOpen && isMediaTab()) {
+          if (currentSelectionCount() > 0) {
+            clearSelection();
+            return;
+          }
+          if (libraryOpen) backToLibrary();
+        }
         return;
       }
       if (!isMediaTab()) return;
@@ -1706,6 +2165,14 @@
       const typing = tag === 'input' || tag === 'textarea' || tag === 'select'
         || (target && target.isContentEditable);
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        const confirmOpen = $('confirmModal') && $('confirmModal').style.display === 'flex';
+        if (!confirmOpen && currentSelectionCount() > 0) {
+          event.preventDefault();
+          deleteSelected();
+        }
+        return;
+      }
       const step = pageStepForKey(event.key);
       if (!step) return;
       event.preventDefault();
@@ -1788,7 +2255,19 @@
     syncSettingsForm,
     getSettings: () => ({ ...mediaSettings }),
     getLibraryItems,
-    importLibraryFiles
+    importLibraryFiles,
+    deleteSelected,
+    clearSelection,
+    addSelectedToSetlist,
+    playEntry,
+    isEntryLive,
+    clearLiveMarker,
+    hasDraggedEntry,
+    consumeDraggedEntry,
+    endDrag,
+    getLiveMediaId: () => (lastOutputIndex >= 0 && slides[lastOutputIndex] ? ensureSlideId(slides[lastOutputIndex]) : null),
+    getSelection: () => (libraryOpen ? Array.from(selectedSlides) : Array.from(selectedDecks)),
+    getSelectionCount: () => currentSelectionCount()
   };
 
   // The toolbar "+" is shared with Songs: on the Media tab it adds media instead.
@@ -1804,6 +2283,9 @@
     render();
     drawPreview();
     updatePanOverlay();
+    if (typeof bindBibleVerseDropTarget === 'function') {
+      bindBibleVerseDropTarget(document.querySelector('#page-nav-bar [data-side-tab="schedule"]'), () => null);
+    }
   };
 
   if (document.readyState === 'loading') {
