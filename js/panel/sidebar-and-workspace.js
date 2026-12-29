@@ -370,6 +370,9 @@
 
     function buildScheduleRestoreTarget(entry) {
       if (!entry) return null;
+      if (entry._metaKind === 'media') {
+        return { kind: 'media', mediaId: entry.mediaId || null, title: entry.title || '' };
+      }
       if (entry.version) {
         const target = buildScheduleSelectionTarget(entry);
         return target ? { kind: 'bible', ...target } : null;

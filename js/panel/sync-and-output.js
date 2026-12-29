@@ -1600,7 +1600,11 @@
     };
 
     window.bspPostMediaClear = function () {
+      isLive = false;
+      liveKind = null;
+      livePointer = null;
       postClear({ fade: true, transitionDuration: getCurrentTransitionDuration() });
+      if (sidebarTab === 'schedule' && typeof renderSongs === 'function') renderSongs();
     };
 
     window.bspPostMediaRemote = function (payload) {
