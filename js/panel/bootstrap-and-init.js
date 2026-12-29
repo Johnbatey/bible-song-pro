@@ -4501,17 +4501,29 @@
       }
       const firstLine = message.split('\n').find(line => line.trim()) || 'Feedback';
       const title = `Feedback: ${firstLine.trim().slice(0, 72)}`;
+      /* The report is read without the reporter: the version, the platform and
+         the OBS version (when the panel runs inside OBS, whose browser source
+         puts it in the user agent) are what make it diagnosable. */
+      const versionLabel = String(document.getElementById('settings-footer-version')?.textContent || '').trim();
+      const appVersion = versionLabel.replace(/^v/i, '') || 'unknown';
+      const userAgent = String(navigator.userAgent || '');
+      const obsMatch = userAgent.match(/OBS\/([0-9.]+)/i);
+      const obsVersion = obsMatch ? obsMatch[1] : 'not detected';
+      const platform = String((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'unknown');
       const body = [
         message,
         '',
         '---',
         'Submitted from Bible Song Pro',
+        `App version: ${appVersion}`,
+        `Platform: ${platform}`,
+        `OBS version: ${obsVersion}`,
         `Host mode: ${getHostMode()}`,
         `Workspace layout: ${workspaceLayoutMode}`,
         `Active tab: ${sidebarTab}`,
         `Timestamp: ${new Date().toISOString()}`
       ].join('\n');
-      return { title, body };
+      return { title, body, appVersion, platform, obsVersion };
     }
 
     async function submitFeedbackIssue() {
@@ -4537,6 +4549,9 @@
             repoUrl: BSP_GITHUB_REPO_URL,
             issuesUrl: BSP_GITHUB_ISSUES_URL,
             context: {
+              appVersion: draft.appVersion,
+              platform: draft.platform,
+              obsVersion: draft.obsVersion,
               hostMode: getHostMode(),
               workspaceLayout: workspaceLayoutMode,
               activeTab: sidebarTab,
