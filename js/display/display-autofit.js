@@ -440,6 +440,14 @@
       /* A web font landing changes row heights without changing the text or
          the frame, so the carousel still needs its track re-centred. */
       if (typeof root.bspCarouselReflow === 'function') root.bspCarouselReflow();
+      /* The lower third resets the text to its configured size before it
+         measures its band, and that reset is not a new frame: the fit that
+         already ran for this frame still stands, so put its size back rather
+         than leaving the text at the configured size, overflowing the card. */
+      if (basePx > 0 && Math.abs(scale - 1) > 0.0005) {
+        const current = parseFloat(getComputedStyle(element).fontSize) || 0;
+        if (Math.abs(current - basePx * scale) > 0.05) apply(scale);
+      }
       return scale;
     }
 
@@ -655,6 +663,9 @@
          to the previous base first would throw the new one away. */
       captureBase();
       if (basePx > 0) apply(1);
+      /* The text is back at its configured size, so the frame the last fit
+         settled is no longer the frame on screen: the next fit must run. */
+      fittedSignature = '';
     },
     /* The lower third measures its band from the text, and the verse carries a
        font-size transition: measured mid-flight the band comes out the size of

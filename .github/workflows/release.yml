@@ -295,7 +295,7 @@ jobs:
           There is no standalone desktop app in this release.
 
           ### OBS Control Panel + BSP Display
-          `Bible-Song-Pro-OBS-Core-v2.3.0.zip` carries the control panel
+          `Bible-Song-Pro-OBS-Core-v2.3.1.zip` carries the control panel
           (`Bible Song Pro panel.html`), `BSP_display.html`, `js/`, `css/`,
           `assets/` and `bibles/`. Unzip it and open the panel in OBS as a
           browser source, or in a browser.

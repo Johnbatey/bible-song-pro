@@ -1403,7 +1403,7 @@
                 <rect x="17.5" y="14.75" width="10.5" height="2.5" fill="var(--accent)"/>
                 <rect x="17.5" y="21" width="6.5" height="2.5" fill="currentColor"/>
               </svg><span class="settings-footer-plugin">Bible Song<span class="settings-footer-pro">PRO</span></span></span><br>
-              <a class="settings-footer-link" href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a> • <span id="settings-footer-version">v2.3.0</span>
+              <a class="settings-footer-link" href="https://www.instagram.com/johnsonolakotan" target="_blank" rel="noreferrer">Johnson Olakotan</a> • <span id="settings-footer-version">v2.3.1</span>
             </div>
           </div>
         </div>
@@ -1715,6 +1715,26 @@
                             <span class="slider-value" id="bg-gradient-angle-value">135°</span>
                           </div>
                           <input type="range" id="bg-gradient-angle" min="0" max="360" value="135" class="settings-slider" oninput="updateSliderValue(this,'°');onAnyControlChange()">
+                        </div>
+            <div class="settings-row" id="ref-bg-toggle-row">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_reference_background">Ref. Background</label>
+                            <div class="segmented-picker" id="ref-bg-toggle">
+                              <button class="seg-btn active" id="ref-bg-toggle-on" onclick="setRefBgEnabled(true)" data-i18n="common_on">On</button>
+                              <button class="seg-btn" id="ref-bg-toggle-off" onclick="setRefBgEnabled(false)" data-i18n="common_off">Off</button>
+                            </div>
+                          </div>
+                          <div class="settings-field"></div>
+                        </div>
+            <div class="settings-row" id="ref-bg-color-row">
+                          <div class="settings-field">
+                            <label class="settings-label" data-i18n="settings_reference_bg_color">Ref. background colour</label>
+                            <div class="color-row">
+                              <input type="text" id="ref-bg-color-hex" value="#FFD500" class="settings-input" oninput="syncRefBgColorFromHex();onAnyControlChange()">
+                              <input type="color" id="ref-bg-color" value="#FFD500" onchange="syncRefBgColorFromPicker();onAnyControlChange()">
+                            </div>
+                          </div>
+                          <div class="settings-field"></div>
                         </div>
           </div>
         </div>
@@ -2555,7 +2575,7 @@
               <div style="padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;border:1px solid rgba(107,122,148,0.3)">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div style="font-weight:600;font-size:13px;color:var(--text)">Application Updates</div>
-                  <span id="settings-updates-version" style="font-size:11px;color:#6b7a94">v2.3.0</span>
+                  <span id="settings-updates-version" style="font-size:11px;color:#6b7a94">v2.3.1</span>
                 </div>
                 <div style="font-size:12px;color:#6b7a94;line-height:1.5">Keep Bible Song Pro up to date with the latest features, improvements, and bug fixes. Updates are automatically checked periodically.</div>
                 <div id="settings-update-status" style="font-size:12px;color:var(--text);padding:8px;background:rgba(107,122,148,0.15);border-radius:4px;text-align:center">Update status: idle</div>
@@ -2592,7 +2612,7 @@
               <div class="feedback-card-header">
                 <div class="feedback-card-title">Send Feedback</div>
               </div>
-              <textarea id="feedback-message" class="feedback-textarea" placeholder="Describe your problem or suggestion here..."></textarea>
+              <textarea id="feedback-message" class="feedback-textarea" placeholder="What were you doing? What happened? What did you expect?"></textarea>
               <div class="feedback-note">
                 <span>Your feedback will be sent to our feedback backend and posted publicly on our</span>
                 <a href="https://github.com/Johnbatey/bible-song-pro-obs/issues" target="_blank" rel="noreferrer">GitHub issues</a>
@@ -4250,7 +4270,7 @@
     // drifting from it; the literal is only the fallback for a browser tab,
     // where there is no desktop bridge.
     (function () {
-      var FALLBACK = '2.3.0';
+      var FALLBACK = '2.3.1';
       var TARGETS = ['settings-footer-version', 'settings-updates-version'];
 
       function paint(version) {
